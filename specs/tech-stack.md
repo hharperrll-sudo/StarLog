@@ -4,8 +4,10 @@
 
 ## 0. TL;DR
 
-- **纯静态站点**：HTML + CSS + 原生 JS，零依赖、零构建、零外链资源。
-- **5 个页面** + 2 个开发用页面（自测页、图表画廊），通过相对路径互链。
+- **纯静态站点**：HTML + CSS + 原生 JS，零依赖、零构建、零外链；唯一的大资源是本地标题字体。
+- **5 个页面** + 3 个开发用页面（自测页、图表画廊、视觉基线），通过相对路径互链。
+- **角色**：三个兜帽星人（个人使用的同人版），内联 SVG、9 个姿势，数据与装饰解耦。
+- **字体**：标题用站酷快乐体（本地 856KB woff2），正文用系统栈。
 - **数据**：`localStorage` 单文档，版本化 + JSON 导出/导入 + 合并逻辑。
 - **图表**：手写 SVG（折线 / 柱状 / 环形 / 日历 / 方块），无图表库。
 - **部署**：GitHub Pages，`user.github.io/repo/` 子路径下可直接运行。
@@ -24,7 +26,8 @@
 | 数据 | `localStorage` 单文档 | 数据量小、同步 API、易于导出 | IndexedDB（复杂且无必要）、后端 |
 | 图表 | 手写 SVG | 视觉与设计系统一致、可访问、体积小 | Chart.js / ECharts（体积大、风格难统一） |
 | 图标 | 内联 SVG symbol 表（JS 注入） | 离线可用、`file://` 下不裂、换色方便 | 外链 sprite（`file://` 失败）、图标字体 |
-| 字体 | 系统中文栈 | 中文字体动辄 3–10MB；用 IP 和版式做记忆点 | 思源 / 得意黑等 webfont |
+| 标题字体 | 站酷快乐体（本地 856KB woff2） | 用户指定可爱风格；单字重，只给展示层 | 系统字（不够可爱）、外链字体（离线不可用） |
+| 正文字体 | 系统中文栈 | 数据与长文优先可读性 | 全站 webfont（体积与可读性） |
 | 天气 | Open-Meteo（免费、无需 key） | 浏览器可直连、无账号 | 商业天气 API（要 key）、自己写代理（要后端） |
 | 托管 | GitHub Pages | 免费、公开、够用 | Vercel / Netlify（同样可行，但用户指定 GitHub） |
 
@@ -38,7 +41,7 @@
    ├─ assets/store.js    SL.Store   本地读写 / CRUD / 迁移 / 导入导出 / 合并
    ├─ assets/stats.js    SL.Stats   区间 / 聚合 / 连续周 / 容量 / 配速
    ├─ assets/rules.js    SL.Rules   8 条建议规则的触发与排序
-   ├─ assets/ui.js       SL.UI      图标、小星、导航、toast、弹窗、格式化、天气
+   ├─ assets/ui.js       SL.UI      图标、星人、导航、toast、弹窗、格式化、天气
    ├─ assets/charts.js   SL.Charts  折线 / 柱状 / 环形 / 日历 / 方块
    └─ assets/seed.js     SL.Seed    首次访问的示例数据
         │
@@ -60,6 +63,7 @@ fitness-log/
 ├─ settings.html              设置
 ├─ _selftest.html             自测页（不上画布、不发布导航）
 ├─ _charts.html               图表画廊（不上画布）
+├─ _styleguide.html           视觉基线检查页（不上画布）
 ├─ assets/
 │  ├─ tokens.css              设计变量（颜色 / 字号 / 间距 / 圆角 / 动效）
 │  ├─ app.css                 布局与组件
@@ -75,12 +79,14 @@ fitness-log/
 │  ├─ page-day.js
 │  ├─ page-settings.js
 │  └─ favicon.svg
+├─ dsh-fonts/zcool-kuaile.woff2  标题字体（SIL OFL 1.1）
 ├─ docs/requirements.md
 ├─ specs/mission.md
 ├─ specs/tech-stack.md
 ├─ specs/roadmap.md
 ├─ .gitignore
 ├─ .nojekyll
+├─ NOTICE.md                     同人角色声明（个人使用，不公开分发）
 └─ README.md
 ```
 
@@ -299,7 +305,7 @@ merge(a, b) -> {
 - 每个图表函数签名：`SL.Charts.xxx(el, options) -> { update(), destroy() }`。
 - 用 `ResizeObserver` 监听容器宽度，宽度变化超过 8px 时以实际像素宽重绘（`viewBox` 与容器同宽，文字不变形）。
 - 共享一个 tooltip 节点（`#sl-tooltip`，`position: fixed`），`pointermove` 时定位、`pointerleave` 隐藏；触屏用 `pointerdown`。
-- 空数据：不画坐标轴，由页面渲染统一空状态（小星 + 一句话 + CTA）。
+- 空数据：不画坐标轴，由页面渲染统一空状态（星人小像 + 一句话 + CTA）。
 - 单点数据：只画点 + 数值标签，不画线（避免 `d` 路径出错）。
 - 数值轴留 8% 顶部余量；整数刻度优先；`tabular-nums`。
 - 每个 SVG 带 `role="img"` 和 `aria-label`（例如「近 12 周容量趋势，从 6200 到 8400 公斤」）。
@@ -382,36 +388,48 @@ merge(a, b) -> {
 ```css
 :root {
   /* 底与面 */
-  --bg: #0A0E1A;
-  --bg-glow: radial-gradient(1200px 480px at 20% -10%, rgba(246,196,83,.07), transparent 70%);
-  --surface: #121829;
-  --surface-2: #18203A;
-  --line: rgba(255,255,255,.07);
-  --line-strong: rgba(255,255,255,.14);
+  --bg: #15111D;
+  --bg-glow: radial-gradient(1000px 520px at 12% -8%, rgba(255,196,120,.10), transparent 65%),
+    radial-gradient(820px 500px at 88% 0%, rgba(199,174,255,.07), transparent 60%);
+  --surface: #201A2B;
+  --surface-2: #2A2237;
+  --surface-3: #352C45;
+  --line: rgba(255,240,220,.09);
+  --line-strong: rgba(255,240,220,.18);
+
+  /* 奶油贴纸 */
+  --cream: #FFF3DC;
+  --cream-2: #FFEAC4;
+  --cream-ink: #3B2A10;
+  --cream-muted: #7A6240;
+  --cream-line: rgba(59,42,16,.20);
+  --cream-line-strong: rgba(59,42,16,.34);
+  --gold-deep: #D9921F;
 
   /* 字 */
-  --text: #F4F6FB;
-  --muted: #A9B1C6;
-  --faint: #7E879E;
+  --text: #FFF7EC;
+  --muted: #D2C6DA;
+  --faint: #A79AB4;
 
   /* 主色 */
-  --gold: #F6C453;
-  --gold-ink: #1A1408;
-  --gold-soft: rgba(246,196,83,.12);
-  --gold-line: rgba(246,196,83,.35);
+  --gold: #FFCF66;
+  --gold-hi: #FFE08A;
+  --gold-ink: #2A1B06;
+  --gold-edge: #D99A2B;
+  --gold-soft: rgba(255,207,102,.14);
+  --gold-line: rgba(255,207,102,.38);
 
   /* 运动色（只用于图标/圆点/条形，不用于正文） */
-  --c-strength: #FF8A5B;
-  --c-incline: #9BC46B;
-  --c-swim: #5AB8DE;
-  --c-run: #A78BFA;
-  --c-custom: #F07AA8;
-  --c-soft: 12%;                 /* 浅染底统一 12% */
+  --c-strength: #FF9F87;  --c-strength-soft: rgba(255,159,135,.14);
+  --c-incline:  #9EDB8C;  --c-incline-soft:  rgba(158,219,140,.14);
+  --c-swim:     #7FD3EE;  --c-swim-soft:     rgba(127,211,238,.14);
+  --c-run:      #B9A1FF;  --c-run-soft:      rgba(185,161,255,.14);
+  --c-custom:   #FFA6C9;  --c-custom-soft:   rgba(255,166,201,.14);
 
   /* 语义 */
-  --ok: #6BCB8F;
-  --warn: #F0A63C;
-  --danger: #F07171;
+  --ok: #8EE3C4;    --ok-soft: rgba(142,227,196,.14);
+  --warn: #FFC15E;  --warn-soft: rgba(255,193,94,.14);
+  --danger: #FF8A8A; --danger-soft: rgba(255,138,138,.14);
 
   /* 字号阶梯 1.25 */
   --text-xs: 12px; --text-sm: 14px; --text-md: 16px; --text-lg: 20px;
@@ -422,15 +440,19 @@ merge(a, b) -> {
   --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
 
   /* 圆角 */
-  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px; --radius-full: 999px;
+  --radius-xs: 8px; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px;
+  --radius-xl: 28px; --radius-full: 999px;
 
   /* 影：深色靠边光，不靠黑投影 */
-  --shadow-1: 0 1px 2px rgba(0,0,0,.35);
-  --shadow-2: 0 4px 16px rgba(0,0,0,.28), 0 16px 40px rgba(0,0,0,.22);
+  --shadow-1: 0 1px 2px rgba(24,10,0,.35);
+  --shadow-2: 0 6px 20px rgba(24,10,0,.28), 0 20px 48px rgba(24,10,0,.22);
+  --shadow-gold: 0 4px 0 var(--gold-edge), 0 10px 24px rgba(255,207,102,.16);
+  --shadow-sticker: 0 3px 0 rgba(59,42,16,.10), 0 18px 36px rgba(0,0,0,.30);
   --edge: inset 0 1px 0 rgba(255,255,255,.06);
 
   /* 字体 */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "ZCOOL KuaiLe", "YouYuan", "Yuanti SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* 动效 */
@@ -441,10 +463,15 @@ merge(a, b) -> {
 }
 ```
 
-- 星空背景：`body::before` 用 3 层 `radial-gradient` 点阵，最大不透明度 12%，`pointer-events: none`，不参与动画。
-- 小星：`ui.js` 里的 4 个 SVG 字符串（同一套身体、不同表情），用 `currentColor` 控制颜色，尺寸参数化。
-- 动效只允许：按钮/卡片 `active` 缩放 `.97`、hover 上移 1px、方块数字翻转、弹层淡入。`prefers-reduced-motion` 下全部归零。
-- 对比度：正文 `--text` 对 `--surface` ≥ 12:1；`--muted` ≥ 7:1；金色按钮上的 `--gold-ink` ≥ 8:1。
+> 字体：`@font-face` 由设计台写在 `assets/tokens.css` 顶部，引用 `dsh-fonts/zcool-kuaile.woff2`，已带 `font-display: swap`。只给 `--font-display` 使用（标题、品牌字、大数字、空状态标题），正文与表格用 `--font-sans`。
+
+- 星空背景：`body::before` 用 6 层极淡点阵，最大不透明度约 12%，`pointer-events: none`，静止不闪。
+- 星人小队：三个兜帽角色（阿星 / 团子 / 闪闪），9 个姿势，`SL.UI.starPerson(pose, { tone, size })` 与 `SL.UI.starFace(state)` 输出内联 SVG；全部 `aria-hidden`，装饰不读屏。
+- 周目标格：7 个星人小头像，未练闭眼、练了睁眼；Phase 8 接数据。
+- 奶油贴纸卡：`--cream` 底 + `--cream-ink` 字 + 虚线边 + `-0.6°` 倾斜，只用于「本周目标」，一屏最多一张。
+- 软糖主按钮：全圆角 + `0 4px 0 var(--gold-edge)` 实心底边，按下下沉 2px。
+- 动效只允许：按钮/卡片 `active` 下沉、hover 上移 1px、小像轻浮、弹层淡入。`prefers-reduced-motion` 下全部归零。
+- 对比度：正文 `--text` 对 `--surface` ≥ 12:1；`--muted` ≥ 7:1；奶油卡 `--cream-ink` 对 `--cream` ≥ 11:1；金色按钮上的 `--gold-ink` ≥ 10:1。
 
 ---
 
@@ -454,8 +481,9 @@ merge(a, b) -> {
 - 使用：自定义属性、Grid、Flex `gap`、`clamp()`、`:focus-visible`、`<dialog>`、`ResizeObserver`、`pointer` 事件。
 - 避免：`oklch()`、`color-mix()`、`:has()`、CSS 嵌套、ES Module、顶层 `await`。
 - `.nojekyll` 防止 Jekyll 处理带下划线的文件（`_selftest.html`）。
-- 性能预算：全站 JS+CSS ≤ 120KB（未压缩）、首屏无外部请求、500 条记录下列表渲染 ≤ 100ms（分页 10 条）。
-- 图片：只有 `favicon.svg` 与小星内联 SVG，无位图。
+- 性能预算：CSS+JS ≤ 120KB（未压缩）；外加标题字体 856KB（唯一大资源）；首屏无外部请求；500 条记录下列表渲染 ≤ 100ms（分页 10 条）。
+- 字体失败时退回系统圆体栈，布局不依赖字体度量；`@font-face` 已带 `font-display: swap`。
+- 图片：没有位图，只有 `favicon.svg` 与内联 SVG 星人。
 
 ---
 
@@ -541,3 +569,5 @@ create policy "own doc" on starlog_docs
 4. 仅深色主题；浅色要改 tokens 与少量对比度。
 5. 没有账号，所以没有「多人共用一台设备」的数据隔离。
 6. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
+7. 星人角色是**个人使用的非官方同人形象**，不是 POP MART 官方素材；不商用、不公开分发。若以后部署到公开站点，先替换成原创形象。
+8. 标题字体 856KB，首次加载会多一次请求；只影响首屏字形，不影响数据。

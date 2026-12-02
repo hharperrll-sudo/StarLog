@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>当天记录 · 星练 Starlog</title>
+  <meta name="description" content="某一天练了什么、练了多久，都在这里。">
+  <meta name="theme-color" content="#0A0E1A">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-page="day">
+  <a class="skip" href="#main">跳到内容</a>
+
+  <div class="app">
+    <aside id="sl-rail" class="rail" aria-label="主导航"></aside>
+
+    <div class="page">
+      <header id="sl-topbar" class="topbar"></header>
+
+      <main id="main" class="main">
+        <section class="page-head">
+          <p class="page-head__eyebrow">
+            <span class="eyebrow-brand">星练</span>
+            <span class="eyebrow-dot">·</span>
+            <span>当天</span>
+          </p>
+          <h1 class="page-head__title">这一天的训练</h1>
+          <p class="page-head__sub">从看板的月历点进某一天，就能看到当天的全部记录。</p>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h2 class="card__title"><span data-icon="calendar"></span>当天记录</h2>
+            <span class="badge">下一阶段接入</span>
+          </div>
+          <div class="empty">
+            <div class="empty__art" data-mascot="sleep" data-size="100"></div>
+            <p class="empty__title">这一天还没有记录</p>
+            <p class="empty__desc">练完补一条，就不会漏掉任何一天。</p>
+            <p class="empty__action"><a class="btn btn--ghost btn--sm" href="index.html">回看板</a></p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <nav id="sl-tabbar" class="tabbar" aria-label="底部导航"></nav>
+  <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="sl-tooltip" class="tooltip" hidden></div>
+
+  <script defer src="assets/ui.js"></script>
+</body>
+</html>

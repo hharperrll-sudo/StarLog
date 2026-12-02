@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="星练">
+  <rect width="64" height="64" rx="14" fill="#0A0E1A"/>
+  <path d="M32 9.5 L37.6 24.2 L53.6 25 L41 35.4 L45.4 50.5 L32 42.4 L18.6 50.5 L23 35.4 L10.4 25 L26.4 24.2 Z"
+        fill="#F6C453" stroke="#F6C453" stroke-width="2.6" stroke-linejoin="round"/>
+</svg>
