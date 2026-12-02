@@ -1,0 +1,543 @@
+# 星练 Starlog · 技术方案
+
+> 状态：已定稿，作为实现的唯一技术口径。任何改动先改这份文档，再改代码。
+
+## 0. TL;DR
+
+- **纯静态站点**：HTML + CSS + 原生 JS，零依赖、零构建、零外链资源。
+- **5 个页面** + 2 个开发用页面（自测页、图表画廊），通过相对路径互链。
+- **数据**：`localStorage` 单文档，版本化 + JSON 导出/导入 + 合并逻辑。
+- **图表**：手写 SVG（折线 / 柱状 / 环形 / 日历 / 方块），无图表库。
+- **部署**：GitHub Pages，`user.github.io/repo/` 子路径下可直接运行。
+- **兼容**：Chrome / Edge 111+、Safari 16.4+、Firefox 113+；不使用 `oklch`、`color-mix`、`:has`、ES Module。
+
+---
+
+## 1. 选型与理由
+
+| 决策 | 采用 | 理由 | 否决的方案 |
+| --- | --- | --- | --- |
+| 应用形态 | 多页静态站（5 个 HTML） | Pages 直接可跑、无路由服务端要求、每屏可独立验收 | SPA + hash 路由（首屏更重，check_design 难逐屏量） |
+| 框架 | 无 | 5 个页面、状态简单；省去构建链；用户可自己改 | React / Vue / Vite（本机 shell 无法执行 node，无法构建） |
+| 模块方式 | 经典 `<script defer>` + `window.SL` | `file://` 双击可用；无 CORS 问题 | ES Module（`file://` 下被 CORS 拦） |
+| 样式 | 手写 CSS + 自定义属性 | 完全可控、体积小、无编译 | Tailwind（需要构建）、CSS-in-JS |
+| 数据 | `localStorage` 单文档 | 数据量小、同步 API、易于导出 | IndexedDB（复杂且无必要）、后端 |
+| 图表 | 手写 SVG | 视觉与设计系统一致、可访问、体积小 | Chart.js / ECharts（体积大、风格难统一） |
+| 图标 | 内联 SVG symbol 表（JS 注入） | 离线可用、`file://` 下不裂、换色方便 | 外链 sprite（`file://` 失败）、图标字体 |
+| 字体 | 系统中文栈 | 中文字体动辄 3–10MB；用 IP 和版式做记忆点 | 思源 / 得意黑等 webfont |
+| 天气 | Open-Meteo（免费、无需 key） | 浏览器可直连、无账号 | 商业天气 API（要 key）、自己写代理（要后端） |
+| 托管 | GitHub Pages | 免费、公开、够用 | Vercel / Netlify（同样可行，但用户指定 GitHub） |
+
+---
+
+## 2. 运行架构
+
+```
+页面 HTML（结构骨架 + 内联 script 引页脚本）
+   │
+   ├─ assets/store.js    SL.Store   本地读写 / CRUD / 迁移 / 导入导出 / 合并
+   ├─ assets/stats.js    SL.Stats   区间 / 聚合 / 连续周 / 容量 / 配速
+   ├─ assets/rules.js    SL.Rules   8 条建议规则的触发与排序
+   ├─ assets/ui.js       SL.UI      图标、小星、导航、toast、弹窗、格式化、天气
+   ├─ assets/charts.js   SL.Charts  折线 / 柱状 / 环形 / 日历 / 方块
+   └─ assets/seed.js     SL.Seed    首次访问的示例数据
+        │
+        └─ page-*.js 读 store → 调 stats/rules → 用 ui/charts 渲染
+```
+
+单向数据流：**页面加载时读一次存储 → 渲染 → 用户操作 → 写存储 → 局部重渲染或跳转**。不做全局状态管理，不引入事件总线（跨标签页同步用浏览器原生 `storage` 事件）。
+
+---
+
+## 3. 文件结构
+
+```
+fitness-log/
+├─ index.html                 看板
+├─ log.html                   记录（新建 / 编辑）
+├─ sport.html                 运动专属页（?type=）
+├─ day.html                   当天记录（?date=）
+├─ settings.html              设置
+├─ _selftest.html             自测页（不上画布、不发布导航）
+├─ _charts.html               图表画廊（不上画布）
+├─ assets/
+│  ├─ tokens.css              设计变量（颜色 / 字号 / 间距 / 圆角 / 动效）
+│  ├─ app.css                 布局与组件
+│  ├─ store.js
+│  ├─ stats.js
+│  ├─ rules.js
+│  ├─ ui.js
+│  ├─ charts.js
+│  ├─ seed.js
+│  ├─ page-index.js
+│  ├─ page-log.js
+│  ├─ page-sport.js
+│  ├─ page-day.js
+│  ├─ page-settings.js
+│  └─ favicon.svg
+├─ docs/requirements.md
+├─ specs/mission.md
+├─ specs/tech-stack.md
+├─ specs/roadmap.md
+├─ .gitignore
+├─ .nojekyll
+└─ README.md
+```
+
+**脚本加载顺序（每个页面都按此顺序，全部 `defer`）**
+
+```html
+<script defer src="assets/store.js"></script>
+<script defer src="assets/stats.js"></script>
+<script defer src="assets/rules.js"></script>
+<script defer src="assets/ui.js"></script>
+<script defer src="assets/charts.js"></script>
+<script defer src="assets/seed.js"></script>
+<script defer src="assets/page-xxx.js"></script>
+```
+
+`defer` 保证按书写顺序执行、且在 DOM 解析完后执行。页面脚本只暴露一个 `init()`，由自身在 `DOMContentLoaded` 后调用。
+
+---
+
+## 4. 数据模型
+
+### 4.1 顶层文档
+
+```js
+{
+  v: 1,
+  settings: { ... },
+  customTypes: [ ... ],
+  sessions: [ ... ]
+}
+```
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `v` | number | schema 版本，当前 `1` |
+| `settings` | object | 见 4.2 |
+| `customTypes` | array | 用户自定义运动类型，见 4.4 |
+| `sessions` | array | 训练记录，见 4.3，按 `date` + `startTime` 倒序展示 |
+
+### 4.2 settings
+
+```js
+{
+  weeklyGoalCount: 4,        // 每周目标次数
+  weeklyGoalMinutes: 180,    // 每周目标分钟
+  weekStartsOn: 1,           // 0=周日, 1=周一
+  autoWeather: true,         // 是否允许自动获取天气
+  lastBackupAt: null,        // 上次导出时间 ISO 字符串
+  demoCleared: false         // 是否已清除过示例数据（清过就不再自动灌）
+}
+```
+
+### 4.3 session
+
+```js
+{
+  id: "s_1759411200000_a1b2",
+  type: "strength",              // strength | incline | swim | run | custom
+  customTypeId: null,            // type=custom 时必填
+  date: "2026-12-02",            // 本地日期字符串，绝不用 UTC 换算
+  startTime: "19:30",            // 本地时间 HH:mm
+  durationMin: 62,               // 分钟，整数
+  calories: 480,                 // kcal，可空
+  avgHr: 138,                    // bpm，可空
+  maxHr: 172,                    // bpm，可空
+  performance: 4,                // 1–5 星
+  weather: { code: "cloudy", tempC: 18, auto: true },
+  note: "",
+  demo: false,                   // 示例数据标记
+  createdAt: 1759411200000,
+  updatedAt: 1759411200000,
+  detail: { ... }                // 见 4.5
+}
+```
+
+### 4.4 customType
+
+```js
+{
+  id: "ct_1759411200000_x9",
+  name: "羽毛球",
+  color: "#F07AA8",
+  icon: "racket",                // 见 ui.js 图标表
+  archived: false,
+  createdAt: 1759411200000,
+  updatedAt: 1759411200000,
+  metrics: [
+    { id: "m_1", name: "局数", unit: "局", type: "number" },
+    { id: "m_2", name: "手感", unit: "", type: "select", options: ["顺", "一般", "差"] },
+    { id: "m_3", name: "对手", unit: "", type: "text" }
+  ]
+}
+```
+
+约束：名称 1–20 字；指标 1–8 个；指标名 1–10 字；`select` 选项 2–8 个；`archived` 的类型不再出现在新建选择器，历史记录保留。
+
+### 4.5 detail（按类型）
+
+```js
+// strength
+{ parts: ["back", "chest"],
+  exercises: [
+    { name: "高位下拉", sets: [{ weight: 50, reps: 12 }, { weight: 55, reps: 10 }] },
+    { name: "坐姿划船", sets: [{ weight: 40, reps: 12 }] }
+  ] }
+
+// incline
+{ avgGrade: 8, avgSpeed: 4.2, distance: 5.1 }   // % / km/h / km
+
+// swim
+{ distance: 1500, poolLength: 50, avgSwolf: 42, stroke: "freestyle" }  // m / m / 无单位
+
+// run
+{ avgSpeed: 9.4, distance: 6.2 }                // km/h / km
+
+// custom
+{ values: { "m_1": 3, "m_2": "顺", "m_3": "老王" } }
+```
+
+### 4.6 枚举
+
+| 枚举 | 取值 |
+| --- | --- |
+| `type` | `strength` 力量 · `incline` 爬坡 · `swim` 游泳 · `run` 跑步·爬山 · `custom` 自定义 |
+| `parts` | `back` 背部 · `chest` 胸部 · `shoulders` 肩部 · `arms` 手臂 · `core` 腹部 · `legs` 臀腿 |
+| `stroke` | `freestyle` 自由泳 · `breaststroke` 蛙泳 · `backstroke` 仰泳 · `butterfly` 蝶泳 · `medley` 混合 |
+| `weather.code` | `clear` 晴 · `partly` 多云 · `cloudy` 阴 · `overcast` 霾/闷 · `rain` 雨 · `storm` 雷雨 · `snow` 雪 · `fog` 雾 |
+
+> 枚举的 `id` 永久稳定（写进存储），中文标签只在渲染层映射。改文案不迁移数据。
+
+---
+
+## 5. 派生指标定义（必须按此实现，否则图表口径会漂）
+
+| 指标 | 定义 | 边界 |
+| --- | --- | --- |
+| 组数 `sets` | Σ 每个动作的 `sets.length` | 无动作 = 0 |
+| 容量 `volume` | Σ(`weight` × `reps`)，单位 kg | `weight = 0`（自重）计组数、不计容量 |
+| 配速 `pace` | `60 / avgSpeed` 分钟/公里 | `avgSpeed <= 0` 时返回 null，不显示 |
+| 平均表现 | 区间内 `performance` 的算术平均，保留 1 位小数 | 无记录返回 null |
+| 连续周 | 从本周（或上周，若本周尚未练）往回数，连续「每周 ≥1 条记录」的周数 | 跨年按自然周；`weekStartsOn` 生效 |
+| 本周次数 | 本周起始日 00:00 至今天的记录数 | 未来日期记录不计 |
+| 区间 30d | 今天减 29 天 至 今天 | 含两端 |
+| 区间 12w | 本周起始日往前 11 周的起始日 至 今天 | 含两端 |
+| 区间 ytd | 当年 1 月 1 日 至 今天 | 含两端 |
+| 区间 all | 全部 | — |
+| 月频次 | 按 `YYYY-MM` 分组的记录数 | — |
+| 年频次 | 按 `YYYY` 分组的记录数 | — |
+| 部位最近训练 | 该部位最近一条力量记录的 `date` 距今天数 | 无记录返回 null |
+
+---
+
+## 6. 存储与导入导出
+
+### 6.1 键与版本
+
+- 存储键：`starlog.v1`（键带版本，字段里也有 `v`，双保险）。
+- 读取时：解析失败 → 把原始字符串另存为 `starlog.broken.<timestamp>` → 用默认空文档继续 → 顶部提示「本地数据损坏，已另存一份」。
+- `v` 小于当前版本 → 走迁移函数链（`migrate_0_to_1`…），迁移逐级执行、幂等。
+- 未知字段保留，不静默丢弃。
+
+### 6.2 读写与失败
+
+- 启动时做一次可用性探测（`setItem` + `removeItem` 小值）。
+- 不可用（无痕模式 / 禁用）→ `SL.Store.available = false` → 内存兜底 + 全站顶部常驻提示「本次记录不会保存」。
+- 写入 `try/catch`：`QuotaExceededError` → 抛 `SL.Store.QuotaError` → 提示「空间不足，先导出备份」。
+- 监听跨标签页 `storage` 事件：其他标签改了数据 → 当前页提示「数据已更新」并提供刷新。
+
+### 6.3 导出格式
+
+文件名：`starlog-backup-2026-12-02.json`
+
+```json
+{
+  "app": "starlog",
+  "schema": 1,
+  "exportedAt": "2026-12-02T23:40:00+08:00",
+  "data": {
+    "settings": { "...": "..." },
+    "customTypes": [],
+    "sessions": []
+  }
+}
+```
+
+### 6.4 导入
+
+- 接受两种输入：带 `app/schema` 外壳的导出文件，或裸的 `data` 对象（便于手工编辑）。
+- 校验：`sessions` 必须是数组；每条至少有 `id / type / date`；`customTypes` 数组；`settings` 对象（缺字段用默认值补齐）。
+- 大小上限 10MB；解析失败或校验失败 → 返回 `{ ok:false, errors:[...] }`，逐条列出原因，不是笼统的「导入失败」。
+- 导入前展示预览：`N 条记录 / M 个自定义类型 / 日期范围`，再让用户选：
+  - **替换**：整份覆盖（先自动导出一份当前数据）。
+  - **合并**：调用 `merge(current, incoming)`。
+
+### 6.5 合并规则（导入与未来云同步共用）
+
+```js
+merge(a, b) -> {
+  doc,                                  // 合并结果
+  stats: { added, updated, kept }      // 给 UI 展示
+}
+```
+
+- 按 `sessions[].id` 对齐：只有一边 → 取之；两边都有 → 取 `updatedAt` 更新的；相同 → 保留 `a`。
+- `customTypes` 同理（同样带 `updatedAt`）。
+- `settings` 取 `b` 中非 `null/undefined` 的字段覆盖 `a`。
+- `demo: true` 的记录不参与「新增」计数，但仍按 id 去重。
+- 合并函数纯函数、不改入参，便于自测。
+
+---
+
+## 7. 图表（`charts.js`）
+
+### 7.1 公共约定
+
+- 每个图表函数签名：`SL.Charts.xxx(el, options) -> { update(), destroy() }`。
+- 用 `ResizeObserver` 监听容器宽度，宽度变化超过 8px 时以实际像素宽重绘（`viewBox` 与容器同宽，文字不变形）。
+- 共享一个 tooltip 节点（`#sl-tooltip`，`position: fixed`），`pointermove` 时定位、`pointerleave` 隐藏；触屏用 `pointerdown`。
+- 空数据：不画坐标轴，由页面渲染统一空状态（小星 + 一句话 + CTA）。
+- 单点数据：只画点 + 数值标签，不画线（避免 `d` 路径出错）。
+- 数值轴留 8% 顶部余量；整数刻度优先；`tabular-nums`。
+- 每个 SVG 带 `role="img"` 和 `aria-label`（例如「近 12 周容量趋势，从 6200 到 8400 公斤」）。
+
+### 7.2 图表清单
+
+| 函数 | 用途 | 关键点 |
+| --- | --- | --- |
+| `line` | 容量 / 距离 / 速度 / 心率 / 表现趋势 | 单序列 + 可选面积渐变；y 轴 3–5 个刻度 |
+| `bars` | 部位分布、动作 Top5、单选指标分布 | 横向条 + 标签 + 数值；按值的比例 |
+| `columns` | 每月次数、每月容量 | 纵向柱；0 值也占位 |
+| `donut` | 泳姿分布、自定义类型分布 | 中心显示总数；颜色用类型色 |
+| `calendar` | 月历星图 | 7 列；每天最多 3 个运动色点，超出显示 `+N` |
+| `tiles` | 运动频次方块 | 只负责布局与数字翻转，外观在 CSS 里按 `data-type` 定制 |
+
+### 7.3 数字格式
+
+| 场景 | 格式 | 示例 |
+| --- | --- | --- |
+| 时长 | `1 小时 12 分` / `48 分` | 列表、卡片 |
+| 时长（紧凑） | `1.2 h` | 方块 hover |
+| 距离 | 1 位小数 + `km` | `6.2 km` |
+| 配速 | `6'23"/km` | 由速度换算 |
+| 容量 | 千分位 + `kg` | `8,400 kg` |
+| 心率 | 整数 + `bpm` | `138 bpm` |
+| 表现 | 星形 `★★★★☆` + 数值 | — |
+
+---
+
+## 8. 页面与 URL
+
+| 页面 | 参数 | 行为 |
+| --- | --- | --- |
+| `index.html` | `?empty=1` 预览空状态 | 看板 |
+| `log.html` | `?id=` 编辑；`?type=` 预选；`?date=` 预填日期；`?ref=` 保存后回跳（白名单校验） | 记录表单 |
+| `sport.html` | `?type=strength\|incline\|swim\|run\|custom`；`&id=ct_xxx` | 运动专属页；无参数默认力量 |
+| `day.html` | `?date=YYYY-MM-DD`；缺省今天 | 当天记录 |
+| `settings.html` | — | 设置 |
+
+- 所有链接用相对路径（`index.html`，不是 `/index.html`），确保 Pages 子路径可用。
+- `?ref=` 只接受同站页面白名单（`index.html` / `sport.html` / `day.html`），防止开放跳转。
+- 未识别参数或非法值 → 回退默认，并在控制台 `warn`，不抛错。
+
+---
+
+## 9. 编码约定
+
+### 9.1 全局
+
+- 每个文件一个 IIFE：`(function () { 'use strict'; ... window.SL.X = {...}; })();`
+- 禁止 `var`；用 `const` / `let`。目标 ES2020。
+- 所有用户输入写进 HTML 前必须过 `SL.UI.esc()`；**禁止**把用户字符串直接拼进 `innerHTML`。
+- 事件用委托（`document.addEventListener('click', ...)` + `data-action`），避免动态列表重复绑定。
+- 不写 `onclick=""` 内联事件；CSP 友好。
+
+### 9.2 日期与数字
+
+- 日期统一 `YYYY-MM-DD` 字符串；解析用 `new Date(y, m-1, d)`（本地零点）；**禁止** `toISOString().slice(0,10)`（会偏一天）。
+- 今天用 `SL.UI.todayYmd()`。
+- 周起始日按 `settings.weekStartsOn` 计算。
+- 所有数字展示走 `SL.UI.fmt.*`，不在模板里手写 `toFixed`。
+
+### 9.3 CSS
+
+- 颜色、字号、间距、圆角、时长一律用 `tokens.css` 里的变量，不写魔法值。
+- 类名：`.card`、`.card__title`、`.card--wide`、`.is-active`；状态用 `[data-state]` / `[aria-pressed]`。
+- 布局用 Grid / Flex + `gap`；不用浮动、不用负边距叠层。
+- 断点：`< 720px` 单列 + 底部标签栏；`720–1023px` 单列 + 顶栏；`>= 1024px` 左侧栏 232px + 内容最大 1200px。
+- 不写 `!important`；不写 `@import`。
+
+### 9.4 注释
+
+- 文件头写「这个文件负责什么、被谁用」。
+- 复杂规则（建议引擎阈值、合并策略）必须写「为什么是这个数」。
+
+---
+
+## 10. 视觉实现（tokens）
+
+```css
+:root {
+  /* 底与面 */
+  --bg: #0A0E1A;
+  --bg-glow: radial-gradient(1200px 480px at 20% -10%, rgba(246,196,83,.07), transparent 70%);
+  --surface: #121829;
+  --surface-2: #18203A;
+  --line: rgba(255,255,255,.07);
+  --line-strong: rgba(255,255,255,.14);
+
+  /* 字 */
+  --text: #F4F6FB;
+  --muted: #A9B1C6;
+  --faint: #7E879E;
+
+  /* 主色 */
+  --gold: #F6C453;
+  --gold-ink: #1A1408;
+  --gold-soft: rgba(246,196,83,.12);
+  --gold-line: rgba(246,196,83,.35);
+
+  /* 运动色（只用于图标/圆点/条形，不用于正文） */
+  --c-strength: #FF8A5B;
+  --c-incline: #9BC46B;
+  --c-swim: #5AB8DE;
+  --c-run: #A78BFA;
+  --c-custom: #F07AA8;
+  --c-soft: 12%;                 /* 浅染底统一 12% */
+
+  /* 语义 */
+  --ok: #6BCB8F;
+  --warn: #F0A63C;
+  --danger: #F07171;
+
+  /* 字号阶梯 1.25 */
+  --text-xs: 12px; --text-sm: 14px; --text-md: 16px; --text-lg: 20px;
+  --text-xl: 24px; --text-2xl: 32px; --text-3xl: 40px; --text-4xl: 56px;
+
+  /* 间距 4/8 */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+
+  /* 圆角 */
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px; --radius-full: 999px;
+
+  /* 影：深色靠边光，不靠黑投影 */
+  --shadow-1: 0 1px 2px rgba(0,0,0,.35);
+  --shadow-2: 0 4px 16px rgba(0,0,0,.28), 0 16px 40px rgba(0,0,0,.22);
+  --edge: inset 0 1px 0 rgba(255,255,255,.06);
+
+  /* 字体 */
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* 动效 */
+  --dur-fast: 120ms; --dur: 200ms; --dur-sheet: 320ms;
+  --ease: cubic-bezier(.22,1,.36,1);
+  --ease-sheet: cubic-bezier(.32,.72,0,1);
+  --ease-spring: cubic-bezier(.34,1.4,.64,1);
+}
+```
+
+- 星空背景：`body::before` 用 3 层 `radial-gradient` 点阵，最大不透明度 12%，`pointer-events: none`，不参与动画。
+- 小星：`ui.js` 里的 4 个 SVG 字符串（同一套身体、不同表情），用 `currentColor` 控制颜色，尺寸参数化。
+- 动效只允许：按钮/卡片 `active` 缩放 `.97`、hover 上移 1px、方块数字翻转、弹层淡入。`prefers-reduced-motion` 下全部归零。
+- 对比度：正文 `--text` 对 `--surface` ≥ 12:1；`--muted` ≥ 7:1；金色按钮上的 `--gold-ink` ≥ 8:1。
+
+---
+
+## 11. 兼容与性能
+
+- 目标：Chrome / Edge ≥ 111、Safari ≥ 16.4、Firefox ≥ 113。
+- 使用：自定义属性、Grid、Flex `gap`、`clamp()`、`:focus-visible`、`<dialog>`、`ResizeObserver`、`pointer` 事件。
+- 避免：`oklch()`、`color-mix()`、`:has()`、CSS 嵌套、ES Module、顶层 `await`。
+- `.nojekyll` 防止 Jekyll 处理带下划线的文件（`_selftest.html`）。
+- 性能预算：全站 JS+CSS ≤ 120KB（未压缩）、首屏无外部请求、500 条记录下列表渲染 ≤ 100ms（分页 10 条）。
+- 图片：只有 `favicon.svg` 与小星内联 SVG，无位图。
+
+---
+
+## 12. 安全与隐私
+
+- 无账号、无上传、无埋点、无第三方脚本。
+- 唯一的外部请求：启用自动天气时，向 `api.open-meteo.com` 发送四舍五入到 2 位小数的经纬度；不带任何用户数据；可在设置里关闭。
+- 导入的 JSON 只在本机解析；限制 10MB；不执行其中任何内容。
+- XSS：所有用户可控字符串（动作名、备注、类型名、指标名、选项值）必须 `esc()`；属性值用 `esc()` 的同时加引号。
+- 外链一律 `rel="noopener"`；不打开 `javascript:` 链接。
+
+---
+
+## 13. 测试策略
+
+| 层 | 手段 | 覆盖 |
+| --- | --- | --- |
+| 数据层 | `_selftest.html` A 段 | 空库、增改删、损坏自愈、迁移、配额、跨标签同步 |
+| 统计层 | B 段 | 固定 fixture 的精确数值、跨年、空数组、单条 |
+| 建议层 | C 段 | 8 条规则的正例/反例、排序、上限 3 条 |
+| 图表层 | D 段 + `_charts.html` 画廊 | 节点数量、单点、空数据、tooltip |
+| 导入导出 | E 段 | 往返一致、合并去重、畸形文件被拒 |
+| 视觉 | `check_design` + `look_design` | 390 / 834 / 1440 三档，5 个页面 + 变体 |
+| 交互 | 手动清单（每个 phase 的验收） | 记录、编辑、删除、切月、切区间、导入导出 |
+
+自测页结果渲染成「PASS / FAIL」大字列表，失败项带断言消息，用截图核对。
+
+---
+
+## 14. 部署（GitHub Pages）
+
+1. 新建公开仓库，例如 `starlog`，把本目录**内容**（不是外层文件夹）推上去。
+2. 仓库 `Settings → Pages → Build and deployment → Source: Deploy from a branch`，分支 `main`，目录 `/ (root)`。
+3. 等 1–2 分钟，访问 `https://<用户名>.github.io/starlog/`。
+4. 更新后浏览器可能缓存旧文件，强制刷新（`Ctrl/Cmd + Shift + R`）。
+
+要点：
+- 所有路径必须相对（`assets/app.css`），否则子路径 404。
+- `.nojekyll` 必须存在。
+- 免费账号的 Pages 需要公开仓库；私有仓库发布订阅 GitHub Pro；或改用 Cloudflare Pages。
+- 绑定自定义域名会换 origin，旧数据不迁移 —— 先导出再换。
+- 本地预览：直接双击 `index.html`；或在目录里跑任意静态服务器（`python -m http.server`）。注意 `file://` 下 `localStorage` 的 origin 是 `null`，可能与线上数据不共享。
+
+---
+
+## 15. 未来：云同步接缝
+
+本期不实现，但数据层按以下方式预留，后续不改页面代码：
+
+```js
+SL.Store.engine = {
+  read(),           // 返回 Promise<doc>
+  write(doc)        // 返回 Promise<void>
+}
+```
+
+- 默认 `LocalEngine`（同步实现包在 Promise 里）。
+- 未来的 `SupabaseEngine`：`pull()` → `merge(local, remote)` → `write()` → 重渲染。
+- 合并逻辑复用第 6.5 节，已由 E 段测试覆盖。
+
+Supabase 草案（README 附录会给完整 SQL）：
+
+```sql
+create table starlog_docs (
+  user_id uuid primary key references auth.users on delete cascade,
+  doc jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table starlog_docs enable row level security;
+create policy "own doc" on starlog_docs
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+```
+
+认证用邮箱魔法链接；客户端只在启用云同步时才从 CDN 加载 `@supabase/supabase-js`（这是唯一允许打破「零依赖」的例外，且是可选）。
+
+---
+
+## 16. 已知限制
+
+1. **本机 shell 无法执行 node / git**，所以没有自动化浏览器测试，也没有 CI；交互路径需要人工点一遍。GitHub 仓库创建与 push 需要用户执行。
+2. 单机数据：换设备、换域名、清缓存都需要导出/导入。
+3. `localStorage` 上限约 5MB；按每周 3 条、10 年约 1.5k 条估算 < 1MB，够用。超出时提示导出。
+4. 仅深色主题；浅色要改 tokens 与少量对比度。
+5. 没有账号，所以没有「多人共用一台设备」的数据隔离。
+6. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
