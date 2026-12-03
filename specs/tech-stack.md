@@ -6,7 +6,7 @@
 
 - **纯静态站点**：HTML + CSS + 原生 JS，零依赖、零构建、零外链；唯一的大资源是本地标题字体。
 - **5 个页面** + 3 个开发用页面（自测页、图表画廊、视觉基线），通过相对路径互链。
-- **角色**：`星星人/` 里的实拍图直接用（14 张，原图不裁不调色），清单在 `SL.UI.ART`；40px 小头像用照着照片画的 `starFace`。
+- **角色**：`星星人/` 里的实拍图**抠成透明底**再用（14 张，公仔本身不改），产物在 `assets/star/`，清单在 `SL.UI.ART`；40px 小头像用照着照片画的 `starFace`。
 - **字体**：标题用站酷快乐体（本地 856KB woff2），正文用系统栈。
 - **数据**：`localStorage` 单文档，版本化 + JSON 导出/导入 + 合并逻辑。
 - **图表**：手写 SVG（折线 / 柱状 / 环形 / 日历 / 方块），无图表库。
@@ -78,9 +78,10 @@ fitness-log/
 │  ├─ page-sport.js
 │  ├─ page-day.js
 │  ├─ page-settings.js
+│  ├─ star/                   抠好的透明底公仔（14 张，页面引用这里）
 │  └─ favicon.svg
 ├─ dsh-fonts/zcool-kuaile.woff2  标题字体（SIL OFL 1.1）
-├─ 星星人/                      形象图库（实拍图；页面直接引用 14 张，其余备用）
+├─ 星星人/                      形象原图（素材源，不进部署包、不被页面引用）
 ├─ docs/requirements.md
 ├─ specs/mission.md
 ├─ specs/tech-stack.md
@@ -471,28 +472,28 @@ merge(a, b) -> {
 > 字体：`@font-face` 由设计台写在 `assets/tokens.css` 顶部，引用 `dsh-fonts/zcool-kuaile.woff2`，已带 `font-display: swap`。只给 `--font-display` 使用（标题、品牌字、空状态标题），正文、表格与**数字**用 `--font-sans`——站酷快乐体的字形手写感强，`0` 和 `1` 单独出现时容易被看成占位符，数据要一眼可读。星人、贴纸、配色已经足够可爱，数字不参与卖萌。
 
 - 纸纹背景：`body::before` 用 6 层极淡暖棕点阵（最大不透明度约 10%），`body::after` 是左上鼠尾草绿、右上杏桃两团柔光；`pointer-events: none`，静止不闪。
-- 星星人：直接摆 `星星人/` 里的实拍图，不重画、不裁切、不调色（照片自带相纸边和标题）。路径与角色集中在一张清单里，页面只写 `data-art="magic"`：
+- 星星人：用**抠好的透明底公仔**（`assets/star/`）——背景、相纸边、右下角标题全部去掉，公仔本身不改（先改道具再抠图）。路径与角色集中在一张清单里，页面只写 `data-art="magic"`：
 
 ```js
 SL.UI.ART = {
-  magic:       '星星人/1796261092081.png',  // 可爱魔法 · 首页主场景
-  sunny:       '星星人/1796261089759.png',  // 有你就是晴天 · 天气
-  dreamcatcher:'星星人/1796261072503.png',  // 梦境捕手 · 本周目标
-  gift:        '星星人/1796261054895.png',  // 最棒的礼物 · 最近记录空状态
-  letter:      '星星人/1796261052087.png',  // 手写的礼物 · 记录页
-  fortune:     '星星人/1796261047157.png',  // 幸运饼干 · 训练建议
-  hug:         '星星人/1796261043906.png',  // 大大的拥抱 · 当天页
-  apple:       '星星人/1796261033305.png',  // 小苹果 · 保存成功
-  bread:       '星星人/1796260981991.png',  // 强壮面包 · 力量
-  run:         '星星人/1796260887215.png',  // 跑向春天 · 跑步
-  cheers:      'assets/star/cheers.png',    // 干杯：杯 → 哑铃
-  curious:     '星星人/1796260840216.png',  // 保持好奇 · 设置页
-  lightup:     'assets/star/lightup.png',   // 点亮：蜡烛 → 绳索、火柴盒 → 瑜伽垫
-  yoga:        '星星人/<待定位>.png'      // 敞开心扉 · 普拉提·瑜伽（候选：1796261210964 / 1222851 / 1225957 / 1249556，这 4 张不是真 PNG，实施时再确认）
+  magic:       'assets/star/magic.png',        // 可爱魔法 · 首页主场景
+  sunny:       'assets/star/sunny.png',        // 有你就是晴天 · 天气
+  dreamcatcher:'assets/star/dreamcatcher.png', // 梦境捕手 · 本周目标
+  gift:        'assets/star/gift.png',         // 最棒的礼物 · 最近记录空状态
+  letter:      'assets/star/letter.png',       // 手写的礼物 · 记录页
+  fortune:     'assets/star/fortune.png',      // 幸运饼干 · 训练建议
+  hug:         'assets/star/hug.png',          // 大大的拥抱 · 当天页
+  apple:       'assets/star/apple.png',        // 小苹果 · 保存成功
+  bread:       'assets/star/bread.png',        // 强壮面包 · 力量
+  run:         'assets/star/run.png',          // 跑向春天 · 跑步
+  cheers:      'assets/star/cheers.png',       // 干杯：杯 → 哑铃（先改后抠）
+  curious:     'assets/star/curious.png',      // 保持好奇 · 设置页
+  lightup:     'assets/star/lightup.png',      // 点亮：蜡烛 → 绳索、火柴盒 → 瑜伽垫（先改后抠）
+  yoga:        'assets/star/yoga.png'          // 敞开心扉 · 普拉提·瑜伽
 };
 ```
 
-  `SL.UI.art(key, { size })` 输出 `<img class="art art--md" src="…" alt="" aria-hidden="true" loading="lazy" decoding="async" width height>`；三档宽度 `sm 88` / `md 132` / `lg 188`，照片自带边框所以不加 border/shadow。
+  `SL.UI.art(key, { size })` 输出 `<img class="art art--md" src="…" alt="" aria-hidden="true" loading="lazy" decoding="async" height>`；按**高度**分档（`sm 88` / `md 132` / `lg 188`，宽度 auto），因为每只公仔胖瘦不同，不能按宽度统一。透明底，所以不加白框、投影、描边。
 - 7 天小头像：40px 放不下照片，用 `SL.UI.starFace(state)` 输出内联 SVG（照着照片的脸画：圆脸 + 星形瞳孔 + 卷边兜帽 + 腮红），睁眼 / 闭眼两态。原来的 `starPerson` 九姿势退役。
 - 周目标格：7 个星人小头像，未练闭眼、练了睁眼；Phase 8 接数据。
 - 奶油贴纸卡：`--cream` 底 + `--cream-ink` 字 + 金色虚线边 + `-0.6°` 倾斜，只用于「本周目标」，一屏最多一张；在奶油底上靠边线和阴影区分，不靠换色。
@@ -510,7 +511,7 @@ SL.UI.ART = {
 - `.nojekyll` 防止 Jekyll 处理带下划线的文件（`_selftest.html`）。
 - 性能预算：CSS+JS ≤ 120KB（未压缩）；外加标题字体 856KB（唯一大资源）；首屏无外部请求；500 条记录下列表渲染 ≤ 100ms（分页 10 条）。
 - 字体失败时退回系统圆体栈，布局不依赖字体度量；`@font-face` 已带 `font-display: swap`。
-- 图片：`favicon.svg` + `星星人/` 里 14 张实拍图 + `assets/star/` 两张改图；全部 `loading="lazy"`、显式宽高，首屏只预加载 hero 那一张。整个 `星星人/` 约 60MB（59 张），只适合本地自用；公开部署前换压缩版或原创图。
+- 图片：`favicon.svg` + `assets/star/` 里 14 张**透明底**公仔（抠图产物，先改道具后抠），全部 `loading="lazy"`、显式宽高，首屏只预加载 hero 那一张。`星星人/` 里的 59 张原图（约 60MB）只在仓库里做素材源，**不进部署包、不被页面引用**。
 
 ---
 
@@ -591,10 +592,11 @@ create policy "own doc" on starlog_docs
 ## 16. 已知限制
 
 1. **本机 shell 无法执行 node / git**，所以没有自动化浏览器测试，也没有 CI；交互路径需要人工点一遍。GitHub 仓库创建与 push 需要用户执行。
-2. 单机数据：换设备、换域名、清缓存都需要导出/导入。
-3. `localStorage` 上限约 5MB；按每周 3 条、10 年约 1.5k 条估算 < 1MB，够用。超出时提示导出。
-4. 仅浅色主题；暗色要重写 tokens 并重新校一遍对比度。
-5. 没有账号，所以没有「多人共用一台设备」的数据隔离。
-6. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
-7. 星星人是用户自持的商品实拍图，**只在本机自用**，不商用、不公开分发；`星星人/` 约 60MB，公开部署前必须换成原创图或压缩图。7 天小头像的 `starFace` 是照着脸本地手绘的 SVG 近似。
-8. 标题字体 856KB，首次加载会多一次请求；只影响首屏字形，不影响数据。
+2. **抠图需要图像通道**：`decompose_image_layers`（Seedream 分层）或 `edit_image`（Google / 订阅账号）任一个可用才能做；当前两个都没配，需先在「设置 > 插件 > 图像生成」配好，或由用户直接提供透明底图。抠图不合格（缺手指、边缘毛刺、残留桌面）就先给人看，不硬塞。
+3. 单机数据：换设备、换域名、清缓存都需要导出/导入。
+4. `localStorage` 上限约 5MB；按每周 3 条、10 年约 1.5k 条估算 < 1MB，够用。超出时提示导出。
+5. 仅浅色主题；暗色要重写 tokens 并重新校一遍对比度。
+6. 没有账号，所以没有「多人共用一台设备」的数据隔离。
+7. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
+8. 抠图与改图都是原图的派生物，**只在本机自用**，不商用、不公开分发；公开部署前必须换成原创图。`星星人/` 原图（约 60MB）不进部署包。7 天小头像的 `starFace` 是照着脸本地手绘的 SVG 近似。
+9. 标题字体 856KB，首次加载会多一次请求；只影响首屏字形，不影响数据。
