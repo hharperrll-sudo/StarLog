@@ -1,14 +1,14 @@
 /* ==========================================================================
    星练 Starlog · UI 基础层
-   负责：转义 / 数字格式化 / 图标精灵 / 小星 / 应用外壳 / toast / dialog
-   被谁用：所有页面脚本与静态 HTML 里的 data-icon / data-mascot 占位
+   负责：转义 / 数字格式化 / 图标精灵 / 星人小队 / 应用外壳 / toast / dialog
+   被谁用：所有页面脚本与静态 HTML 里的 data-icon / data-person / data-face 占位
    ========================================================================== */
 (function () {
   'use strict';
 
   const SL = (window.SL = window.SL || {});
 
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
 
   /* ---------- 1. 小工具 ---------- */
   const q = (sel, root) => (root || document).querySelector(sel);
@@ -196,49 +196,223 @@
     );
   }
 
-  /* ---------- 5. 小星 ---------- */
-  const STAR_PATH =
-    'M60 16 L69.11 39.46 L94.24 40.88 L74.74 56.79 L81.16 81.12 L60 67.5 L38.84 81.12 L45.26 56.79 L25.76 40.88 L50.89 39.46 Z';
-
-  const M_LEGS = '<path class="m-limb" d="M55 97 L53 107"/><path class="m-limb" d="M65 97 L67 107"/>';
-  const M_BODY = '<rect class="m-body" x="47" y="76" width="26" height="22" rx="10"/>';
-  const M_HEAD = `<path class="m-star" d="${STAR_PATH}"/>`;
-  const M_EYES = '<circle class="m-face" cx="51.5" cy="52" r="2.9"/><circle class="m-face" cx="68.5" cy="52" r="2.9"/>';
-  const M_SMILE = '<path class="m-line" d="M52 60 Q60 66.5 68 60"/>';
-
-  const MASCOTS = {
-    idle: `${M_LEGS}
-      <path class="m-limb" d="M49 86 L37 94"/><circle class="m-hand" cx="36" cy="95" r="2.6"/>
-      <path class="m-limb" d="M71 86 L83 94"/><circle class="m-hand" cx="84" cy="95" r="2.6"/>
-      ${M_BODY}${M_HEAD}${M_EYES}${M_SMILE}`,
-    cheer: `<path class="m-limb" d="M54 97 L48 107"/><path class="m-limb" d="M66 97 L72 107"/>
-      <path class="m-limb" d="M48 84 L28 60"/><circle class="m-hand" cx="27" cy="58" r="2.8"/>
-      <path class="m-limb" d="M72 84 L92 60"/><circle class="m-hand" cx="93" cy="58" r="2.8"/>
-      ${M_BODY}${M_HEAD}
-      <path class="m-line" d="M46.5 53 Q51.5 48 56.5 53"/><path class="m-line" d="M63.5 53 Q68.5 48 73.5 53"/>
-      <ellipse class="m-face" cx="60" cy="61" rx="4.6" ry="5.6"/>
-      <path class="m-spark" d="M22 32l1.2 3.2 3.2 1.2-3.2 1.2L22 41l-1.2-3.2L17.6 36.6l3.2-1.2z"/>
-      <path class="m-spark" d="M98 26l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1z"/>`,
-    sleep: `${M_LEGS}
-      <path class="m-limb" d="M51 87 L41 97"/><circle class="m-hand" cx="40" cy="98" r="2.4"/>
-      <path class="m-limb" d="M69 87 L79 97"/><circle class="m-hand" cx="80" cy="98" r="2.4"/>
-      ${M_BODY}${M_HEAD}
-      <path class="m-line" d="M47 52 Q51.5 56 56 52"/><path class="m-line" d="M64 52 Q68.5 56 73 52"/>
-      <path class="m-line" d="M57 61 Q60 63 63 61"/>
-      <path class="m-z" d="M82 32h7l-7 7h7"/><path class="m-z" d="M91 22h5.5l-5.5 5.5h5.5"/>
-      <path class="m-z" d="M98 14h4l-4 4h4"/>`,
-    think: `${M_LEGS}
-      <path class="m-limb" d="M48 86 L37 94"/><circle class="m-hand" cx="36" cy="95" r="2.6"/>
-      <path class="m-limb" d="M72 86 L88 74 L76 62"/><circle class="m-hand" cx="75" cy="61" r="2.6"/>
-      ${M_BODY}${M_HEAD}${M_EYES}
-      <path class="m-line" d="M56 61h8"/>
-      <path class="m-spark" d="M94 34l1.3 3.4 3.4 1.3-3.4 1.3L94 43.4l-1.3-3.4-3.4-1.3 3.4-1.3z"/>`,
+  /* ---------- 5. 星人小队 ---------- */
+  /* 三个兜帽星人共用一套几何，只换兜帽色、体型宽窄、道具；姿势 9 个。 */
+  const PEOPLE = {
+    astar: {
+      hood: '#FFCF66', deep: '#DFA136', line: '#B4781C',
+      face: '#FFF6E4', cheek: '#FF9F87', ink: '#3F2A0A', wide: 1.02,
+    },
+    tuanzi: {
+      hood: '#FF9F87', deep: '#E2836B', line: '#B85C46',
+      face: '#FFF3DC', cheek: '#FF7E8A', ink: '#402018', wide: 1.1,
+    },
+    shanshan: {
+      hood: '#8EE3C4', deep: '#7ACFAF', line: '#3E9D80',
+      face: '#FFF9EE', cheek: '#FF9F87', ink: '#123C33', wide: 0.95,
+    },
   };
 
-  function mascot(state, size) {
-    const key = MASCOTS[state] ? state : 'idle';
-    const s = size || 120;
-    return `<svg class="mascot mascot--${key} mascot--float" width="${s}" height="${s}" viewBox="0 0 120 120" role="img" aria-label="小星">${MASCOTS[key]}</svg>`;
+  /* 五角星脸：外径 27、内径 16.5，圆心 (60,52)，靠粗描边把尖角磨圆 */
+  const STAR_D =
+    'M60 25L69.7 38.6 85.7 43.7 75.7 57.1 75.9 73.8 60 68.5 44.1 73.8 44.3 57.1 34.3 43.7 50.3 38.6Z';
+  const FACE_STAR_D = 'M18 7.5L21.7 12.9 28 14.8 24 19.9 24 26.5 18 24.3 12 26.5 12 19.9 8 14.8 14.3 12.9Z';
+
+  const HOOD_D =
+    'M60 15c1 6 8 8 15 13 13 8 18 21 18 32 0 12-15 22-33 22s-33-10-33-22c0-11 5-24 18-32 7-5 14-7 15-13Z';
+  const CLOAK_D =
+    'M38 76c-13 8-15 24-10 34 1 4 4 6 8 6h48c4 0 7-2 8-6 5-10 3-26-10-34Z';
+
+  /* 脸：眼睛 / 腮红 / 嘴 */
+  const EYES =
+    '<circle class="p-ink" cx="51.5" cy="47" r="3.1"/><circle class="p-ink" cx="68.5" cy="47" r="3.1"/>';
+  const EYES_HAPPY =
+    '<path class="p-line" d="M48 48q3.5-4.2 7 0M65 48q3.5-4.2 7 0" stroke-width="2.7"/>';
+  const EYES_SHUT =
+    '<path class="p-line" d="M48 46.6q3.5 3.6 7 0M65 46.6q3.5 3.6 7 0" stroke-width="2.7"/>';
+  const CHEEKS =
+    '<ellipse class="p-cheek" cx="47" cy="55.5" rx="3.2" ry="2.2"/><ellipse class="p-cheek" cx="73" cy="55.5" rx="3.2" ry="2.2"/>';
+  const MOUTH = '<path class="p-line" d="M56.6 57.6q3.4 3.2 6.8 0" stroke-width="2.4"/>';
+  const MOUTH_OPEN = '<ellipse class="p-ink" cx="60" cy="58.6" rx="3" ry="3.6"/>';
+  const MOUTH_FLAT = '<path class="p-line" d="M57 58.6h6" stroke-width="2.4"/>';
+  const MOUTH_SLEEP = '<ellipse class="p-ink" cx="60" cy="58.4" rx="2.2" ry="2.8"/>';
+  const GOGGLES =
+    '<path class="p-line" d="M40 45h-6M80 45h6" stroke-width="3.2"/>' +
+    '<circle class="p-goggle" cx="50" cy="47" r="5.6"/><circle class="p-goggle" cx="70" cy="47" r="5.6"/>' +
+    '<circle class="p-goggle-hi" cx="48.4" cy="45.2" r="1.6"/>' +
+    '<path class="p-line" d="M55.6 47h8.8" stroke-width="2.8"/>';
+
+  const FACES = {
+    smile: EYES + CHEEKS + MOUTH,
+    happy: EYES_HAPPY + CHEEKS + MOUTH_OPEN,
+    calm: EYES_SHUT + CHEEKS + MOUTH,
+    sleep: EYES_SHUT + CHEEKS + MOUTH_SLEEP,
+    flat: EYES + CHEEKS + MOUTH_FLAT,
+    swim: GOGGLES + CHEEKS + MOUTH,
+  };
+
+  /* 腿 */
+  const LEGS_STAND =
+    '<path class="p-deep-line" d="M53 110v18M67 110v18" stroke-width="11"/>' +
+    '<ellipse class="p-shoe" cx="52" cy="132" rx="8" ry="5"/><ellipse class="p-shoe" cx="68" cy="132" rx="8" ry="5"/>';
+  const LEGS_WIDE =
+    '<path class="p-deep-line" d="M52 110l-7 17M68 110l7 17" stroke-width="11"/>' +
+    '<ellipse class="p-shoe" cx="44" cy="130" rx="8" ry="5" transform="rotate(-14 44 130)"/>' +
+    '<ellipse class="p-shoe" cx="76" cy="130" rx="8" ry="5" transform="rotate(14 76 130)"/>';
+  const LEGS_STRIDE =
+    '<path class="p-deep-line" d="M52 108l-9 20M68 108l9 20" stroke-width="11"/>' +
+    '<ellipse class="p-shoe" cx="42" cy="131" rx="8.5" ry="5" transform="rotate(-16 42 131)"/>' +
+    '<ellipse class="p-shoe" cx="78" cy="131" rx="8.5" ry="5" transform="rotate(16 78 131)"/>';
+  const LEGS_FOLD =
+    '<ellipse class="p-shoe" cx="46" cy="127" rx="13" ry="6.5"/><ellipse class="p-shoe" cx="74" cy="127" rx="13" ry="6.5"/>';
+
+  /* 手臂：一笔画到手腕，手单独画，方便被道具盖住 */
+  const ARM = (d) => `<path class="p-deep-line" d="${d}" stroke-width="9"/>`;
+  const HAND = (x, y, r) => `<circle class="p-face" cx="${x}" cy="${y}" r="${r || 5}"/>`;
+
+  const POSES = {
+    wave: {
+      face: 'smile',
+      body:
+        LEGS_STAND +
+        ARM('M40 84c-9 8-12 18-12 26') +
+        HAND(28, 112) +
+        ARM('M80 84c10-8 16-24 19-42') +
+        HAND(100, 42),
+    },
+    cheer: {
+      face: 'happy',
+      body:
+        LEGS_WIDE +
+        ARM('M40 84C24 78 15 60 14 40') +
+        ARM('M80 84c16-6 25-24 26-44') +
+        HAND(14, 36) +
+        HAND(106, 36),
+      front:
+        '<path class="p-spark" d="M20 12l1.6 4.4 4.4 1.6-4.4 1.6L20 24l-1.6-4.4L14 18l4.4-1.6Z"/>' +
+        '<path class="p-spark" d="M104 14l1.4 3.8 3.8 1.4-3.8 1.4-1.4 3.8-1.4-3.8-3.8-1.4 3.8-1.4Z"/>' +
+        '<path class="p-spark" d="M110 62l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1Z"/>',
+    },
+    lift: {
+      face: 'smile',
+      body: LEGS_STAND + ARM('M40 84c-8 8-9 16-7 22') + HAND(34, 108) + ARM('M80 84c11-14 17-36 19-52'),
+      front:
+        '<rect class="p-metal-dark" x="83" y="17" width="11" height="27" rx="4.5"/>' +
+        '<rect class="p-metal-dark" x="107" y="17" width="11" height="27" rx="4.5"/>' +
+        '<rect class="p-metal" x="90" y="28" width="22" height="4.5" rx="2.25"/>' +
+        HAND(101, 30, 4.6),
+    },
+    run: {
+      face: 'smile',
+      body:
+        LEGS_STRIDE +
+        ARM('M40 84c-10-4-18-12-22-20') +
+        ARM('M80 84c10-8 16-18 18-30') +
+        HAND(18, 70) +
+        HAND(98, 58),
+      front:
+        '<path class="p-run-line" d="M44 43L60 31 76 43" stroke-width="5"/>' +
+        '<circle class="p-dust" cx="16" cy="133" r="3.6"/><circle class="p-dust" cx="24" cy="128" r="2.6"/>',
+    },
+    swim: {
+      face: 'swim',
+      body:
+        LEGS_FOLD +
+        ARM('M40 84c-10 2-18 2-26-2') +
+        HAND(13, 82) +
+        ARM('M80 84c10 2 18 2 26-2'),
+      front:
+        '<path class="p-swim-fill" fill-rule="evenodd" d="M15 101a45 15 0 1 0 90 0a45 15 0 1 0-90 0M35 101a25 8 0 1 0 50 0a25 8 0 1 0-50 0"/>' +
+        '<path class="p-swim-line" d="M32 91a43 13 0 0 1 12-4M98 95a43 13 0 0 1-9 5" stroke-width="4"/>' +
+        HAND(107, 82),
+    },
+    stretch: {
+      face: 'calm',
+      tilt: 8,
+      body:
+        LEGS_STAND +
+        ARM('M40 82c-11-14-16-32-16-48') +
+        HAND(22, 30) +
+        ARM('M80 84c8 8 9 16 7 22') +
+        HAND(88, 108),
+    },
+    sleep: {
+      face: 'sleep',
+      body: LEGS_FOLD,
+      front:
+        '<path class="p-z" d="M86 32h9l-9 9h9"/><path class="p-z" d="M97 20h7l-7 7h7"/>' +
+        '<path class="p-z" d="M106 11h5l-5 5h5"/>',
+    },
+    think: {
+      face: 'flat',
+      tilt: -7,
+      body:
+        LEGS_STAND +
+        ARM('M40 84c-8 8-9 16-7 22') +
+        HAND(34, 108) +
+        ARM('M80 84c8-4 9-12 6-16') +
+        HAND(86, 68),
+      front:
+        '<path class="p-spark" d="M98 26l1.6 4.4 4.4 1.6-4.4 1.6L98 38l-1.6-4.4L92 32l4.4-1.6Z"/>' +
+        '<path class="p-spark" d="M108 46l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1Z"/>',
+    },
+    peek: {
+      face: 'smile',
+      body: LEGS_FOLD + ARM('M46 86v8') + ARM('M74 86v8'),
+      front:
+        '<rect class="p-panel" x="4" y="100" width="112" height="40" rx="14"/>' +
+        HAND(45, 100, 5) +
+        HAND(75, 100, 5),
+    },
+  };
+
+  function personVars(c) {
+    return `--p-hood:${c.hood};--p-deep:${c.deep};--p-line:${c.line};--p-face:${c.face};--p-cheek:${c.cheek};--p-ink:${c.ink}`;
+  }
+
+  function starPerson(pose, opts) {
+    const o = opts || {};
+    const tone = PEOPLE[o.tone] ? o.tone : 'astar';
+    const c = PEOPLE[tone];
+    const p = POSES[pose] || POSES.wave;
+    const s = o.size || 120;
+    const h = Math.round((s * 140) / 120);
+    return (
+      `<svg class="person${o.float === false ? '' : ' person--float'}" width="${s}" height="${h}"` +
+      ` viewBox="0 0 120 140" style="${personVars(c)}" aria-hidden="true" focusable="false">` +
+      `<g transform="translate(60 74) scale(${c.wide} 1) rotate(${p.tilt || 0}) translate(-60 -74)">` +
+      `<path class="p-hood" d="${HOOD_D}"/>` +
+      p.body +
+      `<path class="p-deep" d="${CLOAK_D}"/>` +
+      `<path class="p-rim" d="${STAR_D}" stroke-width="11"/>` +
+      `<path class="p-face-star" d="${STAR_D}" stroke-width="5"/>` +
+      FACES[p.face] +
+      (p.front || '') +
+      '</g></svg>'
+    );
+  }
+
+  /* 周目标用的小头像：状态 done 睁眼，其余闭眼 */
+  function starFace(state, opts) {
+    const o = opts || {};
+    const c = PEOPLE[o.tone] || PEOPLE.astar;
+    const done = state === 'done';
+    const eyes = done
+      ? '<circle class="p-ink" cx="14.4" cy="16.6" r="1.7"/><circle class="p-ink" cx="21.6" cy="16.6" r="1.7"/>'
+      : '<path class="p-line" d="M12.6 16.8q1.8 1.9 3.6 0M19.8 16.8q1.8 1.9 3.6 0" stroke-width="1.5"/>';
+    return (
+      `<svg class="face${done ? ' is-done' : ''}" viewBox="0 0 36 36" style="${personVars(c)}"` +
+      ' aria-hidden="true" focusable="false">' +
+      '<circle class="p-hood" cx="18" cy="18.5" r="16"/>' +
+      `<path class="p-rim" d="${FACE_STAR_D}" stroke-width="6"/>` +
+      `<path class="p-face-star" d="${FACE_STAR_D}" stroke-width="3"/>` +
+      eyes +
+      '<ellipse class="p-cheek" cx="11.6" cy="20.6" rx="1.9" ry="1.2"/>' +
+      '<ellipse class="p-cheek" cx="24.4" cy="20.6" rx="1.9" ry="1.2"/>' +
+      '<path class="p-line" d="M16.6 20.8q1.4 1.3 2.8 0" stroke-width="1.4"/>' +
+      (done ? '<path class="p-spark" d="M29 6l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1z"/>' : '') +
+      '</svg>'
+    );
   }
 
   /* ---------- 6. 应用外壳 ---------- */
@@ -335,9 +509,16 @@
     qa('[data-icon]').forEach((node) => {
       node.innerHTML = icon(node.getAttribute('data-icon'));
     });
-    qa('[data-mascot]').forEach((node) => {
-      const size = parseInt(node.getAttribute('data-size'), 10) || 96;
-      node.innerHTML = mascot(node.getAttribute('data-mascot'), size);
+    qa('[data-person]').forEach((node) => {
+      const size = parseInt(node.getAttribute('data-size'), 10) || 120;
+      node.innerHTML = starPerson(node.getAttribute('data-pose'), {
+        tone: node.getAttribute('data-person'),
+        size: size,
+        float: node.getAttribute('data-float') !== 'false',
+      });
+    });
+    qa('[data-face]').forEach((node) => {
+      node.innerHTML = starFace(node.getAttribute('data-face'), { tone: node.getAttribute('data-tone') });
     });
     qa('[data-ui="today"]').forEach((node) => {
       node.textContent = todayLabel();
@@ -363,7 +544,8 @@
     qa,
     esc,
     icon,
-    mascot,
+    starPerson,
+    starFace,
     shell: renderShell,
     toast,
     openDialog,
