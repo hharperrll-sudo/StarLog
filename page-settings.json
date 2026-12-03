@@ -29,6 +29,12 @@
         "kind": "web",
         "size": "1280x800"
       }
+    },
+    "sgcheck.html": {
+      "original": {
+        "kind": "web",
+        "size": "1280x800"
+      }
     }
   },
   "devices": [
