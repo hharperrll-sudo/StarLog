@@ -200,7 +200,7 @@
   }
 
   /* ---------- 5. 抠图公仔 ---------- */
-  /* 14 张透明底 PNG，路径集中在这里；页面只写 data-art="magic"。 */
+  /* 19 张透明底 PNG：14 张角色 + 5 张训练专用。路径集中在这里；页面只写 data-art="magic"。 */
   const ART = {
     magic: 'assets/star/magic.png', // 可爱魔法 · 首页主场景
     sunny: 'assets/star/sunny.png', // 有你就是晴天 · 天气
@@ -216,6 +216,12 @@
     curious: 'assets/star/curious.png', // 保持好奇 · 设置页
     lightup: 'assets/star/lightup.png', // 点亮（蜡烛 → 绳索、火柴盒 → 瑜伽垫）
     yoga: 'assets/star/yoga.png', // 敞开心扉 · 普拉提·瑜伽
+    /* 训练专用（按练的部位换人）：记录哪一类力量/有氧，就用对应这张 */
+    chest: 'assets/star/chest.png', // 绳索练胸 · 记录胸部力量
+    legs: 'assets/star/legs.png', // 壶铃练腿 · 记录臀腿
+    back: 'assets/star/back.png', // 绳索练背 · 记录背部
+    shoulders: 'assets/star/shoulders.png', // 哑铃练肩 · 记录肩膀
+    incline: 'assets/star/incline.png', // 爬坡 · 记录爬坡
   };
 
   /* 按高度分档：每只公仔胖瘦不同，按宽度统一会变形 */
