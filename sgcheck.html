@@ -2,11 +2,53 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>已移到 _styleguide.html</title>
-  <meta http-equiv="refresh" content="0;url=_styleguide.html">
-  <link rel="canonical" href="_styleguide.html">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>开发检查页 · 星练 Starlog</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F6F2E6">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
 </head>
-<body>
-  <p><a href="_styleguide.html">视觉基线在这里</a></p>
+<body data-page="dev">
+  <a class="skip" href="#main">跳到内容</a>
+
+  <div class="app">
+    <aside id="sl-rail" class="rail" aria-label="主导航"></aside>
+
+    <div class="page">
+      <header id="sl-topbar" class="topbar"></header>
+
+      <main id="main" class="main">
+        <section class="page-head">
+          <p class="page-head__eyebrow">
+            <span class="eyebrow-brand">星练</span>
+            <span class="eyebrow-dot">·</span>
+            <span>开发</span>
+          </p>
+          <h1 class="page-head__title">开发检查页</h1>
+          <p class="page-head__sub">给自己看的页面，不发布、不进导航、不上看板。</p>
+        </section>
+
+        <div class="grid grid--2">
+          <a class="card card--link" href="_styleguide.html">
+            <h2 class="card__title"><span data-icon="sparkle"></span>视觉基线</h2>
+            <p class="card__hint mt-2">色板、字阶、按钮、控件、图标、14 张公仔图库、周目标小头像。改样式前先扫一眼。</p>
+          </a>
+
+          <div class="card">
+            <h2 class="card__title"><span data-icon="list"></span>后续加在这里</h2>
+            <p class="card__hint mt-2">Phase 2 的自测页（存储层读写、坏数据兜底）会放在 <b>_selftest.html</b>，Phase 6 的图表检查放在 <b>_charts.html</b>，写好后从这页加链接。</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <nav id="sl-tabbar" class="tabbar" aria-label="底部导航"></nav>
+  <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="sl-tooltip" class="tooltip" hidden></div>
+
+  <script defer src="assets/ui.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -100,12 +100,12 @@ body::after {
 
 body::before {
   background-image:
-    radial-gradient(1px 1px at 24px 36px, rgba(255, 255, 255, .11), transparent 60%),
-    radial-gradient(1.2px 1.2px at 150px 90px, rgba(255, 255, 255, .08), transparent 60%),
-    radial-gradient(1.4px 1.4px at 300px 240px, rgba(255, 207, 102, .12), transparent 60%),
-    radial-gradient(1px 1px at 80px 280px, rgba(255, 255, 255, .07), transparent 60%),
-    radial-gradient(1.2px 1.2px at 420px 120px, rgba(255, 255, 255, .08), transparent 60%),
-    radial-gradient(1px 1px at 600px 380px, rgba(255, 255, 255, .06), transparent 60%);
+    radial-gradient(1px 1px at 24px 36px, rgba(120, 92, 60, .10), transparent 60%),
+    radial-gradient(1.2px 1.2px at 150px 90px, rgba(120, 92, 60, .07), transparent 60%),
+    radial-gradient(1.4px 1.4px at 300px 240px, rgba(120, 92, 60, .09), transparent 60%),
+    radial-gradient(1px 1px at 80px 280px, rgba(120, 92, 60, .07), transparent 60%),
+    radial-gradient(1.2px 1.2px at 420px 120px, rgba(120, 92, 60, .08), transparent 60%),
+    radial-gradient(1px 1px at 600px 380px, rgba(120, 92, 60, .06), transparent 60%);
   background-size: 240px 220px, 300px 260px, 420px 360px, 360px 320px, 520px 440px, 640px 520px;
   background-repeat: repeat;
 }
@@ -201,7 +201,7 @@ body::after {
     height: 100vh;
     padding: var(--space-5) var(--space-3) var(--space-4);
     border-right: 1px solid var(--line);
-    background: rgba(10, 14, 26, .55);
+    background: rgba(255, 252, 244, .72);
     backdrop-filter: blur(10px);
   }
 }
@@ -222,7 +222,7 @@ body::after {
   border-radius: 11px;
   border: 1px solid var(--gold-line);
   background: var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-deep);
   flex: none;
 }
 
@@ -274,17 +274,18 @@ body::after {
 }
 
 .navlink:hover {
-  background: rgba(255, 255, 255, .045);
+  background: rgba(96, 64, 32, .06);
   color: var(--text);
 }
 
 .navlink[aria-current="page"] {
   background: var(--gold-soft);
-  color: var(--gold);
+  color: var(--text);
   font-weight: 600;
 }
 
 .navlink[aria-current="page"] .icon {
+  color: var(--gold-deep);
   opacity: 1;
 }
 
@@ -318,7 +319,7 @@ body::after {
     min-height: 64px;
     padding: 0 24px;
     border-bottom: 1px solid var(--line);
-    background: rgba(10, 14, 26, .82);
+    background: rgba(255, 252, 244, .86);
     backdrop-filter: blur(14px);
   }
 
@@ -356,8 +357,8 @@ body::after {
     height: calc(var(--tab-h) + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--line);
-    background: rgba(10, 14, 26, .92);
-    backdrop-filter: blur(18px) saturate(140%);
+    background: rgba(255, 252, 244, .94);
+    backdrop-filter: blur(18px) saturate(120%);
   }
 
   .tab {
@@ -379,7 +380,12 @@ body::after {
   }
 
   .tab[aria-current="page"] {
-    color: var(--gold);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .tab[aria-current="page"] .icon {
+    color: var(--gold-deep);
   }
 
   .tab--record {
@@ -419,19 +425,20 @@ body::after {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--text-xs);
   letter-spacing: .04em;
 }
 
+/* 眉标在奶油底上，金色要压深一档才够对比度 */
 .eyebrow-brand {
-  color: var(--gold);
+  color: color-mix(in srgb, var(--gold-deep) 58%, var(--text));
   font-weight: 600;
   letter-spacing: .12em;
 }
 
 .eyebrow-dot {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .page-head__title {
@@ -457,7 +464,7 @@ body::after {
 }
 
 .hl {
-  color: var(--gold);
+  color: color-mix(in srgb, var(--gold-deep) 88%, var(--text));
 }
 
 /* ---------- 8.5 首屏主场景 ---------- */
@@ -497,21 +504,22 @@ body::after {
 
 .hero__art {
   position: relative;
-  width: 108px;
+  display: grid;
+  place-items: center;
 }
 
 .hero__art::before {
   content: "";
   position: absolute;
-  inset: 6% 0 4%;
+  inset: 8% -10% 4%;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 45%, rgba(255, 207, 102, .22), transparent 66%);
+  background: radial-gradient(circle at 50% 45%, var(--gold-soft), transparent 68%);
 }
 
-.hero__art .person {
+/* 抠图公仔是透明底，主场景按屏宽给三档高度（<480 / 480+ / 720+） */
+.hero__art .art {
   position: relative;
-  width: 100%;
-  height: auto;
+  height: 132px;
 }
 
 @media (min-width: 480px) {
@@ -519,8 +527,8 @@ body::after {
     column-gap: var(--space-4);
   }
 
-  .hero__art {
-    width: 160px;
+  .hero__art .art {
+    height: 160px;
   }
 }
 
@@ -529,8 +537,8 @@ body::after {
     column-gap: var(--space-6);
   }
 
-  .hero__art {
-    width: 208px;
+  .hero__art .art {
+    height: var(--art-lg);
   }
 }
 
@@ -713,7 +721,7 @@ body::after {
 }
 
 .btn--ghost:hover {
-  background: rgba(255, 255, 255, .04);
+  background: rgba(96, 64, 32, .06);
   color: var(--text);
 }
 
@@ -797,7 +805,7 @@ body::after {
 }
 
 .label__req {
-  color: var(--gold);
+  color: var(--gold-deep);
   font-size: var(--text-xs);
 }
 
@@ -809,7 +817,7 @@ body::after {
   padding: 10px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: #0E1322;
+  background: var(--surface-2);
   color: var(--text);
   font-size: var(--text-sm);
   transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
@@ -829,7 +837,8 @@ body::after {
 .input:hover,
 .select:hover,
 .textarea:hover {
-  border-color: rgba(255, 255, 255, .2);
+  border-color: var(--line-strong);
+  background: var(--surface);
 }
 
 .input:focus,
@@ -837,7 +846,8 @@ body::after {
 .textarea:focus {
   outline: none;
   border-color: var(--gold-line);
-  box-shadow: 0 0 0 3px rgba(246, 196, 83, .14);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--gold-soft);
 }
 
 .input[aria-invalid="true"] {
@@ -850,7 +860,7 @@ body::after {
 }
 
 .error {
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 55%, var(--text));
   font-size: var(--text-xs);
 }
 
@@ -884,7 +894,7 @@ body::after {
 .chip[aria-pressed="true"] {
   border-color: var(--gold-line);
   background: var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-deep);
 }
 
 .badge {
@@ -893,7 +903,7 @@ body::after {
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, .06);
+  background: rgba(96, 64, 32, .07);
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 500;
@@ -903,22 +913,22 @@ body::after {
 
 .badge--gold {
   background: var(--gold-soft);
-  color: var(--gold);
+  color: var(--gold-deep);
 }
 
 .badge--ok {
   background: var(--ok-soft);
-  color: var(--ok);
+  color: color-mix(in srgb, var(--ok) 45%, var(--text));
 }
 
 .badge--warn {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: color-mix(in srgb, var(--warn) 45%, var(--text));
 }
 
 .badge--danger {
   background: var(--danger-soft);
-  color: var(--danger);
+  color: color-mix(in srgb, var(--danger) 45%, var(--text));
 }
 
 /* ---------- 14. 星星与进度 ---------- */
@@ -927,7 +937,7 @@ body::after {
   place-items: center;
   width: 26px;
   height: 26px;
-  color: rgba(255, 255, 255, .16);
+  color: rgba(96, 64, 32, .18);
 }
 
 .star .icon {
@@ -947,7 +957,7 @@ body::after {
 .progress {
   height: 6px;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, .07);
+  background: rgba(96, 64, 32, .10);
   overflow: hidden;
 }
 
@@ -956,7 +966,7 @@ body::after {
   height: 100%;
   width: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, #D9A33B, var(--gold));
+  background: linear-gradient(90deg, var(--gold-edge), var(--gold));
   transition: width var(--dur-sheet) var(--ease);
 }
 
@@ -1133,7 +1143,7 @@ body::after {
 }
 
 .sticker .progress > span {
-  background: linear-gradient(90deg, #E9A93C, #F7C453);
+  background: linear-gradient(90deg, var(--gold-edge), var(--gold));
 }
 
 /* ---------- 18. Toast / Tooltip / Dialog ---------- */
@@ -1163,15 +1173,15 @@ body::after {
 }
 
 .toast[data-tone="ok"] {
-  border-color: rgba(107, 203, 143, .4);
+  border-color: var(--ok);
 }
 
 .toast[data-tone="warn"] {
-  border-color: rgba(240, 166, 60, .4);
+  border-color: var(--warn);
 }
 
 .toast[data-tone="danger"] {
-  border-color: rgba(240, 113, 113, .4);
+  border-color: var(--danger);
 }
 
 @media (min-width: 720px) {
@@ -1206,7 +1216,7 @@ dialog {
 }
 
 dialog::backdrop {
-  background: rgba(4, 6, 12, .68);
+  background: rgba(74, 52, 24, .28);
   backdrop-filter: blur(3px);
 }
 
@@ -1235,46 +1245,98 @@ dialog::backdrop {
   margin-top: var(--space-5);
 }
 
-/* ---------- 19. 星人 ---------- */
-.person {
+/* ---------- 18.5 图位布局 ---------- */
+/* 贴纸卡右下角的小公仔：和说明文字并排，不压字 */
+.week__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.week__foot .card__hint {
+  margin: 0;
+}
+
+.week__art {
+  flex: none;
+  margin: 0 -2px -6px 0;
+}
+
+/* 卡片右侧的图位：窄屏折到下一行，图缩小一档 */
+.card--art {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.card--art > div {
+  min-width: 0;
+}
+
+.card--art > [data-art] {
+  flex: none;
+}
+
+@media (max-width: 479.98px) {
+  .card--art {
+    flex-wrap: wrap;
+  }
+
+  .card--art > [data-art] {
+    margin-left: auto;
+  }
+
+  .card--art .art {
+    height: var(--art-sm);
+  }
+}
+
+/* ---------- 19. 抠图公仔 ---------- */
+/* 透明底 PNG，按高度分档；不加白框、投影、描边，直接叠在卡片上 */
+.art {
   display: block;
-  max-width: 100%;
-  height: auto;
-  overflow: visible;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-.person--float {
-  animation: sl-float 5.2s ease-in-out infinite;
+.art--sm {
+  height: var(--art-sm);
 }
 
-@keyframes sl-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-4px);
-  }
+.art--md {
+  height: var(--art-md);
 }
 
+.art--lg {
+  height: var(--art-lg);
+}
+
+/* 图还没到位的占位：虚线框 + 角色名，一眼看出是缺图而不是设计成一根条 */
+.art--pending {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-width: 88px;
+  padding: 4px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* 星人脸：7 天小头像（starFace）用的内联 SVG 配色，颜色由 JS 内联变量给 */
 .p-hood {
   fill: var(--p-hood);
-}
-
-.p-deep {
-  fill: var(--p-deep);
-}
-
-.p-deep-line {
-  fill: none;
-  stroke: var(--p-line);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.p-shoe {
-  fill: var(--p-line);
 }
 
 .p-face {
@@ -1313,60 +1375,6 @@ dialog::backdrop {
   fill: var(--gold-hi);
 }
 
-.p-goggle {
-  fill: rgba(127, 211, 238, .85);
-  stroke: var(--p-ink);
-  stroke-width: 2.4;
-}
-
-.p-goggle-hi {
-  fill: #EAF9FF;
-}
-
-.p-metal {
-  fill: #D6CFE4;
-}
-
-.p-metal-dark {
-  fill: #8E86A3;
-}
-
-.p-run-line {
-  fill: none;
-  stroke: var(--c-run);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.p-dust {
-  fill: rgba(255, 247, 236, .14);
-}
-
-.p-swim-fill {
-  fill: var(--c-swim);
-}
-
-.p-swim-line {
-  fill: none;
-  stroke: #EAF9FF;
-  opacity: .75;
-  stroke-linecap: round;
-}
-
-.p-z {
-  fill: none;
-  stroke: rgba(255, 231, 180, .72);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.p-panel {
-  fill: var(--surface-3);
-  stroke: var(--line-strong);
-  stroke-width: 2;
-}
-
 .face {
   display: block;
   width: 100%;
@@ -1374,7 +1382,7 @@ dialog::backdrop {
 }
 
 .face:not(.is-done) {
-  opacity: .55;
+  opacity: .72;
 }
 
 /* ---------- 20. 图标 ---------- */
