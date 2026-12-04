@@ -1,63 +1,64 @@
 /* ==========================================================================
    星练 Starlog · 设计变量
    所有颜色 / 字号 / 间距 / 圆角 / 动效时长只从这里取，页面里不写魔法值。
+   方向：奶油纸浅色底 + 白卡片 + 奶油贴纸 + 杏桃主色。只有浅色，不做暗色主题。
    ========================================================================== */
 /* dsh-fonts: zcool-kuaile | 设计台字体库（SIL OFL 1.1，免费可商用），文件在 dsh-fonts/。这段由设计台管，别手改 */
 @font-face { font-family: "ZCOOL KuaiLe"; src: url("../dsh-fonts/zcool-kuaile.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 /* /dsh-fonts */
 
 :root {
-  /* ---------- 底与面 ---------- */
-  --bg: #15111D;
-  --bg-glow: radial-gradient(1000px 520px at 12% -8%, rgba(255, 196, 120, .10), transparent 65%),
-    radial-gradient(820px 500px at 88% 0%, rgba(199, 174, 255, .07), transparent 60%);
-  --surface: #201A2B;
-  --surface-2: #2A2237;
-  --surface-3: #352C45;
-  --line: rgba(255, 240, 220, .09);
-  --line-strong: rgba(255, 240, 220, .18);
+  /* ---------- 底与面：奶油纸 ---------- */
+  --bg: #F6F2E6;
+  --bg-glow: radial-gradient(900px 520px at 6% -10%, rgba(158, 196, 140, .22), transparent 62%),
+    radial-gradient(760px 460px at 94% -6%, rgba(250, 182, 140, .24), transparent 60%);
+  --surface: #FFFFFF;
+  --surface-2: #FBF6EC;
+  --surface-3: #F3EBDB;
+  --line: rgba(96, 72, 48, .12);
+  --line-strong: rgba(96, 72, 48, .22);
 
   /* ---------- 奶油贴纸 ---------- */
-  --cream: #FFF3DC;
-  --cream-2: #FFEAC4;
-  --cream-ink: #3B2A10;
-  --cream-muted: #7A6240;
-  --cream-line: rgba(59, 42, 16, .20);
-  --cream-line-strong: rgba(59, 42, 16, .34);
-  --gold-deep: #D9921F;
+  --cream: #FFF4D9;
+  --cream-2: #FFE9BC;
+  --cream-ink: #4A3418;
+  --cream-muted: #8C7248;
+  --cream-line: rgba(74, 52, 24, .18);
+  --cream-line-strong: rgba(74, 52, 24, .30);
+  --gold-deep: #C97C2E;
 
   /* ---------- 字 ---------- */
-  --text: #FFF7EC;
-  --muted: #D2C6DA;
-  --faint: #A79AB4;
+  --text: #3C2C1F;
+  --muted: #77624F;
+  --faint: #82705D;
 
-  /* ---------- 主色 ---------- */
-  --gold: #FFCF66;
-  --gold-hi: #FFE08A;
-  --gold-ink: #2A1B06;
-  --gold-edge: #D99A2B;
-  --gold-soft: rgba(255, 207, 102, .14);
-  --gold-line: rgba(255, 207, 102, .38);
+  /* ---------- 主色：杏桃 ---------- */
+  --gold: #F5A85C;
+  --gold-hi: #FFC078;
+  --gold-ink: #3C2712;
+  --gold-edge: #D8863C;
+  --gold-soft: rgba(245, 168, 92, .16);
+  --gold-line: rgba(245, 168, 92, .42);
 
   /* ---------- 运动色（只用于图标 / 圆点 / 条形，不用于正文） ---------- */
-  --c-strength: #FF9F87;
-  --c-strength-soft: rgba(255, 159, 135, .14);
-  --c-incline: #9EDB8C;
-  --c-incline-soft: rgba(158, 219, 140, .14);
-  --c-swim: #7FD3EE;
-  --c-swim-soft: rgba(127, 211, 238, .14);
-  --c-run: #B9A1FF;
-  --c-run-soft: rgba(185, 161, 255, .14);
-  --c-custom: #FFA6C9;
-  --c-custom-soft: rgba(255, 166, 201, .14);
+  --c-strength: #EE8E78;
+  --c-strength-soft: rgba(238, 142, 120, .16);
+  --c-incline: #86BE6F;
+  --c-incline-soft: rgba(134, 190, 111, .16);
+  --c-swim: #5FBEDC;
+  --c-swim-soft: rgba(95, 190, 220, .16);
+  --c-run: #9E85E6;
+  --c-run-soft: rgba(158, 133, 230, .16);
+  --c-custom: #E887B0;
+  --c-custom-soft: rgba(232, 135, 176, .16);
 
   /* ---------- 语义 ---------- */
-  --ok: #8EE3C4;
-  --ok-soft: rgba(142, 227, 196, .14);
-  --warn: #FFC15E;
-  --warn-soft: rgba(255, 193, 94, .14);
-  --danger: #FF8A8A;
-  --danger-soft: rgba(255, 138, 138, .14);
+  --ok: #4FBB94;
+  --ok-soft: rgba(79, 187, 148, .16);
+  --warn: #E8A03C;
+  --warn-soft: rgba(232, 160, 60, .16);
+  --danger: #E06868;
+  --danger-soft: rgba(224, 104, 104, .16);
 
   /* ---------- 字号阶梯 1.25 ---------- */
   --text-xs: 12px;
@@ -87,12 +88,12 @@
   --radius-xl: 28px;
   --radius-full: 999px;
 
-  /* ---------- 影：深色靠边光，不靠黑投影 ---------- */
-  --shadow-1: 0 1px 2px rgba(24, 10, 0, .35);
-  --shadow-2: 0 6px 20px rgba(24, 10, 0, .28), 0 20px 48px rgba(24, 10, 0, .22);
-  --shadow-gold: 0 4px 0 var(--gold-edge), 0 10px 24px rgba(255, 207, 102, .16);
-  --shadow-sticker: 0 3px 0 rgba(59, 42, 16, .10), 0 18px 36px rgba(0, 0, 0, .30);
-  --edge: inset 0 1px 0 rgba(255, 255, 255, .06);
+  /* ---------- 影：浅色靠暖棕软影，不靠黑投影 ---------- */
+  --shadow-1: 0 1px 2px rgba(96, 64, 32, .08);
+  --shadow-2: 0 8px 24px rgba(96, 64, 32, .10), 0 24px 56px rgba(96, 64, 32, .08);
+  --shadow-gold: 0 4px 0 var(--gold-edge), 0 10px 20px rgba(245, 168, 92, .26);
+  --shadow-sticker: 0 2px 0 rgba(96, 64, 32, .08), 0 16px 30px rgba(96, 64, 32, .12);
+  --edge: inset 0 1px 0 rgba(255, 255, 255, .9);
 
   /* ---------- 字体 ---------- */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC",
@@ -113,6 +114,11 @@
   --rail-w: 232px;
   --content-max: 1200px;
   --tab-h: 64px;
+
+  /* ---------- 抠图公仔（高度分档） ---------- */
+  --art-sm: 88px;
+  --art-md: 132px;
+  --art-lg: 188px;
 }
 
 @media (prefers-reduced-motion: reduce) {

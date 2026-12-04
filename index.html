@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>看板 · 星练 Starlog</title>
   <meta name="description" content="星练 Starlog：记录每一次训练，练一次，亮一颗星。">
-  <meta name="theme-color" content="#15111D">
+  <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/tokens.css">
   <link rel="stylesheet" href="assets/app.css">
@@ -33,7 +33,7 @@
               <p class="hero__sub">练一次，亮一颗星。八周后，这里会有你自己的曲线。</p>
             </div>
 
-            <div class="hero__art" data-person="astar" data-pose="cheer" data-size="208" aria-hidden="true"></div>
+            <div class="hero__art" data-art="magic" data-size="lg" aria-hidden="true"></div>
           </div>
 
           <div class="hero__actions">
@@ -64,7 +64,10 @@
           <div class="progress" role="progressbar" aria-label="本周目标进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
             <span style="width: 0%"></span>
           </div>
-          <p class="card__hint mt-3">本周还没有记录。第一次训练就会点亮第一颗星。</p>
+          <div class="week__foot">
+            <p class="card__hint">本周还没有记录。第一次训练就会点亮第一颗星。</p>
+            <span class="week__art" data-art="dreamcatcher" data-size="sm"></span>
+          </div>
         </section>
 
         <section class="grid grid--stats" aria-label="本周概览">
@@ -97,7 +100,7 @@
               <span class="badge">记录 3 次后出现</span>
             </div>
             <div class="empty empty--sm">
-              <div class="empty__art" data-person="shanshan" data-pose="think" data-size="96" data-float="false"></div>
+              <div class="empty__art" data-art="fortune" data-size="sm"></div>
               <p class="empty__title">建议还在等你的数据</p>
               <p class="empty__desc">记录 3 次之后，这里会给出只属于你的建议：练得够不够、哪个部位落下了。</p>
             </div>
@@ -109,7 +112,7 @@
               <a class="link" href="log.html">去记录</a>
             </div>
             <div class="empty empty--sm">
-              <div class="empty__art" data-person="tuanzi" data-pose="sleep" data-size="92" data-float="false"></div>
+              <div class="empty__art" data-art="gift" data-size="sm"></div>
               <p class="empty__title">星图还空着</p>
               <p class="empty__desc">第一颗星，从今天开始。</p>
               <p class="empty__action"><a class="link" href="log.html">现在开始 →</a></p>

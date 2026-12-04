@@ -1,18 +1,29 @@
 /* ==========================================================================
    星练 Starlog · UI 基础层
-   负责：转义 / 数字格式化 / 图标精灵 / 星人小队 / 应用外壳 / toast / dialog
-   被谁用：所有页面脚本与静态 HTML 里的 data-icon / data-person / data-face 占位
+   负责：转义 / 数字格式化 / 图标精灵 / 抠图公仔 / 星人脸 / 外壳 / toast / dialog
+   被谁用：所有页面脚本与静态 HTML 里的 data-icon / data-art / data-face 占位
+
+   视觉说明（v1.2 浅色底）：
+   - 主形象是 assets/star/ 里的透明底抠图公仔，只写 data-art="magic"，由本文件补 <img>；
+   - 图没到位时换成虚线占位（art--pending），不留破图，也不假装有图；
+   - 7 天小头像用 starFace 的内联 SVG；旧的 starPerson 九姿势已退役。
    ========================================================================== */
 (function () {
   'use strict';
 
   const SL = (window.SL = window.SL || {});
 
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
 
   /* ---------- 1. 小工具 ---------- */
   const q = (sel, root) => (root || document).querySelector(sel);
   const qa = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const pad2 = (n) => (n < 10 ? '0' + n : String(n));
+  const isNum = (n) => typeof n === 'number' && isFinite(n);
+
+  function clamp(n, min, max) {
+    return Math.min(max, Math.max(min, n));
+  }
 
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
@@ -22,13 +33,6 @@
       '"': '&quot;',
       "'": '&#39;',
     }[ch]));
-  }
-
-  const pad2 = (n) => (n < 10 ? '0' + n : String(n));
-  const isNum = (n) => typeof n === 'number' && isFinite(n);
-
-  function clamp(n, min, max) {
-    return Math.min(max, Math.max(min, n));
   }
 
   /* ---------- 2. 数字格式 ---------- */
@@ -94,13 +98,12 @@
   /* ---------- 3. 日期小工具 ---------- */
   const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
 
-  function todayYmd() {
-    const d = new Date();
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  }
-
   function ymd(date) {
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  }
+
+  function todayYmd() {
+    return ymd(new Date());
   }
 
   function parseYmd(str) {
@@ -196,212 +199,115 @@
     );
   }
 
-  /* ---------- 5. 星人小队 ---------- */
-  /* 三个兜帽星人共用一套几何，只换兜帽色、体型宽窄、道具；姿势 9 个。 */
-  const PEOPLE = {
-    astar: {
-      hood: '#FFCF66', deep: '#DFA136', line: '#B4781C',
-      face: '#FFF6E4', cheek: '#FF9F87', ink: '#3F2A0A', wide: 1.02,
-    },
-    tuanzi: {
-      hood: '#FF9F87', deep: '#E2836B', line: '#B85C46',
-      face: '#FFF3DC', cheek: '#FF7E8A', ink: '#402018', wide: 1.1,
-    },
-    shanshan: {
-      hood: '#8EE3C4', deep: '#7ACFAF', line: '#3E9D80',
-      face: '#FFF9EE', cheek: '#FF9F87', ink: '#123C33', wide: 0.95,
-    },
+  /* ---------- 5. 抠图公仔 ---------- */
+  /* 14 张透明底 PNG，路径集中在这里；页面只写 data-art="magic"。 */
+  const ART = {
+    magic: 'assets/star/magic.png', // 可爱魔法 · 首页主场景
+    sunny: 'assets/star/sunny.png', // 有你就是晴天 · 天气
+    dreamcatcher: 'assets/star/dreamcatcher.png', // 梦境捕手 · 本周目标
+    gift: 'assets/star/gift.png', // 最棒的礼物 · 最近记录空状态
+    letter: 'assets/star/letter.png', // 手写的礼物 · 记录页
+    fortune: 'assets/star/fortune.png', // 幸运饼干 · 训练建议
+    hug: 'assets/star/hug.png', // 大大的拥抱 · 当天页
+    apple: 'assets/star/apple.png', // 小苹果 · 保存成功
+    bread: 'assets/star/bread.png', // 强壮面包 · 力量
+    run: 'assets/star/run.png', // 跑向春天 · 跑步
+    cheers: 'assets/star/cheers.png', // 干杯（杯 → 哑铃）
+    curious: 'assets/star/curious.png', // 保持好奇 · 设置页
+    lightup: 'assets/star/lightup.png', // 点亮（蜡烛 → 绳索、火柴盒 → 瑜伽垫）
+    yoga: 'assets/star/yoga.png', // 敞开心扉 · 普拉提·瑜伽
   };
 
-  /* 五角星脸：外径 27、内径 16.5，圆心 (60,52)，靠粗描边把尖角磨圆 */
-  const STAR_D =
-    'M60 25L69.7 38.6 85.7 43.7 75.7 57.1 75.9 73.8 60 68.5 44.1 73.8 44.3 57.1 34.3 43.7 50.3 38.6Z';
-  const FACE_STAR_D = 'M18 7.5L21.7 12.9 28 14.8 24 19.9 24 26.5 18 24.3 12 26.5 12 19.9 8 14.8 14.3 12.9Z';
+  /* 按高度分档：每只公仔胖瘦不同，按宽度统一会变形 */
+  const ART_H = { sm: 88, md: 132, lg: 188 };
 
-  const HOOD_D =
-    'M60 15c1 6 8 8 15 13 13 8 18 21 18 32 0 12-15 22-33 22s-33-10-33-22c0-11 5-24 18-32 7-5 14-7 15-13Z';
-  const CLOAK_D =
-    'M38 76c-13 8-15 24-10 34 1 4 4 6 8 6h48c4 0 7-2 8-6 5-10 3-26-10-34Z';
-
-  /* 脸：眼睛 / 腮红 / 嘴 */
-  const EYES =
-    '<circle class="p-ink" cx="51.5" cy="47" r="3.1"/><circle class="p-ink" cx="68.5" cy="47" r="3.1"/>';
-  const EYES_HAPPY =
-    '<path class="p-line" d="M48 48q3.5-4.2 7 0M65 48q3.5-4.2 7 0" stroke-width="2.7"/>';
-  const EYES_SHUT =
-    '<path class="p-line" d="M48 46.6q3.5 3.6 7 0M65 46.6q3.5 3.6 7 0" stroke-width="2.7"/>';
-  const CHEEKS =
-    '<ellipse class="p-cheek" cx="47" cy="55.5" rx="3.2" ry="2.2"/><ellipse class="p-cheek" cx="73" cy="55.5" rx="3.2" ry="2.2"/>';
-  const MOUTH = '<path class="p-line" d="M56.6 57.6q3.4 3.2 6.8 0" stroke-width="2.4"/>';
-  const MOUTH_OPEN = '<ellipse class="p-ink" cx="60" cy="58.6" rx="3" ry="3.6"/>';
-  const MOUTH_FLAT = '<path class="p-line" d="M57 58.6h6" stroke-width="2.4"/>';
-  const MOUTH_SLEEP = '<ellipse class="p-ink" cx="60" cy="58.4" rx="2.2" ry="2.8"/>';
-  const GOGGLES =
-    '<path class="p-line" d="M40 45h-6M80 45h6" stroke-width="3.2"/>' +
-    '<circle class="p-goggle" cx="50" cy="47" r="5.6"/><circle class="p-goggle" cx="70" cy="47" r="5.6"/>' +
-    '<circle class="p-goggle-hi" cx="48.4" cy="45.2" r="1.6"/>' +
-    '<path class="p-line" d="M55.6 47h8.8" stroke-width="2.8"/>';
-
-  const FACES = {
-    smile: EYES + CHEEKS + MOUTH,
-    happy: EYES_HAPPY + CHEEKS + MOUTH_OPEN,
-    calm: EYES_SHUT + CHEEKS + MOUTH,
-    sleep: EYES_SHUT + CHEEKS + MOUTH_SLEEP,
-    flat: EYES + CHEEKS + MOUTH_FLAT,
-    swim: GOGGLES + CHEEKS + MOUTH,
-  };
-
-  /* 腿 */
-  const LEGS_STAND =
-    '<path class="p-deep-line" d="M53 110v18M67 110v18" stroke-width="11"/>' +
-    '<ellipse class="p-shoe" cx="52" cy="132" rx="8" ry="5"/><ellipse class="p-shoe" cx="68" cy="132" rx="8" ry="5"/>';
-  const LEGS_WIDE =
-    '<path class="p-deep-line" d="M52 110l-7 17M68 110l7 17" stroke-width="11"/>' +
-    '<ellipse class="p-shoe" cx="44" cy="130" rx="8" ry="5" transform="rotate(-14 44 130)"/>' +
-    '<ellipse class="p-shoe" cx="76" cy="130" rx="8" ry="5" transform="rotate(14 76 130)"/>';
-  const LEGS_STRIDE =
-    '<path class="p-deep-line" d="M52 108l-9 20M68 108l9 20" stroke-width="11"/>' +
-    '<ellipse class="p-shoe" cx="42" cy="131" rx="8.5" ry="5" transform="rotate(-16 42 131)"/>' +
-    '<ellipse class="p-shoe" cx="78" cy="131" rx="8.5" ry="5" transform="rotate(16 78 131)"/>';
-  const LEGS_FOLD =
-    '<ellipse class="p-shoe" cx="46" cy="127" rx="13" ry="6.5"/><ellipse class="p-shoe" cx="74" cy="127" rx="13" ry="6.5"/>';
-
-  /* 手臂：一笔画到手腕，手单独画，方便被道具盖住 */
-  const ARM = (d) => `<path class="p-deep-line" d="${d}" stroke-width="9"/>`;
-  const HAND = (x, y, r) => `<circle class="p-face" cx="${x}" cy="${y}" r="${r || 5}"/>`;
-
-  const POSES = {
-    wave: {
-      face: 'smile',
-      body:
-        LEGS_STAND +
-        ARM('M40 84c-9 8-12 18-12 26') +
-        HAND(28, 112) +
-        ARM('M80 84c10-8 16-24 19-42') +
-        HAND(100, 42),
-    },
-    cheer: {
-      face: 'happy',
-      body:
-        LEGS_WIDE +
-        ARM('M40 84C24 78 15 60 14 40') +
-        ARM('M80 84c16-6 25-24 26-44') +
-        HAND(14, 36) +
-        HAND(106, 36),
-      front:
-        '<path class="p-spark" d="M20 12l1.6 4.4 4.4 1.6-4.4 1.6L20 24l-1.6-4.4L14 18l4.4-1.6Z"/>' +
-        '<path class="p-spark" d="M104 14l1.4 3.8 3.8 1.4-3.8 1.4-1.4 3.8-1.4-3.8-3.8-1.4 3.8-1.4Z"/>' +
-        '<path class="p-spark" d="M110 62l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1Z"/>',
-    },
-    lift: {
-      face: 'smile',
-      body: LEGS_STAND + ARM('M40 84c-8 8-9 16-7 22') + HAND(34, 108) + ARM('M80 84c11-14 17-36 19-52'),
-      front:
-        '<rect class="p-metal-dark" x="83" y="17" width="11" height="27" rx="4.5"/>' +
-        '<rect class="p-metal-dark" x="107" y="17" width="11" height="27" rx="4.5"/>' +
-        '<rect class="p-metal" x="90" y="28" width="22" height="4.5" rx="2.25"/>' +
-        HAND(101, 30, 4.6),
-    },
-    run: {
-      face: 'smile',
-      body:
-        LEGS_STRIDE +
-        ARM('M40 84c-10-4-18-12-22-20') +
-        ARM('M80 84c10-8 16-18 18-30') +
-        HAND(18, 70) +
-        HAND(98, 58),
-      front:
-        '<path class="p-run-line" d="M44 43L60 31 76 43" stroke-width="5"/>' +
-        '<circle class="p-dust" cx="16" cy="133" r="3.6"/><circle class="p-dust" cx="24" cy="128" r="2.6"/>',
-    },
-    swim: {
-      face: 'swim',
-      body:
-        LEGS_FOLD +
-        ARM('M40 84c-10 2-18 2-26-2') +
-        HAND(13, 82) +
-        ARM('M80 84c10 2 18 2 26-2'),
-      front:
-        '<path class="p-swim-fill" fill-rule="evenodd" d="M15 101a45 15 0 1 0 90 0a45 15 0 1 0-90 0M35 101a25 8 0 1 0 50 0a25 8 0 1 0-50 0"/>' +
-        '<path class="p-swim-line" d="M32 91a43 13 0 0 1 12-4M98 95a43 13 0 0 1-9 5" stroke-width="4"/>' +
-        HAND(107, 82),
-    },
-    stretch: {
-      face: 'calm',
-      tilt: 8,
-      body:
-        LEGS_STAND +
-        ARM('M40 82c-11-14-16-32-16-48') +
-        HAND(22, 30) +
-        ARM('M80 84c8 8 9 16 7 22') +
-        HAND(88, 108),
-    },
-    sleep: {
-      face: 'sleep',
-      body: LEGS_FOLD,
-      front:
-        '<path class="p-z" d="M86 32h9l-9 9h9"/><path class="p-z" d="M97 20h7l-7 7h7"/>' +
-        '<path class="p-z" d="M106 11h5l-5 5h5"/>',
-    },
-    think: {
-      face: 'flat',
-      tilt: -7,
-      body:
-        LEGS_STAND +
-        ARM('M40 84c-8 8-9 16-7 22') +
-        HAND(34, 108) +
-        ARM('M80 84c8-4 9-12 6-16') +
-        HAND(86, 68),
-      front:
-        '<path class="p-spark" d="M98 26l1.6 4.4 4.4 1.6-4.4 1.6L98 38l-1.6-4.4L92 32l4.4-1.6Z"/>' +
-        '<path class="p-spark" d="M108 46l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1Z"/>',
-    },
-    peek: {
-      face: 'smile',
-      body: LEGS_FOLD + ARM('M46 86v8') + ARM('M74 86v8'),
-      front:
-        '<rect class="p-panel" x="4" y="100" width="112" height="40" rx="14"/>' +
-        HAND(45, 100, 5) +
-        HAND(75, 100, 5),
-    },
-  };
-
-  function personVars(c) {
-    return `--p-hood:${c.hood};--p-deep:${c.deep};--p-line:${c.line};--p-face:${c.face};--p-cheek:${c.cheek};--p-ink:${c.ink}`;
+  function artSize(size) {
+    return ART_H[size] ? size : 'md';
   }
 
-  function starPerson(pose, opts) {
-    const o = opts || {};
-    const tone = PEOPLE[o.tone] ? o.tone : 'astar';
-    const c = PEOPLE[tone];
-    const p = POSES[pose] || POSES.wave;
-    const s = o.size || 120;
-    const h = Math.round((s * 140) / 120);
+  /* 返回 <img> 字符串；图还没到位由 hydrateArt() 换成占位 */
+  function art(key, options) {
+    const opts = options || {};
+    if (!ART[key]) {
+      if (window.console) console.warn('[starlog] 未知公仔:', key);
+      return '';
+    }
+    const size = artSize(opts.size);
+    if (MISSING[key]) return pending(key, size);
     return (
-      `<svg class="person${o.float === false ? '' : ' person--float'}" width="${s}" height="${h}"` +
-      ` viewBox="0 0 120 140" style="${personVars(c)}" aria-hidden="true" focusable="false">` +
-      `<g transform="translate(60 74) scale(${c.wide} 1) rotate(${p.tilt || 0}) translate(-60 -74)">` +
-      `<path class="p-hood" d="${HOOD_D}"/>` +
-      p.body +
-      `<path class="p-deep" d="${CLOAK_D}"/>` +
-      `<path class="p-rim" d="${STAR_D}" stroke-width="11"/>` +
-      `<path class="p-face-star" d="${STAR_D}" stroke-width="5"/>` +
-      FACES[p.face] +
-      (p.front || '') +
-      '</g></svg>'
+      `<img class="art art--${size}" src="${ART[key]}" alt="" aria-hidden="true"` +
+      ` height="${ART_H[size]}" loading="lazy" decoding="async" data-art="${esc(key)}">`
     );
   }
 
-  /* 周目标用的小头像：状态 done 睁眼，其余闭眼 */
-  function starFace(state, opts) {
-    const o = opts || {};
-    const c = PEOPLE[o.tone] || PEOPLE.astar;
-    const done = state === 'done';
+  /* 缺图占位：虚线框里写角色名，一眼看出是图没到，不是设计成一条线 */
+  function pending(key, size) {
+    const s = artSize(size);
+    return `<span class="art art--${s} art--pending" aria-hidden="true">缺图<br>${esc(key)}</span>`;
+  }
+
+  function swapPending(img) {
+    const key = img.getAttribute('data-art') || '';
+    const size = (img.className.match(/art--(sm|md|lg)/) || [])[1] || 'md';
+    const placeholder = document.createElement('span');
+    placeholder.innerHTML = pending(key, size);
+    img.replaceWith(placeholder.firstChild);
+  }
+
+  /* 已经确认缺图的角色，后面直接出占位，不用再试一次 */
+  const MISSING = Object.create(null);
+
+  /* img 加载失败 / 文件不存在时换成占位。
+     `loading="lazy"` 的图在屏幕外根本不会发请求，也就等不到 error，
+     所以另外用一次主动预载（不带 lazy）探一下，屏幕外也能立刻换成占位。 */
+  function hydrateArt(root) {
+    qa('.art[data-art]', root || document).forEach((img) => {
+      if (!(img instanceof HTMLImageElement)) return;
+      const key = img.getAttribute('data-art');
+      img.addEventListener('error', () => swapPending(img), { once: true });
+      if (MISSING[key] || (img.complete && img.naturalWidth === 0)) {
+        swapPending(img);
+        return;
+      }
+      const probe = new Image();
+      probe.onerror = () => {
+        MISSING[key] = true;
+        qa(`.art[data-art="${key}"]`).forEach((node) => {
+          if (node instanceof HTMLImageElement) swapPending(node);
+        });
+      };
+      probe.src = ART[key] || '';
+    });
+  }
+
+  /* ---------- 6. 星人脸（7 天小头像） ---------- */
+  /* 照着星练公仔的脸画的迷你 SVG：杏桃兜帽 + 奶油星脸 + 星形瞳孔 + 腮红。
+     同一套几何，只换兜帽色；睁眼 = 练了，闭眼 = 没练。 */
+  const TONES = {
+    astar: { hood: '#F5A85C', deep: '#D8863C', face: '#FFF9EC', cheek: '#EE8E78', ink: '#3C2712' },
+    tuanzi: { hood: '#EE8E78', deep: '#D87760', face: '#FFF3E8', cheek: '#E06868', ink: '#3F1F16' },
+    shanshan: { hood: '#86BE6F', deep: '#6BA354', face: '#F8FBEF', cheek: '#EE8E78', ink: '#23301A' },
+  };
+
+  /* 36×36 画布里的一颗五角星（外径 10、内径 6） */
+  const FACE_STAR_D = 'M18 7.5L21.7 12.9 28 14.8 24 19.9 24 26.5 18 24.3 12 26.5 12 19.9 8 14.8 14.3 12.9Z';
+
+  function toneVars(c) {
+    return (
+      `--p-hood:${c.hood};--p-deep:${c.deep};--p-face:${c.face};` +
+      `--p-cheek:${c.cheek};--p-ink:${c.ink}`
+    );
+  }
+
+  function starFace(state, options) {
+    const opts = options || {};
+    const c = TONES[opts.tone] || TONES.astar;
+    const done = state === 'done' || state === 'on';
     const eyes = done
       ? '<circle class="p-ink" cx="14.4" cy="16.6" r="1.7"/><circle class="p-ink" cx="21.6" cy="16.6" r="1.7"/>'
       : '<path class="p-line" d="M12.6 16.8q1.8 1.9 3.6 0M19.8 16.8q1.8 1.9 3.6 0" stroke-width="1.5"/>';
     return (
-      `<svg class="face${done ? ' is-done' : ''}" viewBox="0 0 36 36" style="${personVars(c)}"` +
+      `<svg class="face${done ? ' is-done' : ''}" viewBox="0 0 36 36" style="${toneVars(c)}"` +
       ' aria-hidden="true" focusable="false">' +
       '<circle class="p-hood" cx="18" cy="18.5" r="16"/>' +
       `<path class="p-rim" d="${FACE_STAR_D}" stroke-width="6"/>` +
@@ -415,13 +321,14 @@
     );
   }
 
-  /* ---------- 6. 应用外壳 ---------- */
+  /* ---------- 7. 应用外壳 ---------- */
   const NAV = [
     { id: 'home', href: 'index.html', label: '看板', icon: 'home' },
     { id: 'log', href: 'log.html', label: '记录', icon: 'plus' },
     { id: 'settings', href: 'settings.html', label: '设置', icon: 'settings' },
   ];
 
+  /* 运动页 / 当天页都是「从看板点进去的」，导航上仍高亮看板 */
   const ACTIVE_OF = { sport: 'home', day: 'home' };
 
   function navLinks(active) {
@@ -431,6 +338,15 @@
     ).join('');
   }
 
+  function brand() {
+    return (
+      '<a class="brand" href="index.html" aria-label="星练 · 回看板">' +
+      `<span class="brand__mark">${icon('sparkle')}</span>` +
+      '<span class="brand__text"><strong>星练</strong><small>Starlog</small></span>' +
+      '</a>'
+    );
+  }
+
   function renderShell(page) {
     const active = ACTIVE_OF[page] || page;
     const rail = q('#sl-rail');
@@ -438,36 +354,29 @@
     const tabbar = q('#sl-tabbar');
 
     if (rail) {
-      rail.innerHTML = `
-        <a class="brand" href="index.html" aria-label="星练 · 回看板">
-          <span class="brand__mark">${icon('sparkle')}</span>
-          <span class="brand__text"><strong>星练</strong><small>Starlog</small></span>
-        </a>
-        <nav class="rail__nav" aria-label="主导航">${navLinks(active)}</nav>
-        <p class="rail__foot"><strong>练一次，亮一颗星。</strong>v${VERSION} · 本地记录</p>`;
+      rail.innerHTML =
+        brand() +
+        `<nav class="rail__nav" aria-label="主导航">${navLinks(active)}</nav>` +
+        `<p class="rail__foot"><strong>练一次，亮一颗星。</strong>v${VERSION} · 本地记录</p>`;
     }
 
     if (topbar) {
-      topbar.innerHTML = `
-        <a class="brand" href="index.html" aria-label="星练 · 回看板">
-          <span class="brand__mark">${icon('sparkle')}</span>
-          <span class="brand__text"><strong>星练</strong><small>Starlog</small></span>
-        </a>
-        <nav class="topbar__nav" aria-label="主导航">${navLinks(active)}</nav>
-        <a class="btn btn--primary btn--sm" href="log.html">${icon('plus')}记录</a>`;
+      topbar.innerHTML =
+        brand() +
+        `<nav class="topbar__nav" aria-label="主导航">${navLinks(active)}</nav>` +
+        `<a class="btn btn--primary btn--sm" href="log.html">${icon('plus')}记录</a>`;
     }
 
     if (tabbar) {
-      tabbar.innerHTML = `
-        <a class="tab" href="index.html"${active === 'home' ? ' aria-current="page"' : ''}>${icon('home')}<span>看板</span></a>
-        <a class="tab tab--record" href="log.html"${active === 'log' ? ' aria-current="page"' : ''}>
-          <span class="tab__plus">${icon('plus')}</span><span>记录</span>
-        </a>
-        <a class="tab" href="settings.html"${active === 'settings' ? ' aria-current="page"' : ''}>${icon('settings')}<span>设置</span></a>`;
+      tabbar.innerHTML =
+        `<a class="tab" href="index.html"${active === 'home' ? ' aria-current="page"' : ''}>${icon('home')}<span>看板</span></a>` +
+        `<a class="tab tab--record" href="log.html"${active === 'log' ? ' aria-current="page"' : ''}>` +
+        `<span class="tab__plus">${icon('plus')}</span><span>记录</span></a>` +
+        `<a class="tab" href="settings.html"${active === 'settings' ? ' aria-current="page"' : ''}>${icon('settings')}<span>设置</span></a>`;
     }
   }
 
-  /* ---------- 7. Toast / Dialog ---------- */
+  /* ---------- 8. Toast / Dialog ---------- */
   let toastTimer = 0;
 
   function toast(message, options) {
@@ -504,25 +413,23 @@
     });
   }
 
-  /* ---------- 8. 挂载 ---------- */
+  /* ---------- 9. 挂载 ---------- */
   function fillPlaceholders() {
     qa('[data-icon]').forEach((node) => {
       node.innerHTML = icon(node.getAttribute('data-icon'));
     });
-    qa('[data-person]').forEach((node) => {
-      const size = parseInt(node.getAttribute('data-size'), 10) || 120;
-      node.innerHTML = starPerson(node.getAttribute('data-pose'), {
-        tone: node.getAttribute('data-person'),
-        size: size,
-        float: node.getAttribute('data-float') !== 'false',
-      });
+    qa('[data-art]').forEach((node) => {
+      node.innerHTML = art(node.getAttribute('data-art'), { size: node.getAttribute('data-size') });
     });
     qa('[data-face]').forEach((node) => {
-      node.innerHTML = starFace(node.getAttribute('data-face'), { tone: node.getAttribute('data-tone') });
+      node.innerHTML = starFace(node.getAttribute('data-face'), {
+        tone: node.getAttribute('data-tone'),
+      });
     });
     qa('[data-ui="today"]').forEach((node) => {
       node.textContent = todayLabel();
     });
+    hydrateArt();
   }
 
   function mount() {
@@ -543,8 +450,11 @@
     q,
     qa,
     esc,
+    clamp,
     icon,
-    starPerson,
+    ART,
+    art,
+    hydrateArt,
     starFace,
     shell: renderShell,
     toast,
@@ -555,6 +465,5 @@
     ymd,
     parseYmd,
     todayLabel,
-    clamp,
   };
 })();

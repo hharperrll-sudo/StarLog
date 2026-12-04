@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>视觉基线 · 星练 Starlog</title>
-  <meta name="theme-color" content="#15111D">
+  <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/tokens.css">
   <link rel="stylesheet" href="assets/app.css">
   <style>
     .sg-section { margin-bottom: var(--space-4); }
-    .sg-title { display: flex; align-items: center; gap: 8px; margin-bottom: var(--space-3); color: var(--gold); font-family: var(--font-display); font-size: 13px; font-weight: 400; letter-spacing: .16em; text-transform: uppercase; }
+    .sg-title { display: flex; align-items: center; gap: 8px; margin-bottom: var(--space-3); color: var(--gold-deep); font-family: var(--font-display); font-size: 13px; font-weight: 400; letter-spacing: .16em; text-transform: uppercase; }
     .sg-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
     .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--space-3); }
     .swatch { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
@@ -23,12 +23,9 @@
     .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: var(--space-2); }
     .sg-icon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 11px; }
     .sg-icon .icon { width: 22px; height: 22px; }
-    .cast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
-    .cast__col { min-width: 0; }
-    .cast__name { margin-bottom: var(--space-2); color: var(--gold); font-family: var(--font-display); font-size: 16px; }
-    .cast__cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
-    .cast__cell span { color: var(--faint); font-size: 12px; }
-    .cast__cell .person { width: 96px; }
+    .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-3); }
+    .cast__cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-3) 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+    .cast__cell span { color: var(--faint); font-size: 11px; line-height: 1.3; text-align: center; }
     .face-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
     .face-row .face { width: 40px; }
     .sg-form { display: grid; gap: var(--space-4); max-width: 420px; }
@@ -52,31 +49,31 @@
             <span>开发检查页</span>
           </p>
           <h1 class="page-head__title">视觉基线</h1>
-          <p class="page-head__sub">Phase 1 的检查页：颜色、字阶、按钮、控件、图标、星人矩阵。不上画布，也不出现在导航里。</p>
+          <p class="page-head__sub">Phase 1 的检查页：颜色、字阶、按钮、控件、图标、抠图公仔图库。不上画布，也不出现在导航里。</p>
         </section>
 
         <section class="card sg-section">
           <h2 class="sg-title">Colors · 颜色</h2>
           <div class="swatches">
-            <div class="swatch"><div class="swatch__chip" style="background: var(--bg)"></div><div class="swatch__meta"><b>--bg</b>#15111D</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--surface)"></div><div class="swatch__meta"><b>--surface</b>#201A2B</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--surface-2)"></div><div class="swatch__meta"><b>--surface-2</b>#2A2237</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--surface-3)"></div><div class="swatch__meta"><b>--surface-3</b>#352C45</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--cream)"></div><div class="swatch__meta"><b>--cream</b>#FFF3DC</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--cream-2)"></div><div class="swatch__meta"><b>--cream-2</b>#FFEAC4</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--gold)"></div><div class="swatch__meta"><b>--gold</b>#FFCF66</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--gold-deep)"></div><div class="swatch__meta"><b>--gold-deep</b>#D9921F</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--text)"></div><div class="swatch__meta"><b>--text</b>#FFF7EC</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--muted)"></div><div class="swatch__meta"><b>--muted</b>#D2C6DA</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--faint)"></div><div class="swatch__meta"><b>--faint</b>#A79AB4</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--c-strength)"></div><div class="swatch__meta"><b>--c-strength</b>力量 #FF9F87</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--c-incline)"></div><div class="swatch__meta"><b>--c-incline</b>爬坡 #9EDB8C</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--c-swim)"></div><div class="swatch__meta"><b>--c-swim</b>游泳 #7FD3EE</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--c-run)"></div><div class="swatch__meta"><b>--c-run</b>跑步 #B9A1FF</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--c-custom)"></div><div class="swatch__meta"><b>--c-custom</b>自定义 #FFA6C9</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--ok)"></div><div class="swatch__meta"><b>--ok</b>成功 #8EE3C4</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--warn)"></div><div class="swatch__meta"><b>--warn</b>提醒 #FFC15E</div></div>
-            <div class="swatch"><div class="swatch__chip" style="background: var(--danger)"></div><div class="swatch__meta"><b>--danger</b>错误 #FF8A8A</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--bg)"></div><div class="swatch__meta"><b>--bg</b>#F6F2E6</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--surface)"></div><div class="swatch__meta"><b>--surface</b>#FFFFFF</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--surface-2)"></div><div class="swatch__meta"><b>--surface-2</b>#FBF6EC</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--surface-3)"></div><div class="swatch__meta"><b>--surface-3</b>#F3EBDB</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--cream)"></div><div class="swatch__meta"><b>--cream</b>#FFF4D9</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--cream-2)"></div><div class="swatch__meta"><b>--cream-2</b>#FFE9BC</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--gold)"></div><div class="swatch__meta"><b>--gold</b>#F5A85C</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--gold-deep)"></div><div class="swatch__meta"><b>--gold-deep</b>#C97C2E</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--text)"></div><div class="swatch__meta"><b>--text</b>#3C2C1F</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--muted)"></div><div class="swatch__meta"><b>--muted</b>#77624F</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--faint)"></div><div class="swatch__meta"><b>--faint</b>#82705D</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-strength)"></div><div class="swatch__meta"><b>--c-strength</b>力量 #EE8E78</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-incline)"></div><div class="swatch__meta"><b>--c-incline</b>爬坡 #86BE6F</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-swim)"></div><div class="swatch__meta"><b>--c-swim</b>游泳 #5FBEDC</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-run)"></div><div class="swatch__meta"><b>--c-run</b>跑步 #9E85E6</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-custom)"></div><div class="swatch__meta"><b>--c-custom</b>自定义 #E887B0</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--ok)"></div><div class="swatch__meta"><b>--ok</b>成功 #4FBB94</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--warn)"></div><div class="swatch__meta"><b>--warn</b>提醒 #E8A03C</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--danger)"></div><div class="swatch__meta"><b>--danger</b>错误 #E06868</div></div>
           </div>
         </section>
 
@@ -175,8 +172,9 @@
         </section>
 
         <section class="card sg-section">
-          <h2 class="sg-title">Cast · 星人矩阵</h2>
-          <div class="cast" id="sg-cast"></div>
+          <h2 class="sg-title">Art · 抠图公仔</h2>
+          <p class="card__hint">14 张透明底 PNG，都在 <b>assets/star/</b>；页面只写 <code>data-art="magic"</code>，由 ui.js 补图。缺图时显示虚线占位，不出现破图。</p>
+          <div class="cast mt-4" id="sg-art"></div>
           <h3 class="sg-title mt-5">Week faces · 周目标小头像</h3>
           <div class="face-row" id="sg-faces"></div>
         </section>
@@ -195,7 +193,7 @@
             <button class="btn btn--sm" type="button" id="sg-dialog-open">打开对话框</button>
           </div>
           <div class="empty mt-5">
-            <div class="empty__art" data-person="tuanzi" data-pose="sleep" data-size="96" data-float="false"></div>
+            <div class="empty__art" data-art="apple" data-size="sm"></div>
             <p class="empty__title">空状态示例</p>
             <p class="empty__desc">一句话说清现在是什么情况，再给一个能点的下一步。</p>
             <p class="empty__action"><a class="btn btn--ghost btn--sm" href="index.html">回看板</a></p>
@@ -239,29 +237,31 @@
         grid.appendChild(cell);
       });
 
-      var tones = [['astar', '阿星 · 黄油'], ['tuanzi', '团子 · 蜜桃'], ['shanshan', '闪闪 · 薄荷']];
-      var poses = [
-        ['lift', '举哑铃'], ['cheer', '欢呼'], ['run', '跑步'],
-        ['swim', '泳圈'], ['stretch', '拉伸'], ['sleep', '睡着'],
-        ['think', '琢磨'], ['peek', '探头'], ['wave', '招手']
+      var artList = [
+        ['magic', '可爱魔法 · 首页主场景'],
+        ['sunny', '有你就是晴天 · 天气'],
+        ['dreamcatcher', '梦境捕手 · 本周目标'],
+        ['gift', '最棒的礼物 · 最近记录'],
+        ['letter', '手写的礼物 · 记录页'],
+        ['fortune', '幸运饼干 · 训练建议'],
+        ['hug', '大大的拥抱 · 当天页'],
+        ['apple', '小苹果 · 保存成功'],
+        ['bread', '强壮面包 · 力量'],
+        ['run', '跑向春天 · 跑步'],
+        ['cheers', '干杯 · 杯 → 哑铃'],
+        ['curious', '保持好奇 · 设置页'],
+        ['lightup', '点亮 · 蜡烛 → 绳索'],
+        ['yoga', '敞开心扉 · 普拉提瑜伽']
       ];
-      var cast = document.getElementById('sg-cast');
-      tones.forEach(function (tone) {
-        var col = document.createElement('div');
-        col.className = 'cast__col';
-        var name = document.createElement('p');
-        name.className = 'cast__name';
-        name.textContent = tone[1];
-        col.appendChild(name);
-        poses.forEach(function (pose) {
-          var cell = document.createElement('div');
-          cell.className = 'cast__cell';
-          cell.innerHTML = SL.UI.starPerson(pose[0], { tone: tone[0], size: 96, float: false }) +
-            '<span>' + pose[1] + '</span>';
-          col.appendChild(cell);
-        });
-        cast.appendChild(col);
+      var artGrid = document.getElementById('sg-art');
+      artList.forEach(function (item) {
+        var cell = document.createElement('div');
+        cell.className = 'cast__cell';
+        cell.innerHTML = SL.UI.art(item[0], { size: 'sm' }) +
+          '<span>' + item[0] + '</span><span>' + item[1] + '</span>';
+        artGrid.appendChild(cell);
       });
+      SL.UI.hydrateArt(artGrid);
 
       var faces = document.getElementById('sg-faces');
       ['rest', 'done', 'rest', 'rest', 'done', 'rest', 'rest'].forEach(function (state) {
