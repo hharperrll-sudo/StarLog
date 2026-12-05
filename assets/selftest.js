@@ -227,7 +227,115 @@
     }
   }
 
-  /* ---------- 3. A 段 · 存储层 ---------- */
+  /* ---------- 3. B 段 fixture ---------- */
+  /* 固定 10 周 / 32 条，跨 2025-12-29 与 2026-01-01，钉死「今天」= 2026-01-18（周日）。
+     时长、表现、部位都按手算排好，下面的断言写的是推算结果，不是从实现里抄出来的：
+       all  32 条 / 2070 分       12w 32 条 / 2070 分
+       30d  16 条 / 1080 分       ytd  9 条 /  615 分
+     力量 13 条 / 870 分 / 27 组 / 12,640 kg */
+  const FIXTURE_TODAY = '2026-01-18';
+
+  const FIXTURE_ROWS = [
+    /* [日期, 类型, 时长分钟, 表现星, 部位] */
+    ['2025-11-10', 'strength', 60, 4, 'core'],
+    ['2025-11-12', 'run', 60, 5],
+    ['2025-11-14', 'incline', 60, 3],
+    ['2025-11-17', 'strength', 60, 4, 'core'],
+    ['2025-11-19', 'swim', 60, 4],
+    ['2025-11-21', 'yoga', 60, 2],
+    ['2025-11-24', 'strength', 60, 4, 'core'],
+    ['2025-11-26', 'run', 60, 5],
+    ['2025-11-28', 'incline', 60, 3],
+    ['2025-12-01', 'strength', 60, 4, 'arms'],
+    ['2025-12-03', 'strength', 60, 4, 'chest'],
+    ['2025-12-05', 'swim', 60, 4],
+    ['2025-12-08', 'strength', 60, 4, 'back'],
+    ['2025-12-10', 'run', 60, 5],
+    ['2025-12-12', 'yoga', 60, 2],
+    ['2025-12-15', 'strength', 90, 4, 'shoulders'],
+    ['2025-12-20', 'strength', 60, 4, 'legs'],
+    ['2025-12-21', 'run', 90, 5],
+    ['2025-12-22', 'incline', 60, 3],
+    ['2025-12-24', 'strength', 90, 4, 'shoulders'],
+    ['2025-12-27', 'swim', 60, 4],
+    ['2025-12-29', 'run', 45, 5],
+    ['2025-12-31', 'incline', 60, 3],
+    ['2026-01-02', 'strength', 90, 4, 'chest'],
+    ['2026-01-04', 'strength', 60, 4, 'legs'],
+    ['2026-01-06', 'run', 60, 5],
+    ['2026-01-08', 'strength', 60, 4, 'back'],
+    ['2026-01-10', 'incline', 90, 3],
+    ['2026-01-12', 'custom', 90, 5],
+    ['2026-01-14', 'strength', 60, 4, 'chest'],
+    ['2026-01-16', 'yoga', 60, 2],
+    ['2026-01-18', 'custom', 45, 5],
+  ];
+
+  function fixtureOptions(patch) {
+    return Object.assign({ today: FIXTURE_TODAY, weekStartsOn: 1 }, patch || {});
+  }
+
+  function fixtureDetail(row) {
+    const date = row[0];
+    const type = row[1];
+    const part = row[4];
+    if (type === 'strength') {
+      /* 2026-01-04 那条故意给两个动作、3 组，验证「一组都不漏」 */
+      if (date === '2026-01-04') {
+        return {
+          parts: [part],
+          exercises: [
+            { name: '深蹲', sets: [{ weight: 100, reps: 5 }, { weight: 100, reps: 5 }] },
+            { name: '腿弯举', sets: [{ weight: 30, reps: 12 }] },
+          ],
+        };
+      }
+      return {
+        parts: [part],
+        exercises: [{ name: '主项', sets: [{ weight: 50, reps: 10 }, { weight: 55, reps: 8 }] }],
+      };
+    }
+    if (type === 'run') return { avgSpeed: 9.4, distance: 6.2 };
+    if (type === 'incline') return { avgGrade: 8, avgSpeed: 4.2, distance: 5.1 };
+    if (type === 'swim') return { distance: 1500, poolLength: 50, avgSwolf: 42, stroke: 'freestyle' };
+    if (type === 'yoga') return { style: 'mat', course: '流瑜伽 60 分钟' };
+    return { values: { m_1: 3 } };
+  }
+
+  function fixtureSessions() {
+    return FIXTURE_ROWS.map(function (row, index) {
+      return {
+        id: 'fx_' + (index + 1),
+        type: row[1],
+        date: row[0],
+        startTime: '19:30',
+        durationMin: row[2],
+        performance: row[3],
+        calories: row[1] === 'run' ? 300 : null,
+        customTypeId: row[1] === 'custom' ? 'ct_test' : null,
+        demo: false,
+        note: '',
+        createdAt: 1,
+        updatedAt: 1,
+        detail: fixtureDetail(row),
+      };
+    });
+  }
+
+  function fixtureInRange(kind) {
+    const range = SL.Stats.rangeOf(kind, fixtureOptions());
+    return fixtureSessions().filter(function (session) {
+      return SL.Stats.inRange(session, range);
+    });
+  }
+
+  function minutesOf(sessions) {
+    return sessions.reduce(function (total, session) {
+      return total + session.durationMin;
+    }, 0);
+  }
+
+  /* ---------- 4. 用例：A 段存储层 + B 段统计聚合 ---------- */
   function defineGroups() {
     group('A1 · 默认文档与读写', function () {
       test('空库读出来是合法的默认文档', function () {
@@ -931,6 +1039,294 @@
         });
       });
     });
+
+    group('B1 · 区间与跨年日期', function () {
+      test('四种区间的起止与天数', function () {
+        const ST = SL.Stats;
+        const opts = fixtureOptions();
+        const d30 = ST.rangeOf('30d', opts);
+        eq(d30.from, '2025-12-20', '30d 从今天减 29 天开始');
+        eq(d30.to, '2026-01-18', '30d 到今天');
+        eq(d30.days, 30, '30d 共 30 天');
+        const w12 = ST.rangeOf('12w', opts);
+        eq(w12.from, '2025-10-27', '12w 从本周起始日往前 11 周的周一');
+        eq(w12.days, 84, '12w 共 84 天');
+        const ytd = ST.rangeOf('ytd', opts);
+        eq(ytd.from, '2026-01-01', 'ytd 从当年 1 月 1 日');
+        eq(ytd.days, 18, 'ytd 到今天共 18 天');
+        const all = ST.rangeOf('all', opts);
+        eq(all.from, null, 'all 没有下界');
+        eq(all.to, '2026-01-18', 'all 的上界是今天');
+      });
+
+      test('跨年周：周四和周日都归到 2025-12-29 那一周', function () {
+        const ST = SL.Stats;
+        eq(ST.weekStart('2026-01-01', 1), '2025-12-29', '2026-01-01 是周四，归 12-29 那周');
+        eq(ST.weekStart('2025-12-31', 1), '2025-12-29', '12-31 同周');
+        eq(ST.weekStart('2026-01-04', 1), '2025-12-29', '周日归上一周（周一起始）');
+        eq(ST.weekStart('2025-12-29', 1), '2025-12-29', '周一自己就是周首');
+        eq(ST.weekStart('2026-01-04', 0), '2026-01-04', '周日起始时，周日是周首');
+        eq(ST.weekStart('2026-01-01', 0), '2025-12-28', '周日起始时，周四归 12-28 那周');
+      });
+
+      test('区间含两端，未来和坏日期都不算', function () {
+        const ST = SL.Stats;
+        const range = ST.rangeOf('30d', fixtureOptions());
+        eq(ST.inRange('2025-12-20', range), true, '起点当天要算进来');
+        eq(ST.inRange('2025-12-19', range), false, '起点前一天不算');
+        eq(ST.inRange('2026-01-18', range), true, '今天要算进来');
+        eq(ST.inRange('2026-01-19', range), false, '明天不算');
+        eq(ST.inRange(' 2026-01-02 ', range), true, '首尾空格不影响');
+        eq(ST.inRange({ date: '2026-01-02' }, range), true, '也接受记录对象');
+        eq(ST.inRange({}, range), false, '没有日期的记录不算');
+        eq(ST.inRange('2026-02-30', range), false, '不存在的日期不算');
+      });
+
+      test('日期工具跨月、跨年、闰年', function () {
+        const ST = SL.Stats;
+        eq(ST.addDays('2025-12-31', 1), '2026-01-01', '跨年 +1 天');
+        eq(ST.addDays('2026-01-01', -1), '2025-12-31', '跨年 -1 天');
+        eq(ST.diffDays('2025-12-31', '2026-01-01'), 1, '跨年相差 1 天');
+        eq(ST.diffDays('2025-12-29', '2026-01-18'), 20, '跨年相差 20 天');
+        eq(ST.addDays('2024-02-28', 1), '2024-02-29', '闰年 2 月 29 日存在');
+        eq(ST.addDays('2024-02-29', 1), '2024-03-01', '闰年 2 月 29 日之后是 3 月 1 日');
+      });
+    });
+
+    group('B2 · 组数与容量', function () {
+      test('力量：组数按 sets.length 累加，容量按 重量 × 次数', function () {
+        const ST = SL.Stats;
+        const session = {
+          type: 'strength',
+          detail: {
+            parts: ['legs'],
+            exercises: [
+              { name: '深蹲', sets: [{ weight: 100, reps: 5 }, { weight: 100, reps: 5 }] },
+              { name: '腿弯举', sets: [{ weight: 30, reps: 12 }] },
+            ],
+          },
+        };
+        eq(ST.setsOf(session), 3, '3 组');
+        eq(ST.volumeOf(session), 1360, '1000 + 360 = 1360 kg');
+      });
+
+      test('自重（0kg）计组数、不计容量', function () {
+        const ST = SL.Stats;
+        const session = {
+          type: 'strength',
+          detail: { parts: ['core'], exercises: [{ name: '卷腹', sets: [{ weight: 0, reps: 20 }, { weight: 0, reps: 15 }] }] },
+        };
+        eq(ST.setsOf(session), 2, '自重也算 2 组');
+        eq(ST.volumeOf(session), 0, '自重不算容量');
+      });
+
+      test('没有动作 / 不是力量：组数与容量都是 0', function () {
+        const ST = SL.Stats;
+        eq(ST.setsOf({ type: 'strength', detail: { parts: ['chest'], exercises: [] } }), 0, '没有动作 = 0 组');
+        eq(ST.volumeOf({ type: 'strength', detail: {} }), 0, '没有 detail.exercises = 0');
+        eq(ST.setsOf({ type: 'run', detail: { avgSpeed: 9.4 } }), 0, '跑步没有组数');
+        eq(ST.volumeOf({ type: 'swim', detail: { distance: 1500 } }), 0, '游泳没有容量');
+        eq(ST.setsOf(null), 0, 'null 不爆');
+        eq(ST.volumeOf(undefined), 0, 'undefined 不爆');
+      });
+    });
+
+    group('B3 · 固定 fixture 聚合（10 周 / 32 条 / 跨年）', function () {
+      test('四个区间的条数与时长精确匹配', function () {
+        const expected = { '30d': [16, 1080], '12w': [32, 2070], ytd: [9, 615], all: [32, 2070] };
+        Object.keys(expected).forEach(function (kind) {
+          const list = fixtureInRange(kind);
+          eq(list.length, expected[kind][0], kind + ' 的条数');
+          eq(minutesOf(list), expected[kind][1], kind + ' 的总时长');
+        });
+      });
+
+      test('byType：每种运动的条数 / 时长 / 组数 / 容量', function () {
+        const types = SL.Stats.byType(fixtureSessions());
+        eq(types.strength.sessions, 13, '力量 13 条');
+        eq(types.strength.minutes, 870, '力量 870 分钟');
+        eq(types.strength.sets, 27, '力量 27 组');
+        eq(types.strength.volume, 12640, '力量容量 12,640 kg');
+        eq(types.strength.avgPerf, 4, '力量平均表现 4');
+        eq(types.strength.lastAt, '2026-01-14', '力量最近一次 01-14');
+        eq(types.run.sessions, 6, '跑步 6 条');
+        eq(types.run.minutes, 375, '跑步 375 分钟');
+        eq(types.run.calories, 1800, '跑步热量 1800 kcal');
+        eq(types.incline.sessions, 5, '爬坡 5 条');
+        eq(types.incline.minutes, 330, '爬坡 330 分钟');
+        eq(types.swim.sessions, 3, '游泳 3 条');
+        eq(types.yoga.sessions, 3, '瑜伽 3 条');
+        eq(types['custom:ct_test'].sessions, 2, '自定义类型按 ct_test 分组');
+        eq(types['custom:ct_test'].minutes, 135, '自定义 135 分钟');
+        eq(types['custom:ct_test'].customTypeId, 'ct_test', '分组里带 customTypeId');
+      });
+
+      test('byPart：六个部位的 sessions / sets / volume / lastAt', function () {
+        const parts = SL.Stats.byPart(fixtureSessions());
+        eq(parts.chest.sessions, 3, '胸 3 次');
+        eq(parts.chest.sets, 6, '胸 6 组');
+        eq(parts.chest.volume, 2820, '胸 2820 kg');
+        eq(parts.chest.lastAt, '2026-01-14', '胸最近 01-14');
+        eq(parts.back.sessions, 2, '背 2 次');
+        eq(parts.back.sets, 4, '背 4 组');
+        eq(parts.back.volume, 1880, '背 1880 kg');
+        eq(parts.back.lastAt, '2026-01-08', '背最近 01-08');
+        eq(parts.legs.sessions, 2, '腿 2 次');
+        eq(parts.legs.sets, 5, '腿 5 组（有一条是 3 组）');
+        eq(parts.legs.volume, 2300, '腿 2300 kg');
+        eq(parts.legs.lastAt, '2026-01-04', '腿最近 01-04');
+        eq(parts.shoulders.sessions, 2, '肩 2 次');
+        eq(parts.shoulders.sets, 4, '肩 4 组');
+        eq(parts.shoulders.volume, 1880, '肩 1880 kg');
+        eq(parts.shoulders.lastAt, '2025-12-24', '肩最近 12-24');
+        eq(parts.arms.sessions, 1, '手臂 1 次');
+        eq(parts.arms.volume, 940, '手臂 940 kg');
+        eq(parts.core.sessions, 3, '腹部 3 次');
+        eq(parts.core.volume, 2820, '腹部 2820 kg');
+        eq(parts.core.lastAt, '2025-11-24', '腹部最近 11-24');
+      });
+
+      test('monthly：跨 3 个月 / 2 年', function () {
+        const ST = SL.Stats;
+        const months = ST.monthly(fixtureSessions());
+        eq(months.length, 3, '跨 3 个月');
+        eq(months[0].key, '2025-11', '按时间升序，先 11 月');
+        eq(months[0].sessions, 9, '11 月 9 条');
+        eq(months[0].minutes, 540, '11 月 540 分钟');
+        eq(months[1].key, '2025-12', '再 12 月');
+        eq(months[1].sessions, 14, '12 月 14 条');
+        eq(months[1].minutes, 915, '12 月 915 分钟');
+        eq(months[2].key, '2026-01', '再 1 月');
+        eq(months[2].sessions, 9, '1 月 9 条');
+        eq(months[2].minutes, 615, '1 月 615 分钟');
+
+        const years = ST.monthly(fixtureSessions(), { unit: 'year' });
+        eq(years.length, 2, '跨 2 年');
+        eq(years[0].key, '2025', '先 2025');
+        eq(years[0].sessions, 23, '2025 共 23 条');
+        eq(years[0].minutes, 1455, '2025 共 1455 分钟');
+        eq(years[1].key, '2026', '再 2026');
+        eq(years[1].sessions, 9, '2026 共 9 条');
+        eq(years[1].minutes, 615, '2026 共 615 分钟');
+      });
+
+      test('avgPerf 与 lastTrainedOf', function () {
+        const ST = SL.Stats;
+        const sessions = fixtureSessions();
+        eq(ST.avgPerf(sessions), 3.9, '全部 32 条平均 3.9');
+        eq(ST.avgPerf(fixtureInRange('30d')), 4, '30d 平均 4');
+        eq(ST.avgPerf(fixtureInRange('ytd')), 4, 'ytd 平均 4');
+        const opts = fixtureOptions();
+        eq(ST.lastTrainedOf('chest', sessions, opts), 4, '胸 4 天前');
+        eq(ST.lastTrainedOf('back', sessions, opts), 10, '背 10 天前');
+        eq(ST.lastTrainedOf('legs', sessions, opts), 14, '腿 14 天前');
+        eq(ST.lastTrainedOf('shoulders', sessions, opts), 25, '肩 25 天前');
+        eq(ST.lastTrainedOf('arms', sessions, opts), 48, '手臂 48 天前');
+        eq(ST.lastTrainedOf('core', sessions, opts), 55, '腹部 55 天前');
+        eq(ST.lastTrainedOf('wings', sessions, opts), null, '不认识的部位返回 null');
+      });
+    });
+
+    group('B4 · 连续周', function () {
+      test('本周练了：从本周往回数 10 周', function () {
+        eq(SL.Stats.streakWeeks(fixtureSessions(), fixtureOptions()), 10, '10 周每周都有记录');
+      });
+
+      test('本周还没练：从上周起算', function () {
+        eq(
+          SL.Stats.streakWeeks(fixtureSessions(), { today: '2026-01-20', weekStartsOn: 1 }),
+          10,
+          '本周（01-19 那一周）空的，从上周起算仍是 10'
+        );
+      });
+
+      test('中间断了一周：只数到断点', function () {
+        const sessions = [
+          { id: 'g1', type: 'run', date: '2026-01-14', durationMin: 30, performance: 4 },
+          { id: 'g2', type: 'run', date: '2026-01-07', durationMin: 30, performance: 4 },
+          { id: 'g3', type: 'run', date: '2025-12-24', durationMin: 30, performance: 4 },
+        ];
+        eq(SL.Stats.streakWeeks(sessions, fixtureOptions()), 2, '断在 12-29 那一周，只连 2 周');
+      });
+
+      test('离得久了 / 没有记录 / 只有未来记录都是 0', function () {
+        eq(SL.Stats.streakWeeks(fixtureSessions(), { today: '2026-03-01', weekStartsOn: 1 }), 0, '两周都没练就是 0');
+        eq(SL.Stats.streakWeeks([], fixtureOptions()), 0, '没有记录就是 0');
+        eq(
+          SL.Stats.streakWeeks([{ id: 'f', type: 'run', date: '2026-01-25', durationMin: 30, performance: 4 }], fixtureOptions()),
+          0,
+          '未来那一周不算'
+        );
+      });
+    });
+
+    group('B5 · 空数据与边界不返回 NaN / Infinity', function () {
+      test('空数组：给 null 或 0，不是 NaN', function () {
+        const ST = SL.Stats;
+        eq(ST.avgPerf([]), null, '没有记录时平均表现是 null');
+        deepEq(ST.byType([]), {}, 'byType 空对象');
+        deepEq(ST.byPart([]), {}, 'byPart 空对象');
+        deepEq(ST.monthly([]), [], 'monthly 空数组');
+        eq(ST.streakWeeks([], fixtureOptions()), 0, '连续周 0');
+        eq(ST.lastTrainedOf('chest', [], fixtureOptions()), null, '没练过返回 null');
+        eq(ST.setsOf({}), 0, '空对象组数 0');
+        eq(ST.volumeOf({}), 0, '空对象容量 0');
+      });
+
+      test('单条记录：聚合值就是它自己', function () {
+        const ST = SL.Stats;
+        const one = {
+          id: 'x',
+          type: 'strength',
+          date: '2026-01-18',
+          durationMin: 45,
+          performance: 3,
+          detail: { parts: ['chest'], exercises: [{ name: '卧推', sets: [{ weight: 60, reps: 10 }] }] },
+        };
+        eq(ST.avgPerf([one]), 3, '平均表现 = 3');
+        eq(ST.byType([one]).strength.sessions, 1, '1 条');
+        eq(ST.byType([one]).strength.volume, 600, '600 kg');
+        eq(ST.streakWeeks([one], fixtureOptions()), 1, '当周练了 = 1 周');
+        eq(ST.diffDays(one.date, fixtureOptions().today), 0, '就是今天');
+        eq(ST.lastTrainedOf('chest', [one], fixtureOptions()), 0, '今天练的，距今天 0 天');
+      });
+
+      test('avgSpeed = 0 / 负数 / 缺失：配速是 null，不是 Infinity', function () {
+        const ST = SL.Stats;
+        eq(ST.paceOf(0), null, '0 速度没有配速');
+        eq(ST.paceOf(-5), null, '负速度没有配速');
+        eq(ST.paceOf(null), null, '没有速度');
+        eq(ST.paceOf(''), null, '空串');
+        eq(ST.paceOf(NaN), null, 'NaN 速度');
+        const pace = ST.paceOf(9.4);
+        assert(Number.isFinite(pace), '正常速度给出有限数');
+        eq(Math.round(pace * 60), 383, '9.4 km/h → 6 分 23 秒每公里');
+      });
+
+      test('所有聚合输出的数字都是有限的', function () {
+        const ST = SL.Stats;
+        const sessions = fixtureSessions();
+        const types = ST.byType(sessions);
+        Object.keys(types).forEach(function (key) {
+          ['sessions', 'minutes', 'calories', 'sets', 'volume'].forEach(function (field) {
+            assert(Number.isFinite(types[key][field]), key + '.' + field + ' 应是有限数，实际 ' + types[key][field]);
+          });
+          assert(
+            types[key].avgPerf === null || Number.isFinite(types[key].avgPerf),
+            key + '.avgPerf 应是有限数或 null'
+          );
+        });
+        const parts = ST.byPart(sessions);
+        Object.keys(parts).forEach(function (part) {
+          ['sessions', 'sets', 'volume'].forEach(function (field) {
+            assert(Number.isFinite(parts[part][field]), part + '.' + field + ' 应是有限数');
+          });
+        });
+        ST.monthly(sessions).forEach(function (entry) {
+          assert(Number.isFinite(entry.minutes) && Number.isFinite(entry.volume), entry.key + ' 的分钟 / 容量应是有限数');
+        });
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */
@@ -958,7 +1354,7 @@
     const left = element('div');
     left.appendChild(element('h2', 'card__title', '自测结果'));
     left.appendChild(
-      element('p', 'card__hint', 'A 段 · 存储层（Phase 2）。全部跑在内存假 storage 上，不碰本机真实记录。')
+      element('p', 'card__hint', 'A 段 · 存储层（Phase 2）+ B 段 · 统计聚合（Phase 3）。存储用例跑在内存假 storage 上，不碰本机真实记录。')
     );
     head.appendChild(left);
 
@@ -1019,7 +1415,6 @@
     later.appendChild(element('h3', 'selftest__gtitle', '后续段落'));
     const laterList = element('ul', 'selftest__later');
     [
-      'B 段 · 统计聚合（Phase 3）',
       'C 段 · 训练建议（Phase 4）',
       'D 段 · 图表基础件（Phase 6）',
       'E 段 · 导出 → 清空 → 导入往返（Phase 17）',
@@ -1053,9 +1448,14 @@
   function mount() {
     const containers = Array.prototype.slice.call(document.querySelectorAll('[data-selftest]'));
     containers.forEach(function (node) {
-      if (!S) {
+      const missing = [];
+      if (!SL.Store) missing.push('store.js');
+      if (!SL.Stats) missing.push('stats.js');
+      if (missing.length) {
         node.textContent = '';
-        node.appendChild(element('p', 'selftest__summary is-fail', '没有找到 SL.Store：store.js 没加载或加载顺序不对'));
+        node.appendChild(
+          element('p', 'selftest__summary is-fail', '没有找到 ' + missing.join(' / ') + '：脚本没加载或加载顺序不对')
+        );
         return;
       }
       runAll(node);
