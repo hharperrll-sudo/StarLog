@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-05。**Phase 1 已由用户验收通过（done）**；**Phase 2 / 3 / 4 已实现并自测通过，等用户确认**。
+> 更新 2026-12-05。**Phase 1 已由用户验收通过（done）**；**Phase 2 / 3 / 4 / 5 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 4 完成：`SL.Rules` 训练建议引擎 + C 段自测（全站自测合计 98 条用例 / 488 条断言全绿），`check_design` 0 问题。
-下一阶段是 **Phase 5 · 示例数据**（`assets/seed.js`），开始前等用户发话。
+Phase 5 完成：`SL.Seed` 示例数据（34 条 / 10 周 / 固定种子 / 首访才灌 / 只清 demo）+ S 段自测，全站自测合计 **121 条用例 / 1244 条断言全绿**，`check_design` 0 问题。
+下一阶段是 **Phase 6 · 图表基础件**（`assets/charts.js` + `_charts.html` + D 段），开始前等用户发话。
 
 ## 已完成
 
@@ -14,7 +14,8 @@ Phase 4 完成：`SL.Rules` 训练建议引擎 + C 段自测（全站自测合�
 | 存储层 `SL.Store` | `assets/store.js` | ✅ Phase 2 |
 | 统计聚合 `SL.Stats` | `assets/stats.js` | ✅ Phase 3 |
 | 训练建议 `SL.Rules` | `assets/rules.js` | ✅ Phase 4 |
-| 自测运行器（A + B + C 段） | `assets/selftest.js` | ✅ Phase 2 / 3 / 4 |
+| 示例数据 `SL.Seed` | `assets/seed.js` | ✅ Phase 5 |
+| 自测运行器（A + B + C + S 段） | `assets/selftest.js` | ✅ Phase 2 / 3 / 4 / 5 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
 | 浅色设计变量 | `assets/tokens.css` | ✅ Phase 1 |
@@ -56,12 +57,25 @@ Phase 4 完成：`SL.Rules` 训练建议引擎 + C 段自测（全站自测合�
 
 ## 下一步
 
-1. **等待**：用户确认 Phase 4 后再开 Phase 5（`assets/seed.js`）。
-2. Phase 5 要点：固定种子的伪随机（截图稳定）、覆盖 6 种类型 + 1 个自定义类型、时间跨 10 周且贴近今天、全部 `demo: true`、`settings.demoCleared` 为真时不再自动灌；「清除示例」只删 `demo: true`，真实记录保留；同一清空状态下两次生成 id 与数值一致。
-3. 不要把示例数据写进自测 fixture（`assets/selftest.js` 的 A/B/C 段各自有固定数据），也不要在 Phase 5 里提前接页面。
+1. **等待**：用户确认 Phase 5 后再开 Phase 6（`assets/charts.js` + `_charts.html` + D 段）。
+2. Phase 6 要点：`SL.Charts.{line,bars,columns,donut,calendar,tiles}`，统一 tooltip、`ResizeObserver` 重绘、`role="img"` + `aria-label`、空数据交给页面、单点只画点；D 段断言 `path` 的 `d` 不含 `NaN`。
+3. 不要把示例数据写进自测 fixture（A/B/C 段各有固定数据），也不要为了 Phase 6 提前改 `seed.js` —— 示例数据是 UI 的测试夹具，改它必须回头看 S 段断言。
+
+## Phase 5 交付细节（Phase 8 / 17 会直接用）
+
+- 入口：`SL.Seed.build({ today })` → `{ customTypes, sessions }`；`ensure(options)` → `{ seeded, added, reason }`（`reason` = `seeded` / `cleared` / `occupied` / `no-store`）；`clear()` → `{ removed, kept, customTypeRemoved, reason }`；`demoCount(doc)`。
+- 数据形状：34 条、10 周（最远 67 天前、最近今天）、类型计数 力量 13 / 跑步 8 / 爬坡 3 / 游泳 3 / 瑜伽 4 / 自定义 3；只带 1 个自定义类型（`ct_demo_badminton` 羽毛球，3 个指标 `m_1/m_2/m_3`）。
+- 确定性：`mulberry32` + 固定 `SEED`，id 是 `demo_<序号>_<类型>`，`createdAt`/`updatedAt` 由 `date + startTime` 反推 —— 同一个 `today` 两次 `build` 的 JSON 逐字一致（S 段断言）。
+- 首访语义：`settings.demoCleared` 为真、或 `sessions` 非空时**不灌**；`ensure` 是幂等的，重复调不会翻倍。
+- 清除语义：`clear()` 只删 `demo: true` 的记录；示例自定义类型（带 `demo: true`）在没有记录引用时一起删；用户自己的类型（无 demo 标记）永远不动；`settings` 只改 `demoCleared`。
+- 本 phase **不接页面**：五个用户页面仍然只加载 `ui.js`；`seed.js` 目前只挂进 `_selftest.html` / `sgcheck.html`，首访调用留给 Phase 8。
+- 改 `seed.js` 后先看 `sgcheck.html` 的 S 段（23 条用例 / 756 条断言）。
+
 
 ## 待确认 / 已知债务
 
+- **示例数据还没接页面**：`assets/seed.js` 目前只挂进 `_selftest.html` / `sgcheck.html`，五个用户页面仍只加载 `ui.js`。首访自动灌留给 Phase 8（`index.html` 里调 `SL.Seed.ensure()`），这是 roadmap 的交接要求，不是漏做。
+- **腹部容量**：自重动作计组数不计容量，所以腹部第一个动作写成带重量的「绳索卷腹」（22.5kg），否则看板上 core 会是一条 0 容量。改动作池时留意这条。
 - 2026-12-05 出现过一次工作区整批回滚（Phase 2 的 `store.js` / `selftest.js` / `_selftest.html` 与文档改动被还原成 Phase 1 版本），
   用户已手动修复。若再次出现「文件无故回到旧版本」，先确认本机同步工具 / 编辑器撤销 / DSH 回滚，再动手重写。
 - 设计台偶发抽风：`look_design` 报 `Cannot read properties of undefined (reading 'settle')`、`check_design` 个别尺寸报

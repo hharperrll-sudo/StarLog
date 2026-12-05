@@ -184,11 +184,23 @@ all ─ 19 ─ 20
 **目标**：第一次打开就有东西看，且不会污染真实记录。
 
 - **依赖**：Phase 2、Phase 3
-- **交付**：`assets/seed.js`
-- **要点**：固定种子的伪随机（截图稳定）；覆盖 6 种类型 + 1 个自定义类型；时间跨 10 周且贴近今天；全部 `demo: true`；`settings.demoCleared` 为真时不再自动灌。
-- **验收**：清空存储后首访有 30+ 条记录；「清除示例」只删 `demo: true`；真实记录（`demo: false`）保留；清除后刷新不再自动生成；同一清空状态下两次生成的 id 与数值一致。
-- **交接**：示例数据是 UI 的「测试夹具」，改它要同步 B/C 段 fixture 或说明不受影响。
-- **风险**：示例数据太假（全是整数、同一动作）。对策：重量有小数、动作 ≥ 8 种、部位覆盖 6 个。
+- **交付**：`assets/seed.js`（`SL.Seed`）、`assets/selftest.js` 的 S 段（`_selftest.html` / `sgcheck.html` 直接跑）
+- **要点**：
+  - 固定种子的伪随机（mulberry32 + 固定 `SEED`），只有数值走随机；类型 / 部位 / 跨度来自手写的 `PLAN` 表，保证验收项是事实而不是运气。
+  - 34 条记录、10 周（最远 67 天前、最近就是今天）；覆盖 5 个内置类型 + 1 个自定义类型（羽毛球，3 个指标）。
+  - 全部 `demo: true`；id 写成 `demo_<序号>_<类型>`，`createdAt` / `updatedAt` 由日期 + 开始时间反推 —— 同一天生成两次 id 与数值完全一致。
+  - 入口 `SL.Seed.build({ today })`（纯函数）/ `ensure(options)`（首访自动灌）/ `clear()`（清除示例）/ `demoCount(doc)`。
+  - `settings.demoCleared` 为真、或库里已有任何记录时一律不灌；`clear()` 只删 `demo: true` 的记录与没人在用的示例自定义类型，然后写 `demoCleared`。
+- **验收**（S 段，23 条用例 / 756 条断言）：
+  - `build` 出 34 条、全部 demo、id 唯一；类型计数 13 / 8 / 3 / 3 / 4 / 3；只带 1 个自定义类型定义。
+  - 时间跨 10 个自然周、没有未来日期、每个 7 天桶 ≥3 条；两次生成 JSON 逐字一致。
+  - 重量有小数、动作 ≥ 8 种、6 个部位都有记录；每天两练正好一天（日历 +N 有东西可演示）。
+  - 空库首访 `ensure` 灌 34 条；第二次 / 库里已有真实记录 / `demoCleared` 三种情况都不灌。
+  - `clear` 只删 demo、真实记录保留、示例类型跟着清掉（有真实记录在用时保留）、不动用户设置；清除后再 `ensure` 不复活。
+  - 直接喂给 B / C 段：30 天 16 条、连续周 10、六种类型与六个部位都出数、建议卡 1–3 张且文案无 `NaN` / `undefined`。
+- **交接**：示例数据是 UI 的「测试夹具」，改它要同步 B/C 段 fixture 或说明不受影响。本 phase **不接页面**：`index.html` 等五页仍不加载 `seed.js`，首访调用留给 Phase 8。
+- **风险**：示例数据太假（全是整数、同一动作）。对策：重量有小数、动作 ≥ 8 种、部位覆盖 6 个；腹部第一个动作换成带重量的绳索卷腹，避免自重部位在看板上是 0 容量。
+
 
 ---
 
@@ -426,7 +438,7 @@ all ─ 19 ─ 20
 | 2 存储层 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/store.js`（`SL.Store`：默认文档 / `normalize` / `migrate` 链式幂等 / `read` 坏数据自愈 / `write` 配额与静默失败兜底 / `engine` Promise 接缝 / 记录与设置 CRUD / 自定义类型 CRUD + 归档 + 有记录时拒删 / `exportDoc`·`parseImport`·`merge` / `onExternalChange`）+ `assets/selftest.js` + `_selftest.html` + `sgcheck.html` 挂同一套用例。验证：A 段 **58 条用例 / 190 条断言全通过**，覆盖空库、增改删、`updatedAt` 严格递增、坏 JSON 另存 `starlog.broken.<ts>`、v0→v1 迁移幂等且不改入参、四种导入输入、合并计数（added / updated / kept / demoAdded）、配额抛 `QuotaError`、无痕与静默写失败走内存兜底、`engine` 异步、跨标签监听；`check_design` sgcheck 与五页 × 390/834/1440 = 0 问题。备注：用例全部跑在内存假 storage 上，不碰真实记录。 |
 | 3 统计聚合 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/stats.js`（`SL.Stats`：`rangeOf` / `inRange` / `weekStart` / `addDays` / `diffDays` / `setsOf` / `volumeOf` / `paceOf` / `avgPerf` / `byType` / `byPart` / `monthly` / `streakWeeks` / `lastTrainedOf`）+ B 段 20 条用例。验证：`sgcheck.html` 与 `_selftest.html` 均 **78 / 78 通过（385 条断言）**；固定 fixture（10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01）手算核对 —— all 32 条 / 2070 分、12w 32 条 / 2070 分、30d 16 条 / 1080 分、ytd 9 条 / 615 分；跨年周 `weekStart('2026-01-01') = '2025-12-29'`；部位 chest 3 次 / 6 组 / 2,820 kg / 最近 01-14，legs 5 组 / 2,300 kg（含一条 3 组记录）；`streakWeeks` 本周练 = 10、本周空从上周起算 = 10、中间断一周 = 2；空数组 / 单条 / `avgSpeed = 0` 全不出 `NaN` / `Infinity`；`monthly` 三个月 / 两年数值对得上。`check_design` 6 屏 × 390/834/1440 = 0 问题。 |
 | 4 训练建议 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/rules.js`（`SL.Rules`：`build(doc, {today, weekStartsOn})`、`THRESHOLDS`、`MAX_CARDS`；8 条规则 R1–R8，统一卡片结构，最多 3 张，R8 单独返回）+ C 段 20 条用例。验证：`sgcheck.html` 与 `_selftest.html` 均 **98 / 98 通过（488 条断言）**；8 条规则各有正例 / 反例 —— 连练 6 天出 R1、连练 5 天 / 断一天 / 今天没练都不出；近 14 天平均 3 星 vs 前 28 天 4.7 星（低 1.7 星）出 R2、差 0.3 星或样本不足不出；本周 2,000 kg 比前四周均值高 100% 出 R3、1,200 kg（未到 1,300 阈值）或本周只有 1 次不出；本周 2 / 4 次 · 还差 2 次 · 剩 3 天出 R4、最后一天改说「今天是本周最后一天」；背部 18 天没练出 R5（少于 5 条力量记录、或最久只有 12 天都不出）；有氧 29 天前出 R6（近期跑过 / 从没练过有氧都不出）；4 / 4 次出 R7（3 / 4 不出）；同时触发 6 条时只返回 R1 → R2 → R3 三张且顺序正确；空库 / 1 条 / 2 条只返回 R8（「再记 3 / 2 次」）。`check_design` 6 屏 × 390/834/1440 = 0 问题。 |
-| 5 示例数据 | ⬜ 待做 | |
+| 5 示例数据 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/seed.js`（`SL.Seed`：`build({today})` / `ensure(options)` / `clear()` / `demoCount(doc)` / `CUSTOM_TYPE_ID` / `PLAN`；mulberry32 固定种子 + 手写 34 条计划表）+ S 段 23 条用例；`_selftest.html` 与 `sgcheck.html` 挂上 `seed.js` 跑同一套。验证：`sgcheck.html` **121 / 121 通过（1244 条断言）**，其中 S 段 23 条 / 756 条断言全绿 —— 34 条 / 10 周（最远 67 天前、最近今天、每 7 天桶 ≥3 条）/ 类型计数 13 · 8 · 3 · 3 · 4 · 3 / 1 个自定义类型（羽毛球 3 指标）/ 两次生成 JSON 逐字一致 / 6 个部位 + ≥8 种动作 + 带小数的重量 / 跑步与爬坡的时长 = 距离 ÷ 速度 / 空库首访灌 34 条、二次与「已有真实记录」「demoCleared」都不灌 / `clear` 删 34 条留真实记录、示例类型随记录生命周期保留或删除、不动设置、清除后不复活 / 直接喂 B·C 段：30 天 16 条、连续周 10、六部位与六类型都出数、建议卡 1–3 张且无 `NaN`。`check_design` sgcheck × 390/834/1440 = 0 问题。备注：五页仍不加载 `seed.js`，首访调用留给 Phase 8（按 roadmap 交接）。 |
 | 6 图表基础件 | ⬜ 待做 | |
 | 7 日历星图 | ⬜ 待做 | |
 | 8 首页看板 | ⬜ 待做 | |

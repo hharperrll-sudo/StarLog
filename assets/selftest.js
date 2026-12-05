@@ -3,8 +3,8 @@
    负责：在浏览器里跑数据层断言，把 PASS / FAIL 列出来
    被谁用：_selftest.html（正式自测页）与 sgcheck.html（开发入口，方便自动截图核对）
 
-   A 段 = 存储层（Phase 2）。B / C / D / E 段随 Phase 3 / 4 / 6 / 17 接入，
-   现在只占一行说明，不写假结果。
+   A 段 = 存储层（Phase 2）、B 段 = 统计聚合（Phase 3）、C 段 = 训练建议（Phase 4）、
+   S 段 = 示例数据（Phase 5）；D / E 段随 Phase 6 / 17 接入，现在只占一行说明，不写假结果。
    所有用例都在内存里的假 storage 上跑，绝不碰用户真实记录。
    ========================================================================== */
 (function () {
@@ -409,6 +409,38 @@
       return card.id === id;
     });
     return found.length ? found[0] : null;
+  }
+
+  /* ---------- 5. S 段 fixture：示例数据（Phase 5） ---------- */
+  /* 「今天」钉在 2026-01-18（周日）：每个 7 天桶正好落进一个周一到周日的自然周，
+     streakWeeks 才能精确断言成 10，rangeOf('30d') 的条数也才是定值。 */
+  const SEED_TODAY = '2026-01-18';
+
+  function seedBuild() {
+    return SL.Seed.build({ today: SEED_TODAY });
+  }
+
+  function seedDoc() {
+    const built = seedBuild();
+    const doc = cDoc(built.sessions);
+    doc.customTypes = built.customTypes;
+    return doc;
+  }
+
+  function typeCounts(sessions) {
+    const out = Object.create(null);
+    sessions.forEach(function (session) {
+      out[session.type] = (out[session.type] || 0) + 1;
+    });
+    return out;
+  }
+
+  function dateCounts(sessions) {
+    const out = Object.create(null);
+    sessions.forEach(function (session) {
+      out[session.date] = (out[session.date] || 0) + 1;
+    });
+    return out;
   }
 
   /* ---------- 4. 用例：A 段存储层 + B 段统计聚合 ---------- */
@@ -1800,6 +1832,384 @@
         });
       });
     });
+
+    /* ===== S 段 · 示例数据（Phase 5） ===== */
+    group('S1 · 生成：条数、类型、跨度', function () {
+      test('34 条记录全部标了 demo，id 唯一且带 demo_ 前缀', function () {
+        const built = seedBuild();
+        eq(built.sessions.length, 34, '示例数据 34 条');
+        assert(built.sessions.length >= 30, '验收要求 30 条以上');
+        const ids = built.sessions.map(function (session) {
+          return session.id;
+        });
+        eq(new Set(ids).size, ids.length, 'id 不重复');
+        built.sessions.forEach(function (session) {
+          eq(session.demo, true, session.id + ' 要标 demo');
+          assert(/^demo_\d{2}_/.test(session.id), session.id + ' 用 demo_<序号>_<类型>，不和真实记录撞');
+        });
+      });
+
+      test('覆盖 5 个内置类型 + 自定义，只带 1 个自定义类型定义', function () {
+        const built = seedBuild();
+        const counts = typeCounts(built.sessions);
+        eq(counts.strength, 13, '力量 13 条');
+        eq(counts.run, 8, '跑步 8 条');
+        eq(counts.incline, 3, '爬坡 3 条');
+        eq(counts.swim, 3, '游泳 3 条');
+        eq(counts.yoga, 4, '普拉提·瑜伽 4 条');
+        eq(counts.custom, 3, '自定义 3 条');
+
+        eq(built.customTypes.length, 1, '只带 1 个自定义类型');
+        const type = built.customTypes[0];
+        eq(type.id, SL.Seed.CUSTOM_TYPE_ID, '自定义类型 id 固定');
+        eq(type.name, '羽毛球', '自定义类型叫羽毛球');
+        eq(type.demo, true, '示例类型也带 demo 标记');
+        eq(type.metrics.length, 3, '3 个自定义指标');
+
+        built.sessions.forEach(function (session) {
+          if (session.type === 'custom') {
+            eq(session.customTypeId, type.id, session.id + ' 的 customTypeId 指向示例类型');
+            assert(session.detail && session.detail.values, session.id + ' 要有 detail.values');
+            type.metrics.forEach(function (metric) {
+              assert(
+                Object.prototype.hasOwnProperty.call(session.detail.values, metric.id),
+                session.id + ' 缺指标 ' + metric.id
+              );
+            });
+          } else {
+            eq(session.customTypeId, null, session.id + ' 不是自定义类型，customTypeId 应为 null');
+          }
+        });
+      });
+
+      test('时间跨 10 周、最近就是今天、没有未来日期', function () {
+        const sessions = seedBuild().sessions;
+        const offsets = sessions.map(function (session) {
+          return SL.Stats.diffDays(session.date, SEED_TODAY);
+        });
+        eq(Math.min.apply(null, offsets), 0, '最近一条就是今天');
+        eq(Math.max.apply(null, offsets), 67, '最远一条 67 天前');
+        const weeks = new Set(
+          sessions.map(function (session) {
+            return SL.Stats.weekStart(session.date, 1);
+          })
+        );
+        eq(weeks.size, 10, '横跨 10 个自然周');
+        sessions.forEach(function (session) {
+          assert(session.date <= SEED_TODAY, session.id + ' 不能是未来日期');
+        });
+        for (let k = 0; k < 10; k += 1) {
+          const inBucket = offsets.filter(function (offset) {
+            return offset >= k * 7 && offset < (k + 1) * 7;
+          });
+          assert(inBucket.length >= 3, '第 ' + (k + 1) + ' 个 7 天桶至少 3 条，实际 ' + inBucket.length);
+        }
+      });
+
+      test('确定性：同一天生成两次，id 与数值完全一致', function () {
+        deepEq(seedBuild(), seedBuild(), '两次 build 的整份数据应完全相同');
+        eq(JSON.stringify(seedBuild().sessions), JSON.stringify(seedBuild().sessions), 'sessions 的 JSON 逐字一致');
+      });
+
+      test('重量有小数、动作 ≥ 8 种、部位覆盖全部 6 个', function () {
+        const sessions = seedBuild().sessions;
+        const names = Object.create(null);
+        const parts = Object.create(null);
+        let decimalWeight = 0;
+        let totalSets = 0;
+        sessions.forEach(function (session) {
+          if (session.type !== 'strength') return;
+          session.detail.parts.forEach(function (part) {
+            parts[part] = true;
+          });
+          session.detail.exercises.forEach(function (exercise) {
+            names[exercise.name] = true;
+            exercise.sets.forEach(function (set) {
+              totalSets += 1;
+              if (set.weight > 0 && Math.round(set.weight) !== set.weight) decimalWeight += 1;
+            });
+          });
+        });
+        eq(Object.keys(parts).length, 6, '6 个部位都有记录');
+        assert(Object.keys(names).length >= 8, '至少 8 种动作，实际 ' + Object.keys(names).length);
+        assert(decimalWeight >= 5, '带小数的重量至少 5 组，实际 ' + decimalWeight);
+        assert(totalSets >= 40, '总组数够翻一页，实际 ' + totalSets);
+      });
+
+      test('通用字段合法：时间 / 时长 / 表现 / 心率 / 天气 / 时间戳', function () {
+        seedBuild().sessions.forEach(function (session) {
+          assert(/^([01]\d|2[0-3]):[0-5]\d$/.test(session.startTime), session.id + ' 的 startTime 是 HH:mm');
+          assert(session.durationMin > 0 && session.durationMin <= 180, session.id + ' 时长在 1–180 分钟');
+          assert(session.performance >= 1 && session.performance <= 5, session.id + ' 表现 1–5 星');
+          assert(session.avgHr >= 60 && session.avgHr <= 180, session.id + ' 平均心率合理');
+          assert(session.maxHr >= session.avgHr, session.id + ' 最高心率不低于平均');
+          assert(session.calories > 0, session.id + ' 有热量');
+          assert(
+            session.weather && SL.Store.WEATHER_CODES.indexOf(session.weather.code) >= 0,
+            session.id + ' 天气码合法'
+          );
+          eq(session.weather.auto, true, session.id + ' 天气是自动获取');
+          assert(session.createdAt > 0 && session.createdAt === session.updatedAt, session.id + ' 时间戳由日期反推且稳定');
+        });
+      });
+
+      test('每种类型的 detail 字段齐全', function () {
+        const sessions = seedBuild().sessions;
+        let checked = 0;
+        sessions.forEach(function (session) {
+          const detail = session.detail;
+          if (session.type === 'strength') {
+            assert(detail.parts.length >= 1, session.id + ' 力量要有部位');
+            assert(detail.exercises.length >= 2, session.id + ' 至少 2 个动作');
+            detail.exercises.forEach(function (exercise) {
+              assert(exercise.sets.length >= 3, session.id + ' 每个动作至少 3 组');
+            });
+          } else if (session.type === 'incline') {
+            assert(detail.avgGrade > 0 && detail.avgSpeed > 0 && detail.distance > 0, session.id + ' 爬坡三个字段都 > 0');
+          } else if (session.type === 'swim') {
+            assert(detail.distance >= 1000, session.id + ' 游泳距离 ≥ 1000m');
+            assert(detail.poolLength === 25 || detail.poolLength === 50, session.id + ' 泳池 25 / 50m');
+            assert(detail.avgSwolf > 0, session.id + ' 有 SWOLF');
+            assert(SL.Store.STROKES.indexOf(detail.stroke) >= 0, session.id + ' 泳姿合法');
+          } else if (session.type === 'run') {
+            assert(detail.avgSpeed > 0 && detail.avgSpeed < 20, session.id + ' 跑步速度合理');
+            assert(detail.distance > 0, session.id + ' 跑步距离 > 0');
+          } else if (session.type === 'yoga') {
+            assert(SL.Store.YOGA_STYLES.indexOf(detail.style) >= 0, session.id + ' 垫上 / 器械');
+            assert(detail.course.length > 0, session.id + ' 有课程名');
+          }
+          checked += 1;
+        });
+        eq(checked, 34, '每条都检查到了');
+      });
+
+      test('跑步与爬坡的时长和「距离 ÷ 速度」对得上', function () {
+        seedBuild().sessions.forEach(function (session) {
+          if (session.type !== 'run' && session.type !== 'incline') return;
+          const detail = session.detail;
+          const expected = (detail.distance / detail.avgSpeed) * 60;
+          assert(
+            Math.abs(session.durationMin - expected) <= 1,
+            session.id + ' 时长应与距离 ÷ 速度一致（实际 ' + session.durationMin + '，推算 ' + Math.round(expected) + '）'
+          );
+        });
+      });
+
+      test('有一天两条记录，日历「+N」有东西可演示', function () {
+        const counts = dateCounts(seedBuild().sessions);
+        const doubles = Object.keys(counts).filter(function (date) {
+          return counts[date] >= 2;
+        });
+        eq(doubles.length, 1, '正好一天两练');
+        eq(counts[doubles[0]], 2, '那天是 2 条');
+      });
+    });
+
+    group('S2 · ensure：首次访问才灌，绝不污染', function () {
+      test('空库首访：灌入 34 条，全部 demo', function () {
+        withStore(null, function () {
+          const info = SL.Seed.ensure({ today: SEED_TODAY });
+          eq(info.seeded, true, '空库首访要灌');
+          eq(info.added, 34, '灌 34 条');
+          const doc = S.read();
+          eq(doc.sessions.length, 34, '读回来 34 条');
+          eq(SL.Seed.demoCount(doc), 34, '全部是示例数据');
+          eq(doc.settings.demoCleared, false, '没清过示例');
+          eq(doc.customTypes.length, 1, '带上示例自定义类型');
+        });
+      });
+
+      test('再调一次不重复灌，条数不变', function () {
+        withStore(null, function () {
+          SL.Seed.ensure({ today: SEED_TODAY });
+          const info = SL.Seed.ensure({ today: SEED_TODAY });
+          eq(info.seeded, false, '第二次不灌');
+          eq(info.reason, 'occupied', '原因是库里已有记录');
+          eq(S.read().sessions.length, 34, '条数还是 34');
+          eq(S.read().customTypes.length, 1, '自定义类型也没重复');
+        });
+      });
+
+      test('库里已有真实记录时一条都不加', function () {
+        withStore(null, function () {
+          S.addSession({ type: 'run', date: SEED_TODAY, durationMin: 32, performance: 4 });
+          const info = SL.Seed.ensure({ today: SEED_TODAY });
+          eq(info.seeded, false, '有真实记录就不灌');
+          eq(info.reason, 'occupied', '原因是库里已有记录');
+          const doc = S.read();
+          eq(doc.sessions.length, 1, '只有用户那一条');
+          eq(SL.Seed.demoCount(doc), 0, '没有示例数据');
+          eq(doc.settings.demoCleared, false, '不乱改设置');
+        });
+      });
+
+      test('demoCleared 为真时，空库也不灌', function () {
+        withStore(null, function () {
+          const doc = S.read();
+          doc.settings.demoCleared = true;
+          S.write(doc);
+          const info = SL.Seed.ensure({ today: SEED_TODAY });
+          eq(info.seeded, false, '清过示例就不再回来');
+          eq(info.reason, 'cleared', '原因是清过示例');
+          eq(S.read().sessions.length, 0, '仍然是空的');
+        });
+      });
+
+      test('灌进来的数据能通过 Store 的 normalize，字段不丢', function () {
+        withStore(null, function () {
+          SL.Seed.ensure({ today: SEED_TODAY });
+          const doc = S.read();
+          eq(doc.v, 1, 'schema 版本 1');
+          doc.sessions.forEach(function (session) {
+            assert(/^\d{4}-\d{2}-\d{2}$/.test(session.date), session.id + ' 日期格式');
+            assert(session.detail && typeof session.detail === 'object', session.id + ' detail 还在');
+          });
+          const type = doc.customTypes[0];
+          eq(type.metrics.length, 3, '自定义类型指标还在');
+          eq(type.demo, true, 'demo 标记被 normalize 保留（未知字段不丢）');
+        });
+      });
+    });
+
+    group('S3 · clear：只删示例，真实记录留着', function () {
+      test('只删 demo: true，真实记录一条不少', function () {
+        withStore(null, function () {
+          SL.Seed.ensure({ today: SEED_TODAY });
+          const real = S.addSession({ type: 'run', date: SEED_TODAY, durationMin: 28, performance: 5 });
+          const info = SL.Seed.clear();
+          eq(info.removed, 34, '删掉 34 条示例');
+          eq(info.kept, 1, '留下 1 条真实记录');
+          const doc = S.read();
+          eq(doc.sessions.length, 1, '库里只剩真实记录');
+          eq(doc.sessions[0].id, real.id, '留下的是刚才那条');
+          eq(doc.settings.demoCleared, true, '写上「已清过示例」');
+          eq(SL.Seed.demoCount(doc), 0, '没有示例数据了');
+        });
+      });
+
+      test('清除后刷新（再 ensure）不再自动生成', function () {
+        withStore(null, function () {
+          SL.Seed.ensure({ today: SEED_TODAY });
+          S.addSession({ type: 'yoga', date: SEED_TODAY, durationMin: 50, performance: 4 });
+          SL.Seed.clear();
+          const info = SL.Seed.ensure({ today: SEED_TODAY });
+          eq(info.seeded, false, '清过就不再灌');
+          eq(info.reason, 'cleared', '原因是清过示例');
+          eq(S.read().sessions.length, 1, '还是只有那 1 条真实记录');
+        });
+      });
+
+      test('没灌过也能点清除：0 条被删，标记照样写上', function () {
+        withStore(null, function () {
+          const info = SL.Seed.clear();
+          eq(info.removed, 0, '没有示例可删');
+          eq(info.kept, 0, '也没留下什么');
+          eq(S.read().settings.demoCleared, true, '标记写上了');
+        });
+      });
+
+      test('示例自定义类型跟着清掉；有真实记录在用时保留', function () {
+        withStore(null, function () {
+          SL.Seed.ensure({ today: SEED_TODAY });
+          const info = SL.Seed.clear();
+          eq(info.customTypeRemoved, 1, '没人用的示例类型删掉');
+          eq(S.read().customTypes.length, 0, '类型也清空了');
+        });
+
+        withStore(null, function () {
+          const doc = seedDoc();
+          /* 模拟用户留下了一条自定义记录：这条转成真实记录，类型就不能删了 */
+          let marked = false;
+          doc.sessions.forEach(function (session) {
+            if (session.type === 'custom' && !marked) {
+              session.demo = false;
+              marked = true;
+            }
+          });
+          S.write(doc);
+          const info = SL.Seed.clear();
+          eq(info.removed, 33, '删 33 条示例，留 1 条');
+          eq(info.kept, 1, '留下 1 条真实记录');
+          eq(info.customTypeRemoved, 0, '还有记录在用这个类型，不能删');
+          eq(S.read().customTypes.length, 1, '类型保留');
+          eq(S.read().sessions[0].demo, false, '留下的是真实记录');
+        });
+      });
+
+      test('清除不动用户的设置', function () {
+        withStore(null, function () {
+          SL.Seed.ensure({ today: SEED_TODAY });
+          S.updateSettings({ weeklyGoalCount: 5, weekStartsOn: 0 });
+          SL.Seed.clear();
+          const settings = S.read().settings;
+          eq(settings.weeklyGoalCount, 5, '每周目标还是 5');
+          eq(settings.weekStartsOn, 0, '周起始日还是周日');
+          eq(settings.demoCleared, true, '只改了 demoCleared');
+        });
+      });
+    });
+
+    group('S4 · 示例数据能直接喂给统计层与建议层', function () {
+      test('30 天区间 16 条，连续 10 周，平均表现不是 NaN', function () {
+        const sessions = seedBuild().sessions;
+        const opts = { today: SEED_TODAY, weekStartsOn: 1 };
+        const range = SL.Stats.rangeOf('30d', opts);
+        const recent = sessions.filter(function (session) {
+          return SL.Stats.inRange(session, range);
+        });
+        eq(recent.length, 16, '最近 30 天 16 条');
+        eq(SL.Stats.streakWeeks(sessions, opts), 10, '连续 10 周没断');
+        const avg = SL.Stats.avgPerf(sessions);
+        assert(avg !== null && avg >= 1 && avg <= 5, '平均表现在 1–5 之间，实际 ' + avg);
+        eq(SL.Stats.monthly(sessions).length, 3, '跨 3 个月（11 月 / 12 月 / 1 月）');
+      });
+
+      test('byType 六种类型都出数，custom 用 custom:<id> 作 key', function () {
+        const sessions = seedBuild().sessions;
+        const types = SL.Stats.byType(sessions);
+        eq(types.strength.sessions, 13, '力量 13 次');
+        eq(types.run.sessions, 8, '跑步 8 次');
+        eq(types.incline.sessions, 3, '爬坡 3 次');
+        eq(types.swim.sessions, 3, '游泳 3 次');
+        eq(types.yoga.sessions, 4, '瑜伽 4 次');
+        const customKey = 'custom:' + SL.Seed.CUSTOM_TYPE_ID;
+        assert(types[customKey], '自定义类型用 custom:<id>，实际 ' + Object.keys(types).join(','));
+        eq(types[customKey].sessions, 3, '自定义 3 次');
+        const totalMinutes = Object.keys(types).reduce(function (sum, key) {
+          return sum + types[key].minutes;
+        }, 0);
+        assert(totalMinutes > 1000, '总时长像真的，实际 ' + totalMinutes + ' 分钟');
+      });
+
+      test('byPart 六个部位都有容量，且没有 NaN', function () {
+        const parts = SL.Stats.byPart(seedBuild().sessions);
+        ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'].forEach(function (part) {
+          assert(parts[part], '部位 ' + part + ' 要有记录');
+          assert(parts[part].sessions > 0, part + ' 的次数 > 0');
+          assert(isFinite(parts[part].volume) && parts[part].volume > 0, part + ' 容量有限且 > 0');
+          assert(isFinite(parts[part].sets) && parts[part].sets > 0, part + ' 组数有限且 > 0');
+        });
+        eq(
+          SL.Stats.volumeOf({ type: 'strength', detail: { parts: ['back'], exercises: [] } }),
+          0,
+          '空动作容量是 0（不返回 NaN）'
+        );
+      });
+
+      test('建议层能吃：1–3 张卡，文案里没有 NaN / undefined', function () {
+        const cards = SL.Rules.build(seedDoc(), { today: SEED_TODAY, weekStartsOn: 1 });
+        assert(cards.length >= 1, '示例数据应该至少给出一条建议');
+        assert(cards.length <= 3, '最多 3 张');
+        cards.forEach(function (card) {
+          const text = card.title + card.reason + card.cta.label;
+          assert(
+            text.indexOf('NaN') < 0 && text.indexOf('undefined') < 0,
+            card.id + ' 的文案不能有 NaN / undefined：' + text
+          );
+          assert(/[0-9]/.test(card.reason), card.id + ' 的 reason 要带数字');
+        });
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */
@@ -1827,7 +2237,7 @@
     const left = element('div');
     left.appendChild(element('h2', 'card__title', '自测结果'));
     left.appendChild(
-      element('p', 'card__hint', 'A 段存储层（Phase 2）+ B 段统计聚合（Phase 3）+ C 段训练建议（Phase 4）。存储用例跑在内存假 storage 上，不碰本机真实记录。')
+      element('p', 'card__hint', 'A–S 段（存储 / 统计 / 建议 / 示例）全跑在内存假 storage，不碰真实记录。')
     );
     head.appendChild(left);
 
@@ -1924,6 +2334,7 @@
       if (!SL.Store) missing.push('store.js');
       if (!SL.Stats) missing.push('stats.js');
       if (!SL.Rules) missing.push('rules.js');
+      if (!SL.Seed) missing.push('seed.js');
       if (missing.length) {
         node.textContent = '';
         node.appendChild(
