@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>视觉基线 · 星练 Starlog</title>
+  <meta name="theme-color" content="#F6F2E6">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .sg-section { margin-bottom: var(--space-4); }
+    .sg-title { display: flex; align-items: center; gap: 8px; margin-bottom: var(--space-3); color: var(--gold-deep); font-family: var(--font-display); font-size: 13px; font-weight: 400; letter-spacing: .16em; text-transform: uppercase; }
+    .sg-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--space-3); }
+    .swatch { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+    .swatch__chip { height: 52px; }
+    .swatch__meta { padding: 8px 10px; color: var(--faint); font-size: 12px; line-height: 1.4; }
+    .swatch__meta b { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+    .type-row { display: flex; align-items: baseline; gap: var(--space-4); padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .type-row > span { flex: none; width: 96px; color: var(--faint); font-size: 12px; }
+    .type-row p { margin: 0; color: var(--text); }
+    .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: var(--space-2); }
+    .sg-icon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 11px; }
+    .sg-icon .icon { width: 22px; height: 22px; }
+    .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-3); }
+    .cast__cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-3) 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+    .cast__cell span { color: var(--faint); font-size: 11px; line-height: 1.3; text-align: center; }
+    .face-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+    .face-row .face { width: 40px; }
+    .sg-form { display: grid; gap: var(--space-4); max-width: 420px; }
+    .sticker--demo { padding: var(--space-5); }
+  </style>
+</head>
+<body data-page="styleguide">
+  <a class="skip" href="#main">跳到内容</a>
+
+  <div class="app">
+    <aside id="sl-rail" class="rail" aria-label="主导航"></aside>
+
+    <div class="page">
+      <header id="sl-topbar" class="topbar"></header>
+
+      <main id="main" class="main">
+        <section class="page-head">
+          <p class="page-head__eyebrow">
+            <span class="eyebrow-brand">星练</span>
+            <span class="eyebrow-dot">·</span>
+            <span>开发检查页</span>
+          </p>
+          <h1 class="page-head__title">视觉基线</h1>
+          <p class="page-head__sub">Phase 1 的检查页：颜色、字阶、按钮、控件、图标、抠图公仔图库。不上画布，也不出现在导航里。</p>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Colors · 颜色</h2>
+          <div class="swatches">
+            <div class="swatch"><div class="swatch__chip" style="background: var(--bg)"></div><div class="swatch__meta"><b>--bg</b>#F6F2E6</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--surface)"></div><div class="swatch__meta"><b>--surface</b>#FFFFFF</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--surface-2)"></div><div class="swatch__meta"><b>--surface-2</b>#FBF6EC</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--surface-3)"></div><div class="swatch__meta"><b>--surface-3</b>#F3EBDB</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--cream)"></div><div class="swatch__meta"><b>--cream</b>#FFF4D9</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--cream-2)"></div><div class="swatch__meta"><b>--cream-2</b>#FFE9BC</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--gold)"></div><div class="swatch__meta"><b>--gold</b>#F5A85C</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--gold-deep)"></div><div class="swatch__meta"><b>--gold-deep</b>#C97C2E</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--text)"></div><div class="swatch__meta"><b>--text</b>#3C2C1F</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--muted)"></div><div class="swatch__meta"><b>--muted</b>#77624F</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--faint)"></div><div class="swatch__meta"><b>--faint</b>#82705D</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-strength)"></div><div class="swatch__meta"><b>--c-strength</b>力量 #EE8E78</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-incline)"></div><div class="swatch__meta"><b>--c-incline</b>爬坡 #86BE6F</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-swim)"></div><div class="swatch__meta"><b>--c-swim</b>游泳 #5FBEDC</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-run)"></div><div class="swatch__meta"><b>--c-run</b>跑步 #9E85E6</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--c-custom)"></div><div class="swatch__meta"><b>--c-custom</b>自定义 #E887B0</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--ok)"></div><div class="swatch__meta"><b>--ok</b>成功 #4FBB94</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--warn)"></div><div class="swatch__meta"><b>--warn</b>提醒 #E8A03C</div></div>
+            <div class="swatch"><div class="swatch__chip" style="background: var(--danger)"></div><div class="swatch__meta"><b>--danger</b>错误 #E06868</div></div>
+          </div>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Type · 字阶</h2>
+          <div class="type-row"><span>--font-display</span><p style="font-family: var(--font-display); font-size: var(--text-3xl)">练一次，亮一颗星</p></div>
+          <div class="type-row"><span>--text-xs</span><p style="font-size: var(--text-xs)">星练 Starlog · 12px 正文最小档</p></div>
+          <div class="type-row"><span>--text-sm</span><p style="font-size: var(--text-sm)">星练 Starlog · 14px</p></div>
+          <div class="type-row"><span>--text-md</span><p style="font-size: var(--text-md)">星练 Starlog · 16px</p></div>
+          <div class="type-row"><span>--text-lg</span><p style="font-size: var(--text-lg)">星练 Starlog · 20px</p></div>
+          <div class="type-row"><span>--text-xl</span><p style="font-size: var(--text-xl)">星练 Starlog · 24px</p></div>
+          <div class="type-row"><span>--text-2xl</span><p style="font-size: var(--text-2xl)">星练 Starlog · 32px</p></div>
+          <div class="type-row"><span>--text-3xl</span><p style="font-size: var(--text-3xl)">星练 Starlog · 40px</p></div>
+          <div class="type-row"><span>--text-4xl</span><p style="font-size: var(--text-4xl); line-height: 1.1">星练 · 56px</p></div>
+          <div class="type-row"><span>数字</span><p style="font-family: var(--font-display); font-size: var(--text-2xl)">0 1 2 3 4 5 6 7 8 9</p></div>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Buttons · 按钮</h2>
+          <div class="sg-row">
+            <button class="btn btn--primary" type="button"><span data-icon="plus"></span>记录一次</button>
+            <button class="btn" type="button">次要按钮</button>
+            <button class="btn btn--ghost" type="button">幽灵按钮</button>
+            <button class="btn btn--sm" type="button">小号</button>
+            <button class="btn" type="button" disabled>不可用</button>
+            <button class="icon-btn" type="button" aria-label="更多"><span data-icon="more"></span></button>
+          </div>
+          <div class="sg-row mt-4">
+            <button class="chip is-active" type="button"><span data-icon="dumbbell"></span>力量</button>
+            <button class="chip" type="button"><span data-icon="mountain"></span>爬坡</button>
+            <button class="chip" type="button"><span data-icon="wave"></span>游泳</button>
+            <button class="chip" type="button"><span data-icon="footprint"></span>跑步</button>
+            <button class="chip" type="button"><span data-icon="target"></span>自定义</button>
+          </div>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Forms · 表单</h2>
+          <div class="sg-form">
+            <div class="field">
+              <label class="label" for="sg-name">动作名称 <span class="label__req">*</span></label>
+              <input class="input" id="sg-name" placeholder="高位下拉">
+              <span class="hint">会从历史动作里联想</span>
+            </div>
+            <div class="field">
+              <label class="label" for="sg-type">运动类型</label>
+              <select class="select" id="sg-type">
+                <option>力量训练</option>
+                <option>爬坡</option>
+                <option>游泳</option>
+                <option>跑步 · 爬山</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label" for="sg-note">备注</label>
+              <textarea class="textarea" id="sg-note" placeholder="状态不错，最后一组有点勉强"></textarea>
+            </div>
+            <div class="field">
+              <label class="label" for="sg-bad">出错的输入</label>
+              <input class="input" id="sg-bad" value="220" aria-invalid="true">
+              <span class="error">最高心率不能低于平均心率</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Cards & Numbers · 卡片与数字</h2>
+          <div class="grid grid--2">
+            <article class="card stat">
+              <p class="stat__label"><span data-icon="clock"></span>本周时长</p>
+              <p class="stat__value">168<span class="stat__unit">分钟</span></p>
+              <p class="stat__meta">比上周多 24 分钟</p>
+            </article>
+            <div class="stack">
+              <div class="sg-row">
+                <span class="badge">默认</span>
+                <span class="badge badge--gold">主色</span>
+                <span class="badge badge--ok">完成</span>
+                <span class="badge badge--warn">提醒</span>
+                <span class="badge badge--danger">错误</span>
+              </div>
+              <div class="sg-row" aria-label="4 星">
+                <span class="star is-on" data-icon="star" aria-hidden="true"></span>
+                <span class="star is-on" data-icon="star" aria-hidden="true"></span>
+                <span class="star is-on" data-icon="star" aria-hidden="true"></span>
+                <span class="star is-on" data-icon="star" aria-hidden="true"></span>
+                <span class="star" data-icon="star-o" aria-hidden="true"></span>
+              </div>
+              <div class="progress" role="progressbar" aria-label="示例进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><span style="width: 62%"></span></div>
+            </div>
+          </div>
+          <div class="sticker sticker--demo mt-4">
+            <p class="card__title"><span data-icon="star"></span>奶油贴纸卡</p>
+            <p class="card__hint mt-2">--cream 底 + 虚线边 + -0.6° 倾斜，一屏最多一张。</p>
+          </div>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Art · 抠图公仔</h2>
+          <p class="card__hint">19 张透明底 PNG，都在 <b>assets/star/</b>；页面只写 <code>data-art="magic"</code>，由 ui.js 补图。缺图时显示虚线占位，不出现破图。</p>
+          <div class="cast mt-4" id="sg-art"></div>
+          <h3 class="sg-title mt-5">Week faces · 周目标小头像</h3>
+          <div class="face-row" id="sg-faces"></div>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Icons · 图标</h2>
+          <div class="icon-grid" id="sg-icons"></div>
+        </section>
+
+        <section class="card sg-section">
+          <h2 class="sg-title">Feedback · 反馈</h2>
+          <div class="sg-row">
+            <button class="btn btn--sm" type="button" data-toast="已点亮 · 第 12 次" data-tone="ok">成功 toast</button>
+            <button class="btn btn--sm" type="button" data-toast="背部已经 18 天没练了" data-tone="warn">提醒 toast</button>
+            <button class="btn btn--sm" type="button" data-toast="这条记录没存上，再试一次？" data-tone="danger">错误 toast</button>
+            <button class="btn btn--sm" type="button" id="sg-dialog-open">打开对话框</button>
+          </div>
+          <div class="empty mt-5">
+            <div class="empty__art" data-art="apple" data-size="sm"></div>
+            <p class="empty__title">空状态示例</p>
+            <p class="empty__desc">一句话说清现在是什么情况，再给一个能点的下一步。</p>
+            <p class="empty__action"><a class="btn btn--ghost btn--sm" href="index.html">回看板</a></p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <nav id="sl-tabbar" class="tabbar" aria-label="底部导航"></nav>
+  <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="sl-tooltip" class="tooltip" hidden></div>
+
+  <dialog id="sg-dialog">
+    <div class="dialog__head">
+      <h2 class="dialog__title">对话框示例</h2>
+      <button class="icon-btn" type="button" data-close aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <p class="dialog__body">原生 dialog：点遮罩、按 Esc 或点下面的按钮都会关闭。导入预览、删除确认都会用它。</p>
+    <div class="dialog__foot">
+      <button class="btn btn--ghost" type="button" data-close>取消</button>
+      <button class="btn btn--primary" type="button" data-close>知道了</button>
+    </div>
+  </dialog>
+
+  <script defer src="assets/ui.js"></script>
+  <script>
+    window.addEventListener('load', function () {
+      var names = [
+        'home', 'plus', 'settings', 'calendar', 'clock', 'flame', 'heart', 'star', 'star-o',
+        'chevron-left', 'chevron-right', 'arrow-left', 'check', 'close', 'download', 'upload',
+        'trash', 'edit', 'dumbbell', 'mountain', 'wave', 'footprint', 'sparkle', 'sun',
+        'cloud-sun', 'cloud', 'rain', 'storm', 'snow', 'fog', 'pin', 'target', 'more', 'droplet',
+        'bolt', 'list', 'chart'
+      ];
+      var grid = document.getElementById('sg-icons');
+      names.forEach(function (name) {
+        var cell = document.createElement('div');
+        cell.className = 'sg-icon';
+        cell.innerHTML = SL.UI.icon(name) + '<span>' + name + '</span>';
+        grid.appendChild(cell);
+      });
+
+      var artList = [
+        ['magic', '可爱魔法 · 首页主场景'],
+        ['sunny', '有你就是晴天 · 天气'],
+        ['dreamcatcher', '梦境捕手 · 本周目标'],
+        ['gift', '最棒的礼物 · 最近记录'],
+        ['letter', '手写的礼物 · 记录页'],
+        ['fortune', '幸运饼干 · 训练建议'],
+        ['hug', '大大的拥抱 · 当天页'],
+        ['apple', '小苹果 · 保存成功'],
+        ['bread', '强壮面包 · 力量'],
+        ['run', '跑向春天 · 跑步'],
+        ['cheers', '干杯 · 杯 → 哑铃'],
+        ['curious', '保持好奇 · 设置页'],
+        ['lightup', '点亮 · 蜡烛 → 绳索'],
+        ['yoga', '敞开心扉 · 普拉提瑜伽'],
+        ['chest', '绳索练胸 · 胸部力量'],
+        ['legs', '壶铃练腿 · 臀腿'],
+        ['back', '绳索练背 · 背部'],
+        ['shoulders', '哑铃练肩 · 肩膀'],
+        ['incline', '爬坡']
+      ];
+      var artGrid = document.getElementById('sg-art');
+      artList.forEach(function (item) {
+        var cell = document.createElement('div');
+        cell.className = 'cast__cell';
+        cell.innerHTML = SL.UI.art(item[0], { size: 'sm' }) +
+          '<span>' + item[0] + '</span><span>' + item[1] + '</span>';
+        artGrid.appendChild(cell);
+      });
+      SL.UI.hydrateArt(artGrid);
+
+      var faces = document.getElementById('sg-faces');
+      ['rest', 'done', 'rest', 'rest', 'done', 'rest', 'rest'].forEach(function (state) {
+        var wrap = document.createElement('span');
+        wrap.className = 'week__face';
+        wrap.innerHTML = SL.UI.starFace(state, { tone: 'astar' });
+        faces.appendChild(wrap);
+      });
+
+      document.querySelectorAll('[data-toast]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          SL.UI.toast(btn.getAttribute('data-toast'), { tone: btn.getAttribute('data-tone') || 'default' });
+        });
+      });
+
+      var dialog = document.getElementById('sg-dialog');
+      document.getElementById('sg-dialog-open').addEventListener('click', function () {
+        SL.UI.openDialog(dialog);
+      });
+      dialog.querySelectorAll('[data-close]').forEach(function (btn) {
+        btn.addEventListener('click', function () { SL.UI.closeDialog(dialog); });
+      });
+    });
+  </script>
+</body>
+</html>

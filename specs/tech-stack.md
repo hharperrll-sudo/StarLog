@@ -4,8 +4,10 @@
 
 ## 0. TL;DR
 
-- **纯静态站点**：HTML + CSS + 原生 JS，零依赖、零构建、零外链资源。
-- **5 个页面** + 2 个开发用页面（自测页、图表画廊），通过相对路径互链。
+- **纯静态站点**：HTML + CSS + 原生 JS，零依赖、零构建、零外链；唯一的大资源是本地标题字体。
+- **5 个页面** + 3 个开发用页面（自测页、图表画廊、视觉基线），通过相对路径互链。
+- **角色**：`星星人/星星人原图/` 的实拍图，用户已用修图软件**抠成透明底**放在 `星星人/星星人已抠图/`；选中的 14 张改名落到 `assets/star/`，清单在 `SL.UI.ART`，对应关系在 `assets/star/MAPPING.md`；40px 小头像用照着照片画的 `starFace`。
+- **字体**：标题用站酷快乐体（本地 856KB woff2），正文用系统栈。
 - **数据**：`localStorage` 单文档，版本化 + JSON 导出/导入 + 合并逻辑。
 - **图表**：手写 SVG（折线 / 柱状 / 环形 / 日历 / 方块），无图表库。
 - **部署**：GitHub Pages，`user.github.io/repo/` 子路径下可直接运行。
@@ -24,7 +26,8 @@
 | 数据 | `localStorage` 单文档 | 数据量小、同步 API、易于导出 | IndexedDB（复杂且无必要）、后端 |
 | 图表 | 手写 SVG | 视觉与设计系统一致、可访问、体积小 | Chart.js / ECharts（体积大、风格难统一） |
 | 图标 | 内联 SVG symbol 表（JS 注入） | 离线可用、`file://` 下不裂、换色方便 | 外链 sprite（`file://` 失败）、图标字体 |
-| 字体 | 系统中文栈 | 中文字体动辄 3–10MB；用 IP 和版式做记忆点 | 思源 / 得意黑等 webfont |
+| 标题字体 | 站酷快乐体（本地 856KB woff2） | 用户指定可爱风格；单字重，只给展示层 | 系统字（不够可爱）、外链字体（离线不可用） |
+| 正文字体 | 系统中文栈 | 数据与长文优先可读性 | 全站 webfont（体积与可读性） |
 | 天气 | Open-Meteo（免费、无需 key） | 浏览器可直连、无账号 | 商业天气 API（要 key）、自己写代理（要后端） |
 | 托管 | GitHub Pages | 免费、公开、够用 | Vercel / Netlify（同样可行，但用户指定 GitHub） |
 
@@ -38,7 +41,7 @@
    ├─ assets/store.js    SL.Store   本地读写 / CRUD / 迁移 / 导入导出 / 合并
    ├─ assets/stats.js    SL.Stats   区间 / 聚合 / 连续周 / 容量 / 配速
    ├─ assets/rules.js    SL.Rules   8 条建议规则的触发与排序
-   ├─ assets/ui.js       SL.UI      图标、小星、导航、toast、弹窗、格式化、天气
+   ├─ assets/ui.js       SL.UI      图标、星人、导航、toast、弹窗、格式化、天气
    ├─ assets/charts.js   SL.Charts  折线 / 柱状 / 环形 / 日历 / 方块
    └─ assets/seed.js     SL.Seed    首次访问的示例数据
         │
@@ -60,6 +63,8 @@ fitness-log/
 ├─ settings.html              设置
 ├─ _selftest.html             自测页（不上画布、不发布导航）
 ├─ _charts.html               图表画廊（不上画布）
+├─ _styleguide.html           视觉基线检查页（不上画布）
+├─ sgcheck.html               开发检查页入口（链到上面这些，不上画布）
 ├─ assets/
 │  ├─ tokens.css              设计变量（颜色 / 字号 / 间距 / 圆角 / 动效）
 │  ├─ app.css                 布局与组件
@@ -74,13 +79,21 @@ fitness-log/
 │  ├─ page-sport.js
 │  ├─ page-day.js
 │  ├─ page-settings.js
+│  ├─ star/                   抠好的透明底公仔（14 张，页面引用这里）
+│  │  ├─ README.md            文件名 / 抠图要求 / 两张改图的说明
+│  │  └─ MAPPING.md           key ↔ 中文名 ↔ 文件名 对照表（素材同名对应）
 │  └─ favicon.svg
+├─ dsh-fonts/zcool-kuaile.woff2  标题字体（SIL OFL 1.1）
+├─ 星星人/                      素材源总目录（不进部署包、页面不直接引用）
+│  ├─ 星星人原图/               57 张商品实拍图，按标题命名（13 张实际是 JPEG → .jpg）
+│  └─ 星星人已抠图/             53 张透明底抠图，同名 .png，与 key 一一对应
 ├─ docs/requirements.md
 ├─ specs/mission.md
 ├─ specs/tech-stack.md
 ├─ specs/roadmap.md
 ├─ .gitignore
 ├─ .nojekyll
+├─ NOTICE.md                     素材与版权声明（实拍图个人使用，不公开分发）
 └─ README.md
 ```
 
@@ -138,7 +151,7 @@ fitness-log/
 ```js
 {
   id: "s_1759411200000_a1b2",
-  type: "strength",              // strength | incline | swim | run | custom
+  type: "strength",              // strength | incline | swim | run | yoga | custom
   customTypeId: null,            // type=custom 时必填
   date: "2026-12-02",            // 本地日期字符串，绝不用 UTC 换算
   startTime: "19:30",            // 本地时间 HH:mm
@@ -196,6 +209,9 @@ fitness-log/
 // run
 { avgSpeed: 9.4, distance: 6.2 }                // km/h / km
 
+// yoga（普拉提 · 瑜伽）
+{ style: "mat", course: "流瑜伽 60 分钟" }      // mat 垫上 / machine 器械
+
 // custom
 { values: { "m_1": 3, "m_2": "顺", "m_3": "老王" } }
 ```
@@ -204,7 +220,8 @@ fitness-log/
 
 | 枚举 | 取值 |
 | --- | --- |
-| `type` | `strength` 力量 · `incline` 爬坡 · `swim` 游泳 · `run` 跑步·爬山 · `custom` 自定义 |
+| `type` | `strength` 力量 · `incline` 爬坡 · `swim` 游泳 · `run` 跑步·爬山 · `yoga` 普拉提·瑜伽 · `custom` 自定义 |
+| `yogaStyle` | `mat` 垫上 · `machine` 器械 |
 | `parts` | `back` 背部 · `chest` 胸部 · `shoulders` 肩部 · `arms` 手臂 · `core` 腹部 · `legs` 臀腿 |
 | `stroke` | `freestyle` 自由泳 · `breaststroke` 蛙泳 · `backstroke` 仰泳 · `butterfly` 蝶泳 · `medley` 混合 |
 | `weather.code` | `clear` 晴 · `partly` 多云 · `cloudy` 阴 · `overcast` 霾/闷 · `rain` 雨 · `storm` 雷雨 · `snow` 雪 · `fog` 雾 |
@@ -299,7 +316,7 @@ merge(a, b) -> {
 - 每个图表函数签名：`SL.Charts.xxx(el, options) -> { update(), destroy() }`。
 - 用 `ResizeObserver` 监听容器宽度，宽度变化超过 8px 时以实际像素宽重绘（`viewBox` 与容器同宽，文字不变形）。
 - 共享一个 tooltip 节点（`#sl-tooltip`，`position: fixed`），`pointermove` 时定位、`pointerleave` 隐藏；触屏用 `pointerdown`。
-- 空数据：不画坐标轴，由页面渲染统一空状态（小星 + 一句话 + CTA）。
+- 空数据：不画坐标轴，由页面渲染统一空状态（星人小像 + 一句话 + CTA）。
 - 单点数据：只画点 + 数值标签，不画线（避免 `d` 路径出错）。
 - 数值轴留 8% 顶部余量；整数刻度优先；`tabular-nums`。
 - 每个 SVG 带 `role="img"` 和 `aria-label`（例如「近 12 周容量趋势，从 6200 到 8400 公斤」）。
@@ -381,37 +398,49 @@ merge(a, b) -> {
 
 ```css
 :root {
-  /* 底与面 */
-  --bg: #0A0E1A;
-  --bg-glow: radial-gradient(1200px 480px at 20% -10%, rgba(246,196,83,.07), transparent 70%);
-  --surface: #121829;
-  --surface-2: #18203A;
-  --line: rgba(255,255,255,.07);
-  --line-strong: rgba(255,255,255,.14);
+  /* 底与面：奶油纸 */
+  --bg: #F6F2E6;
+  --bg-glow: radial-gradient(900px 520px at 6% -10%, rgba(158,196,140,.22), transparent 62%),
+    radial-gradient(760px 460px at 94% -6%, rgba(250,182,140,.24), transparent 60%);
+  --surface: #FFFFFF;
+  --surface-2: #FBF6EC;
+  --surface-3: #F3EBDB;
+  --line: rgba(96,72,48,.12);
+  --line-strong: rgba(96,72,48,.22);
+
+  /* 奶油贴纸 */
+  --cream: #FFF4D9;
+  --cream-2: #FFE9BC;
+  --cream-ink: #4A3418;
+  --cream-muted: #8C7248;
+  --cream-line: rgba(74,52,24,.18);
+  --cream-line-strong: rgba(74,52,24,.30);
+  --gold-deep: #C97C2E;
 
   /* 字 */
-  --text: #F4F6FB;
-  --muted: #A9B1C6;
-  --faint: #7E879E;
+  --text: #3C2C1F;
+  --muted: #77624F;
+  --faint: #82705D;
 
-  /* 主色 */
-  --gold: #F6C453;
-  --gold-ink: #1A1408;
-  --gold-soft: rgba(246,196,83,.12);
-  --gold-line: rgba(246,196,83,.35);
+  /* 主色：杏桃 */
+  --gold: #F5A85C;
+  --gold-hi: #FFC078;
+  --gold-ink: #3C2712;
+  --gold-edge: #D8863C;
+  --gold-soft: rgba(245,168,92,.16);
+  --gold-line: rgba(245,168,92,.42);
 
   /* 运动色（只用于图标/圆点/条形，不用于正文） */
-  --c-strength: #FF8A5B;
-  --c-incline: #9BC46B;
-  --c-swim: #5AB8DE;
-  --c-run: #A78BFA;
-  --c-custom: #F07AA8;
-  --c-soft: 12%;                 /* 浅染底统一 12% */
+  --c-strength: #EE8E78;  --c-strength-soft: rgba(238,142,120,.16);
+  --c-incline:  #86BE6F;  --c-incline-soft:  rgba(134,190,111,.16);
+  --c-swim:     #5FBEDC;  --c-swim-soft:     rgba(95,190,220,.16);
+  --c-run:      #9E85E6;  --c-run-soft:      rgba(158,133,230,.16);
+  --c-custom:   #E887B0;  --c-custom-soft:   rgba(232,135,176,.16);
 
   /* 语义 */
-  --ok: #6BCB8F;
-  --warn: #F0A63C;
-  --danger: #F07171;
+  --ok: #4FBB94;    --ok-soft: rgba(79,187,148,.16);
+  --warn: #E8A03C;  --warn-soft: rgba(232,160,60,.16);
+  --danger: #E06868; --danger-soft: rgba(224,104,104,.16);
 
   /* 字号阶梯 1.25 */
   --text-xs: 12px; --text-sm: 14px; --text-md: 16px; --text-lg: 20px;
@@ -422,15 +451,19 @@ merge(a, b) -> {
   --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
 
   /* 圆角 */
-  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px; --radius-full: 999px;
+  --radius-xs: 8px; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px;
+  --radius-xl: 28px; --radius-full: 999px;
 
-  /* 影：深色靠边光，不靠黑投影 */
-  --shadow-1: 0 1px 2px rgba(0,0,0,.35);
-  --shadow-2: 0 4px 16px rgba(0,0,0,.28), 0 16px 40px rgba(0,0,0,.22);
-  --edge: inset 0 1px 0 rgba(255,255,255,.06);
+  /* 影：浅色靠暖棕软影，不靠黑投影 */
+  --shadow-1: 0 1px 2px rgba(96,64,32,.08);
+  --shadow-2: 0 8px 24px rgba(96,64,32,.10), 0 24px 56px rgba(96,64,32,.08);
+  --shadow-gold: 0 4px 0 var(--gold-edge), 0 10px 20px rgba(245,168,92,.26);
+  --shadow-sticker: 0 2px 0 rgba(96,64,32,.08), 0 16px 30px rgba(96,64,32,.12);
+  --edge: inset 0 1px 0 rgba(255,255,255,.9);
 
   /* 字体 */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: "ZCOOL KuaiLe", "YouYuan", "Yuanti SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* 动效 */
@@ -441,10 +474,45 @@ merge(a, b) -> {
 }
 ```
 
-- 星空背景：`body::before` 用 3 层 `radial-gradient` 点阵，最大不透明度 12%，`pointer-events: none`，不参与动画。
-- 小星：`ui.js` 里的 4 个 SVG 字符串（同一套身体、不同表情），用 `currentColor` 控制颜色，尺寸参数化。
-- 动效只允许：按钮/卡片 `active` 缩放 `.97`、hover 上移 1px、方块数字翻转、弹层淡入。`prefers-reduced-motion` 下全部归零。
-- 对比度：正文 `--text` 对 `--surface` ≥ 12:1；`--muted` ≥ 7:1；金色按钮上的 `--gold-ink` ≥ 8:1。
+> 字体：`@font-face` 由设计台写在 `assets/tokens.css` 顶部，引用 `dsh-fonts/zcool-kuaile.woff2`，已带 `font-display: swap`。只给 `--font-display` 使用（标题、品牌字、空状态标题），正文、表格与**数字**用 `--font-sans`——站酷快乐体的字形手写感强，`0` 和 `1` 单独出现时容易被看成占位符，数据要一眼可读。星人、贴纸、配色已经足够可爱，数字不参与卖萌。
+
+- 纸纹背景：`body::before` 用 6 层极淡暖棕点阵（最大不透明度约 10%），`body::after` 是左上鼠尾草绿、右上杏桃两团柔光；`pointer-events: none`，静止不闪。
+- 星星人：用**抠好的透明底公仔**（`assets/star/`）——背景、相纸边、右下角标题全部去掉，公仔本身（含手里道具）不改。路径与角色集中在一张清单里，页面只写 `data-art="magic"`：
+
+```js
+SL.UI.ART = {
+  magic:       'assets/star/magic.png',        // 可爱魔法 · 首页主场景
+  sunny:       'assets/star/sunny.png',        // 有你就是晴天 · 天气
+  dreamcatcher:'assets/star/dreamcatcher.png', // 梦境捕手 · 本周目标
+  gift:        'assets/star/gift.png',         // 最棒的礼物 · 最近记录空状态
+  letter:      'assets/star/letter.png',       // 手写的礼物 · 记录页
+  fortune:     'assets/star/fortune.png',      // 幸运饼干 · 训练建议
+  hug:         'assets/star/hug.png',          // 大大的拥抱 · 当天页
+  apple:       'assets/star/apple.png',        // 小苹果 · 保存成功
+  bread:       'assets/star/bread.png',        // 强壮面包 · 力量
+  run:         'assets/star/run.png',          // 跑向春天 · 跑步
+  cheers:      'assets/star/cheers.png',       // 干杯（原道具版，存档）
+  curious:     'assets/star/curious.png',      // 保持好奇 · 设置页
+  lightup:     'assets/star/lightup.png',      // 点亮（原道具版，存档）
+  yoga:        'assets/star/yoga.png'          // 敞开心扉 · 普拉提·瑜伽
+  // 训练专用：按练的部位换人（2026-12-05 补）
+  chest:       'assets/star/chest.png',        // 绳索练胸 · 胸部力量
+  legs:        'assets/star/legs.png',         // 壶铃练腿 · 臀腿
+  back:        'assets/star/back.png',         // 绳索练背 · 背部
+  shoulders:   'assets/star/shoulders.png',    // 哑铃练肩 · 肩膀
+  incline:     'assets/star/incline.png'       // 爬坡（单独一张，2026-12-05 换代，无水印）
+};
+```
+
+  `SL.UI.art(key, { size })` 输出 `<img class="art art--md" src="…" alt="" aria-hidden="true" loading="lazy" decoding="async" height>`；按**高度**分档（`sm 88` / `md 132` / `lg 188`，宽度 auto），因为每只公仔胖瘦不同，不能按宽度统一。透明底，所以不加白框、投影、描边。
+  图还没到位时（`assets/star/` 空着）：`<img>` 加载失败会被换成虚线占位 `.art--pending`（框里写角色名 + 中文名），**不出现破图、也不拿假图顶替**；图一放进去自动恢复正常，代码不用改。
+  **素材规格**：`assets/star/` 里是 RGBA 真透明 PNG（color type 6），单张约 1087×1430——比原图（790×818）大，是修图工具放大过的；单张 0.4–1.1MB，14 张约 8MB，而页面最大只显示 188px 高，压图排到 Phase 19/20。素材源两个目录**同名对应**（名字＝原图右下角标题），所以 key → 中文名 → 文件是一条直线：`magic` → `可爱魔法` → `星星人已抠图/可爱魔法.png` → 落位成 `assets/star/magic.png`；对照表在 `assets/star/MAPPING.md`。
+- 7 天小头像：40px 放不下照片，用 `SL.UI.starFace(state)` 输出内联 SVG（照着照片的脸画：圆脸 + 星形瞳孔 + 卷边兜帽 + 腮红），睁眼 / 闭眼两态。原来的 `starPerson` 九姿势退役。
+- 周目标格：7 个星人小头像，未练闭眼、练了睁眼；Phase 8 接数据。
+- 奶油贴纸卡：`--cream` 底 + `--cream-ink` 字 + 金色虚线边 + `-0.6°` 倾斜，只用于「本周目标」，一屏最多一张；在奶油底上靠边线和阴影区分，不靠换色。
+- 软糖主按钮：全圆角 + `0 4px 0 var(--gold-edge)` 实心底边，按下下沉 2px。
+- 动效只允许：按钮/卡片 `active` 下沉、hover 上移 1px、小像轻浮、弹层淡入。`prefers-reduced-motion` 下全部归零。
+- 对比度（浅色底）：正文 `--text` 对 `--surface` ≥ 11:1；`--muted` ≥ 5:1；12px 的 `--faint` ≥ 4.5:1；奶油卡 `--cream-ink` 对 `--cream` ≥ 10:1；杏桃按钮上的 `--gold-ink` ≥ 6:1。
 
 ---
 
@@ -454,8 +522,9 @@ merge(a, b) -> {
 - 使用：自定义属性、Grid、Flex `gap`、`clamp()`、`:focus-visible`、`<dialog>`、`ResizeObserver`、`pointer` 事件。
 - 避免：`oklch()`、`color-mix()`、`:has()`、CSS 嵌套、ES Module、顶层 `await`。
 - `.nojekyll` 防止 Jekyll 处理带下划线的文件（`_selftest.html`）。
-- 性能预算：全站 JS+CSS ≤ 120KB（未压缩）、首屏无外部请求、500 条记录下列表渲染 ≤ 100ms（分页 10 条）。
-- 图片：只有 `favicon.svg` 与小星内联 SVG，无位图。
+- 性能预算：CSS+JS ≤ 120KB（未压缩）；外加标题字体 856KB（唯一大资源）；首屏无外部请求；500 条记录下列表渲染 ≤ 100ms（分页 10 条）。
+- 字体失败时退回系统圆体栈，布局不依赖字体度量；`@font-face` 已带 `font-display: swap`。
+- 图片：`favicon.svg` + `assets/star/` 里 19 张**透明底**公仔（用户抠好的：14 个角色 + 5 张训练专用），全部 `loading="lazy"`、显式宽高，首屏只预加载 hero 那一张。`星星人/` 整个目录（57 张原图约 60MB + 59 张已抠图）只做素材源，**不进部署包、不被页面引用**。
 
 ---
 
@@ -536,8 +605,11 @@ create policy "own doc" on starlog_docs
 ## 16. 已知限制
 
 1. **本机 shell 无法执行 node / git**，所以没有自动化浏览器测试，也没有 CI；交互路径需要人工点一遍。GitHub 仓库创建与 push 需要用户执行。
-2. 单机数据：换设备、换域名、清缓存都需要导出/导入。
-3. `localStorage` 上限约 5MB；按每周 3 条、10 年约 1.5k 条估算 < 1MB，够用。超出时提示导出。
-4. 仅深色主题；浅色要改 tokens 与少量对比度。
-5. 没有账号，所以没有「多人共用一台设备」的数据隔离。
-6. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
+2. **抠图已由用户用修图软件做好**（`星星人/星星人已抠图/`），**不需要图像通道**；原先计划的两处改道具（干杯→哑铃、点亮→绳索 + 瑜伽垫）已于 2026-12-05 取消，对应场景改由新增的训练专用图（`chest` / `legs` / `back` / `shoulders` / `incline`）承担。所以这个项目当前**不依赖任何生成式图像服务**。
+3. 单机数据：换设备、换域名、清缓存都需要导出/导入。
+4. `localStorage` 上限约 5MB；按每周 3 条、10 年约 1.5k 条估算 < 1MB，够用。超出时提示导出。
+5. 仅浅色主题；暗色要重写 tokens 并重新校一遍对比度。
+6. 没有账号，所以没有「多人共用一台设备」的数据隔离。
+7. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
+8. 抠图与改图都是原图的派生物，**只在本机自用**，不商用、不公开分发；公开部署前必须换成原创图。`星星人/` 整个目录（原图约 60MB + 已抠图约 30MB）不进部署包；`assets/star/` 只放选中的 14 张。7 天小头像的 `starFace` 是照着脸本地手绘的 SVG 近似。
+9. 标题字体 856KB，首次加载会多一次请求；只影响首屏字形，不影响数据。

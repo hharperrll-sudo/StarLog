@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>看板 · 星练 Starlog</title>
+  <meta name="description" content="星练 Starlog：记录每一次训练，练一次，亮一颗星。">
+  <meta name="theme-color" content="#F6F2E6">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-page="home">
+  <a class="skip" href="#main">跳到内容</a>
+
+  <div class="app">
+    <aside id="sl-rail" class="rail" aria-label="主导航"></aside>
+
+    <div class="page">
+      <header id="sl-topbar" class="topbar"></header>
+
+      <main id="main" class="main">
+        <section class="hero">
+          <p class="page-head__eyebrow">
+            <span class="eyebrow-brand">星练</span>
+            <span class="eyebrow-dot">·</span>
+            <span data-ui="today">今天</span>
+          </p>
+
+          <div class="hero__body">
+            <div class="hero__copy">
+              <h1 class="page-head__title">点亮<span class="hl">第一颗星</span></h1>
+              <p class="hero__sub">练一次，亮一颗星。八周后，这里会有你自己的曲线。</p>
+            </div>
+
+            <div class="hero__art" data-art="magic" data-size="lg" aria-hidden="true"></div>
+          </div>
+
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="log.html"><span data-icon="plus"></span>记录一次</a>
+            <a class="btn btn--ghost" href="settings.html">设个目标</a>
+          </div>
+        </section>
+
+        <section class="card sticker week" aria-labelledby="week-title">
+          <div class="week__head">
+            <div>
+              <h2 class="card__title" id="week-title"><span data-icon="star"></span>本周目标</h2>
+              <p class="card__hint">周一至周日，练一天亮一颗</p>
+            </div>
+            <p class="week__count">0 <span>/ 4 次</span></p>
+          </div>
+
+          <ol class="week__stars" aria-label="本周训练 0 天，共 7 天">
+            <li><span class="week__face" data-face="rest"></span><span class="week__day">一</span></li>
+            <li><span class="week__face" data-face="rest"></span><span class="week__day">二</span></li>
+            <li><span class="week__face" data-face="rest"></span><span class="week__day">三</span></li>
+            <li><span class="week__face" data-face="rest"></span><span class="week__day">四</span></li>
+            <li><span class="week__face" data-face="rest"></span><span class="week__day">五</span></li>
+            <li><span class="week__face" data-face="rest"></span><span class="week__day">六</span></li>
+            <li><span class="week__face" data-face="rest"></span><span class="week__day">日</span></li>
+          </ol>
+
+          <div class="progress" role="progressbar" aria-label="本周目标进度" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+            <span style="width: 0%"></span>
+          </div>
+          <div class="week__foot">
+            <p class="card__hint">本周还没有记录。第一次训练就会点亮第一颗星。</p>
+            <span class="week__art" data-art="dreamcatcher" data-size="sm"></span>
+          </div>
+        </section>
+
+        <section class="grid grid--stats" aria-label="本周概览">
+          <article class="card stat">
+            <p class="stat__label"><span data-icon="list"></span>本周训练</p>
+            <p class="stat__value">0<span class="stat__unit">次</span></p>
+            <p class="stat__meta">目标 4 次</p>
+          </article>
+          <article class="card stat">
+            <p class="stat__label"><span data-icon="clock"></span>本周时长</p>
+            <p class="stat__value">0<span class="stat__unit">分钟</span></p>
+            <p class="stat__meta">目标 180 分钟</p>
+          </article>
+          <article class="card stat">
+            <p class="stat__label"><span data-icon="sparkle"></span>连续训练</p>
+            <p class="stat__value">0<span class="stat__unit">周</span></p>
+            <p class="stat__meta">每周至少一次</p>
+          </article>
+          <article class="card stat">
+            <p class="stat__label"><span data-icon="star"></span>平均表现</p>
+            <p class="stat__value">—<span class="stat__unit">星</span></p>
+            <p class="stat__meta">1 到 5 星自评</p>
+          </article>
+        </section>
+
+        <div class="grid grid--2">
+          <section class="card card--fill" aria-labelledby="tips-title">
+            <div class="card__head">
+              <h2 class="card__title" id="tips-title"><span data-icon="sparkle"></span>训练建议</h2>
+              <span class="badge">记录 3 次后出现</span>
+            </div>
+            <div class="empty empty--sm">
+              <div class="empty__art" data-art="fortune" data-size="sm"></div>
+              <p class="empty__title">建议还在等你的数据</p>
+              <p class="empty__desc">记录 3 次之后，这里会给出只属于你的建议：练得够不够、哪个部位落下了。</p>
+            </div>
+          </section>
+
+          <section class="card card--fill" aria-labelledby="recent-title">
+            <div class="card__head">
+              <h2 class="card__title" id="recent-title"><span data-icon="list"></span>最近记录</h2>
+              <a class="link" href="log.html">去记录</a>
+            </div>
+            <div class="empty empty--sm">
+              <div class="empty__art" data-art="gift" data-size="sm"></div>
+              <p class="empty__title">星图还空着</p>
+              <p class="empty__desc">第一颗星，从今天开始。</p>
+              <p class="empty__action"><a class="link" href="log.html">现在开始 →</a></p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <nav id="sl-tabbar" class="tabbar" aria-label="底部导航"></nav>
+  <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="sl-tooltip" class="tooltip" hidden></div>
+
+  <script defer src="assets/ui.js"></script>
+</body>
+</html>
