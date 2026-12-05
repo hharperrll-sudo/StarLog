@@ -74,6 +74,7 @@ fitness-log/
 │  ├─ ui.js
 │  ├─ charts.js
 │  ├─ seed.js
+│  ├─ selftest.js             开发用自测运行器（_selftest.html 与 sgcheck.html 共用，不进用户页面）
 │  ├─ page-index.js
 │  ├─ page-log.js
 │  ├─ page-sport.js
@@ -108,6 +109,9 @@ fitness-log/
 <script defer src="assets/seed.js"></script>
 <script defer src="assets/page-xxx.js"></script>
 ```
+
+开发页（`_selftest.html` / `sgcheck.html`）只要三件：`store.js` → `ui.js` → `selftest.js`。
+自测运行器单独成文件，是因为设计台把下划线开头的 HTML 当片段、拍不到截图，`sgcheck.html`（无下划线）要挂同一套用例才能自动核对；用例本身只写一份。
 
 `defer` 保证按书写顺序执行、且在 DOM 解析完后执行。页面脚本只暴露一个 `init()`，由自身在 `DOMContentLoaded` 后调用。
 
@@ -542,7 +546,7 @@ SL.UI.ART = {
 
 | 层 | 手段 | 覆盖 |
 | --- | --- | --- |
-| 数据层 | `_selftest.html` A 段 | 空库、增改删、损坏自愈、迁移、配额、跨标签同步 |
+| 数据层 | `_selftest.html` A 段（用例在 `assets/selftest.js`，跑在内存假 storage 上） | 空库、增改删、损坏自愈、迁移、配额、跨标签同步、自定义类型保护 |
 | 统计层 | B 段 | 固定 fixture 的精确数值、跨年、空数组、单条 |
 | 建议层 | C 段 | 8 条规则的正例/反例、排序、上限 3 条 |
 | 图表层 | D 段 + `_charts.html` 画廊 | 节点数量、单点、空数据、tooltip |
@@ -550,7 +554,10 @@ SL.UI.ART = {
 | 视觉 | `check_design` + `look_design` | 390 / 834 / 1440 三档，5 个页面 + 变体 |
 | 交互 | 手动清单（每个 phase 的验收） | 记录、编辑、删除、切月、切区间、导入导出 |
 
-自测页结果渲染成「PASS / FAIL」大字列表，失败项带断言消息，用截图核对。
+自测页结果渲染成「PASS / FAIL」大字列表，失败项带断言消息（实际值 / 期望值），用截图核对。
+A 段截至 Phase 2：58 条用例 / 190 条断言。因为设计台把 `_` 开头的页面当片段、量不到也截不到图，
+`sgcheck.html`（开发入口，无下划线）里挂的是**同一套**用例，改完 `store.js` 先看那页。
+用例统一走 `SL.Store._setStorage()` 换成内存假 storage，绝不碰用户真实记录。
 
 ---
 

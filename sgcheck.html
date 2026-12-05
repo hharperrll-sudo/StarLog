@@ -36,11 +36,18 @@
             <p class="card__hint mt-2">色板、字阶、按钮、控件、图标、14 张公仔图库、周目标小头像。改样式前先扫一眼。</p>
           </a>
 
+          <a class="card card--link" href="_selftest.html">
+            <h2 class="card__title"><span data-icon="check"></span>数据层自测</h2>
+            <p class="card__hint mt-2">A 段 · 存储层（Phase 2）：读写、迁移、坏数据自愈、导入导出、合并、配额兜底。下面这份是同一套断言，改完 <b>store.js</b> 先看这页。</p>
+          </a>
+
           <div class="card">
             <h2 class="card__title"><span data-icon="list"></span>后续加在这里</h2>
-            <p class="card__hint mt-2">Phase 2 的自测页（存储层读写、坏数据兜底）会放在 <b>_selftest.html</b>，Phase 6 的图表检查放在 <b>_charts.html</b>，写好后从这页加链接。</p>
+            <p class="card__hint mt-2">Phase 3 / 4 / 6 / 17 会把 B / C / D / E 段写进同一个自测页；Phase 6 的图表检查放在 <b>_charts.html</b>，写好后从这页加链接。</p>
           </div>
         </div>
+
+        <div data-selftest></div>
       </main>
     </div>
   </div>
@@ -49,6 +56,8 @@
   <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
+  <script defer src="assets/store.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/selftest.js"></script>
 </body>
 </html>
