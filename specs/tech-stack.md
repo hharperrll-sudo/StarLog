@@ -110,7 +110,7 @@ fitness-log/
 <script defer src="assets/page-xxx.js"></script>
 ```
 
-开发页（`_selftest.html` / `sgcheck.html`）只要三件：`store.js` → `ui.js` → `selftest.js`。
+开发页（`_selftest.html` / `sgcheck.html`）挂 `store.js` → `stats.js` → `rules.js` → `ui.js` → `seed.js` → `selftest.js`。
 自测运行器单独成文件，是因为设计台把下划线开头的 HTML 当片段、拍不到截图，`sgcheck.html`（无下划线）要挂同一套用例才能自动核对；用例本身只写一份。
 
 `defer` 保证按书写顺序执行、且在 DOM 解析完后执行。页面脚本只暴露一个 `init()`，由自身在 `DOMContentLoaded` 后调用。
@@ -310,6 +310,15 @@ merge(a, b) -> {
 - `settings` 取 `b` 中非 `null/undefined` 的字段覆盖 `a`。
 - `demo: true` 的记录不参与「新增」计数，但仍按 id 去重。
 - 合并函数纯函数、不改入参，便于自测。
+
+### 6.6 示例数据（`seed.js`）
+
+- `SL.Seed.build({ today })` → `{ customTypes, sessions }`：纯函数，只吃 `today`（缺省本地今天）；同一个 `today` 两次生成逐字一致。
+- `SL.Seed.ensure(options)` → `{ seeded, added, reason }`，`reason` = `seeded` / `cleared` / `occupied` / `no-store`：只在「`settings.demoCleared` 为假且 `sessions` 为空」时写入 34 条 `demo: true` 记录。
+- `SL.Seed.clear()` → `{ removed, kept, customTypeRemoved, reason }`：只删 `demo: true` 的记录；示例自定义类型（带 `demo: true`）在没有记录引用时一起删；写完置 `settings.demoCleared = true`。
+- `SL.Seed.demoCount(doc)` → number：给设置页判断要不要显示「清除示例」。
+- id 形如 `demo_01_run`，不与 `s_<毫秒>_<4 位>` 撞；`createdAt` / `updatedAt` 由 `date + startTime` 反推，不依赖 `Date.now()`。
+- 五页在 Phase 8 才真正调用 `ensure()`；本 phase 只在 `_selftest.html` / `sgcheck.html` 里跑 S 段。
 
 ---
 
@@ -549,13 +558,14 @@ SL.UI.ART = {
 | 数据层 | `_selftest.html` A 段（用例在 `assets/selftest.js`，跑在内存假 storage 上） | 空库、增改删、损坏自愈、迁移、配额、跨标签同步、自定义类型保护 |
 | 统计层 | B 段（用例在 `assets/selftest.js`，固定 fixture 10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01） | 区间条数与时长、跨年周、部位聚合、连续周、边界不出 NaN |
 | 建议层 | C 段（用例在 `assets/selftest.js`，固定「今天」= 2026-01-18） | 8 条规则各一个正例 / 反例、排序与上限 3 张、R8 单独返回、每条 reason 带数字 |
+| 示例数据层 | S 段（用例在 `assets/selftest.js`，固定「今天」= 2026-01-18） | 34 条 / 10 周 / 6 类型 / 两次生成一致 / 首访才灌 / 清除只删 demo / 能喂 B·C 段 |
 | 图表层 | D 段 + `_charts.html` 画廊 | 节点数量、单点、空数据、tooltip |
 | 导入导出 | E 段 | 往返一致、合并去重、畸形文件被拒 |
 | 视觉 | `check_design` + `look_design` | 390 / 834 / 1440 三档，5 个页面 + 变体 |
 | 交互 | 手动清单（每个 phase 的验收） | 记录、编辑、删除、切月、切区间、导入导出 |
 
 自测页结果渲染成「PASS / FAIL」大字列表，失败项带断言消息（实际值 / 期望值），用截图核对。
-A + B + C 段截至 Phase 4：98 条用例 / 488 条断言。因为设计台把 `_` 开头的页面当片段、量不到也截不到图，
+A + B + C + S 段截至 Phase 5：121 条用例 / 1244 条断言。因为设计台把 `_` 开头的页面当片段、量不到也截不到图，
 `sgcheck.html`（开发入口，无下划线）里挂的是**同一套**用例，改完 `store.js` 先看那页。
 用例统一走 `SL.Store._setStorage()` 换成内存假 storage，绝不碰用户真实记录。
 
