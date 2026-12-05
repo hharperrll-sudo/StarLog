@@ -209,14 +209,22 @@ all ─ 19 ─ 20
 **目标**：折线 / 柱状 / 环形能稳定画出来，且空数据和单点不崩。
 
 - **依赖**：Phase 5
-- **交付**：`assets/charts.js`、`_charts.html`（画廊，不上画布）、`_selftest.html` D 段
-- **要点**：`SL.Charts.{line, bars, columns, donut}`；统一 tooltip；`ResizeObserver` 重绘；`role="img"` + `aria-label`；空数据交给页面处理；单点画点不画线。
-- **验收**：
-  - 画廊在 390 / 1440 下显示 8 个样例（正常 / 单点 / 空 / 负数？不需要负数 / 长标签 / 大数值），截图 review。
-  - D 段：给定 7 个点 → `path` 存在且 `d` 不含 `NaN`；单点 → 无 `path`、有 `circle`；空数组 → 不抛错。
-  - 鼠标移到点上出现 tooltip，离开消失。
-- **交接**：图表只接收数据，不认识 session；数据整形在页面脚本里做。
-- **风险**：SVG 在窄屏被压扁。对策：按容器实际像素重绘，不靠 `viewBox` 缩放。
+- **交付**：`assets/charts.js`、`charts.html`（画廊，不上画布）、`assets/selftest.js` 的 D 段（`_selftest.html` / `sgcheck.html` 直接跑）
+- **要点**：
+  - `SL.Charts.{line, bars, columns, donut}`，签名统一 `(el, options) -> { update(data), destroy() }`；数据只认 `[{ label, value, color? }]`，不认识 session。
+  - 统一 tooltip（`#sl-tooltip`，pointermove 定位、pointerleave 收起）；按容器实际像素宽重绘（`viewBox` 宽 = 容器宽），`ResizeObserver` 变化 > 8px 才重绘，重绘放 `setTimeout(0)` 避免 RO 循环报错。
+  - `role="img"` + `aria-label`；空数组只清容器并置 `data-empty="true"`，空状态交给页面；单点画点 + 数值标签、不画线。
+  - 颜色全部走 tokens（`--gold` / `--c-*`），不把十六进制写进 JS。
+- **验收**（D 段，10 条用例，全站 131 条 / 1312 条断言）：
+  - 画廊在 390 / 834 / 1440 下 8 个样例（正常 / 单点 / 空 / 大数值 / 0 值 / 长标签 / 环形 4 片 / 整圆单切片）都渲染正常，`check_design` 0 问题，`look_design` 截图 review。
+  - D 段：7 个点 → `path` 存在且 `d` 不含 `NaN`、7 个点圆；单点 → 无 `path`、有点和数值标签；空数组 → 不抛错、不画 svg、`update()` 能补上也能再清空。
+  - 容器从 260px 改到 320px → 重绘后 `viewBox` 宽跟着变（按实际像素，不靠缩放）。
+  - 条形：5 条 5 个 rect、长标签截断加省略号、高度 = 5 × 30 + 8。
+  - 柱状：12 个月含 2 个 0 值 → 12 根柱都在，0 高度柱保留。
+  - 环形：3 片有 3 段 path、中心是合计、图例 3 项带百分比；单一切片画成没有缝的整圆；总量 0 不崩。
+  - tooltip：pointermove 出现且带标签 + 数值，pointerleave 收起；四种图都有 `role="img"` 与 `aria-label`，`destroy()` 后清干净。
+- **交接**：图表只接收数据，不认识 session；数据整形在页面脚本里做。画廊文件名用 `charts.html`（设计台量不到下划线页面，`_charts.html` 只留成跳转别名）。
+- **风险**：SVG 在窄屏被压扁。对策：按容器实际像素重绘，不靠 `viewBox` 缩放；y 轴刻度含两端不超过 5 个。
 
 ---
 
@@ -225,7 +233,7 @@ all ─ 19 ─ 20
 **目标**：一眼看出这个月哪天练了什么。
 
 - **依赖**：Phase 6
-- **交付**：`charts.calendar`、`app.css` 日历样式、`_charts.html` 里的日历样例
+- **交付**：`charts.calendar`、`app.css` 日历样式、`charts.html` 里的日历样例
 - **要点**：周一为首列；每格日号 + 最多 3 个运动色点 + `+N`；今天金框；相邻月补灰；`aria-label` 含当天运动摘要；点击跳 `day.html?date=`。
 - **验收**：2026-02（28 天，周日起始）、2026-03（31 天）、2025-12 → 2026-01 跨年、2024-02（闰年）四个月份行数正确；今天高亮；点击命中正确日期；键盘 Tab 可逐日聚焦。
 - **交接**：只做日历，不接看板布局。
@@ -439,7 +447,7 @@ all ─ 19 ─ 20
 | 3 统计聚合 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/stats.js`（`SL.Stats`：`rangeOf` / `inRange` / `weekStart` / `addDays` / `diffDays` / `setsOf` / `volumeOf` / `paceOf` / `avgPerf` / `byType` / `byPart` / `monthly` / `streakWeeks` / `lastTrainedOf`）+ B 段 20 条用例。验证：`sgcheck.html` 与 `_selftest.html` 均 **78 / 78 通过（385 条断言）**；固定 fixture（10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01）手算核对 —— all 32 条 / 2070 分、12w 32 条 / 2070 分、30d 16 条 / 1080 分、ytd 9 条 / 615 分；跨年周 `weekStart('2026-01-01') = '2025-12-29'`；部位 chest 3 次 / 6 组 / 2,820 kg / 最近 01-14，legs 5 组 / 2,300 kg（含一条 3 组记录）；`streakWeeks` 本周练 = 10、本周空从上周起算 = 10、中间断一周 = 2；空数组 / 单条 / `avgSpeed = 0` 全不出 `NaN` / `Infinity`；`monthly` 三个月 / 两年数值对得上。`check_design` 6 屏 × 390/834/1440 = 0 问题。 |
 | 4 训练建议 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/rules.js`（`SL.Rules`：`build(doc, {today, weekStartsOn})`、`THRESHOLDS`、`MAX_CARDS`；8 条规则 R1–R8，统一卡片结构，最多 3 张，R8 单独返回）+ C 段 20 条用例。验证：`sgcheck.html` 与 `_selftest.html` 均 **98 / 98 通过（488 条断言）**；8 条规则各有正例 / 反例 —— 连练 6 天出 R1、连练 5 天 / 断一天 / 今天没练都不出；近 14 天平均 3 星 vs 前 28 天 4.7 星（低 1.7 星）出 R2、差 0.3 星或样本不足不出；本周 2,000 kg 比前四周均值高 100% 出 R3、1,200 kg（未到 1,300 阈值）或本周只有 1 次不出；本周 2 / 4 次 · 还差 2 次 · 剩 3 天出 R4、最后一天改说「今天是本周最后一天」；背部 18 天没练出 R5（少于 5 条力量记录、或最久只有 12 天都不出）；有氧 29 天前出 R6（近期跑过 / 从没练过有氧都不出）；4 / 4 次出 R7（3 / 4 不出）；同时触发 6 条时只返回 R1 → R2 → R3 三张且顺序正确；空库 / 1 条 / 2 条只返回 R8（「再记 3 / 2 次」）。`check_design` 6 屏 × 390/834/1440 = 0 问题。 |
 | 5 示例数据 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/seed.js`（`SL.Seed`：`build({today})` / `ensure(options)` / `clear()` / `demoCount(doc)` / `CUSTOM_TYPE_ID` / `PLAN`；mulberry32 固定种子 + 手写 34 条计划表）+ S 段 23 条用例；`_selftest.html` 与 `sgcheck.html` 挂上 `seed.js` 跑同一套。验证：`sgcheck.html` **121 / 121 通过（1244 条断言）**，其中 S 段 23 条 / 756 条断言全绿 —— 34 条 / 10 周（最远 67 天前、最近今天、每 7 天桶 ≥3 条）/ 类型计数 13 · 8 · 3 · 3 · 4 · 3 / 1 个自定义类型（羽毛球 3 指标）/ 两次生成 JSON 逐字一致 / 6 个部位 + ≥8 种动作 + 带小数的重量 / 跑步与爬坡的时长 = 距离 ÷ 速度 / 空库首访灌 34 条、二次与「已有真实记录」「demoCleared」都不灌 / `clear` 删 34 条留真实记录、示例类型随记录生命周期保留或删除、不动设置、清除后不复活 / 直接喂 B·C 段：30 天 16 条、连续周 10、六部位与六类型都出数、建议卡 1–3 张且无 `NaN`。`check_design` sgcheck × 390/834/1440 = 0 问题。备注：五页仍不加载 `seed.js`，首访调用留给 Phase 8（按 roadmap 交接）。 |
-| 6 图表基础件 | ⬜ 待做 | |
+| 6 图表基础件 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/charts.js`（`SL.Charts.{line,bars,columns,donut}` + 共享 `#sl-tooltip` + `ResizeObserver` 重绘 + `colorAt` / `hideTooltip`）、`charts.html` 画廊（8 个样例）、D 段 10 条用例；`_charts.html` 留成跳转别名。验证：`sgcheck.html` **131 / 131 通过（1312 条断言）**，其中 D 段 10 条 —— 7 点折线 `path` 无 `NaN` / 单点无 path 有圆和数值 / 空数组不抛错且 `update` 可逆 / 容器 260→320 重绘后 viewBox 跟上 / 条形 5 条且长标签截断、高度 158 / 柱状 12 根含 2 根 0 高度 / 环形 3 片中心合计 30 图例带 60% / 单切片整圆 4 段弧 / pointermove 出 tooltip（标签 + 数值）与 pointerleave 收起 / 四种图都有 `role="img"` + `aria-label`。`check_design` charts × 390/834/1440 与 sgcheck × 390/834/1440 = 0 问题（修掉：折线 y 轴从 0 起把线压贴底、单点只有刻度的空轴、环形整圆的缝、测试临时容器撑破窄屏、RO 循环报错、页脚链接对比度与点击区）。`look_design` 390 / 1440 截图 review 通过。 |
 | 7 日历星图 | ⬜ 待做 | |
 | 8 首页看板 | ⬜ 待做 | |
 | 9 记录页骨架 | ⬜ 待做 | |
