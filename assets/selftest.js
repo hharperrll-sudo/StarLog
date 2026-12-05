@@ -335,6 +335,82 @@
     }, 0);
   }
 
+  /* ---------- 4. C 段 fixture：训练建议 ---------- */
+  /* 「今天」固定 2026-01-18（周日），本周 = 01-12（周一）至 01-18。
+     默认一条力量记录 = 1 组 100 kg × 10 次 = 1,000 kg 容量，方便手算。 */
+  const RULES_TODAY = '2026-01-18';
+
+  function cSession(date, type, options) {
+    const opts = options || {};
+    const session = {
+      id: 'c_' + date + '_' + type + (opts.tag || ''),
+      type: type,
+      date: date,
+      startTime: '19:30',
+      durationMin: opts.minutes == null ? 60 : opts.minutes,
+      performance: opts.perf == null ? 4 : opts.perf,
+      calories: null,
+      demo: false,
+      note: '',
+      createdAt: 1,
+      updatedAt: 1,
+      detail: opts.detail || {},
+    };
+    if (type === 'strength' && !opts.detail) {
+      session.detail = {
+        parts: opts.parts || [],
+        exercises: [{ name: '主项', sets: [{ weight: 100, reps: 10 }] }],
+      };
+    }
+    if (type === 'run' && !opts.detail) session.detail = { avgSpeed: 9.4, distance: 6.2 };
+    if (type === 'yoga' && !opts.detail) session.detail = { style: 'mat', course: '流瑜伽' };
+    return session;
+  }
+
+  function cDoc(sessions, settings) {
+    return {
+      v: 1,
+      settings: Object.assign(
+        {
+          weeklyGoalCount: 4,
+          weeklyGoalMinutes: 180,
+          weekStartsOn: 1,
+          autoWeather: true,
+          lastBackupAt: null,
+          demoCleared: false,
+        },
+        settings || {}
+      ),
+      customTypes: [],
+      sessions: sessions,
+    };
+  }
+
+  function buildRules(sessions, options) {
+    const opts = options || {};
+    return SL.Rules.build(cDoc(sessions, opts.settings), {
+      today: opts.today || RULES_TODAY,
+      weekStartsOn: 1,
+    });
+  }
+
+  function idsOf(cards) {
+    return cards.map(function (card) {
+      return card.id;
+    });
+  }
+
+  function hasRule(cards, id) {
+    return idsOf(cards).indexOf(id) >= 0;
+  }
+
+  function findRule(cards, id) {
+    const found = cards.filter(function (card) {
+      return card.id === id;
+    });
+    return found.length ? found[0] : null;
+  }
+
   /* ---------- 4. 用例：A 段存储层 + B 段统计聚合 ---------- */
   function defineGroups() {
     group('A1 · 默认文档与读写', function () {
@@ -1327,6 +1403,403 @@
         });
       });
     });
+
+    group('C1 · R8 数据不足', function () {
+      test('少于 3 条记录只返回 R8，不占 3 张的位置', function () {
+        const empty = buildRules([]);
+        eq(empty.length, 1, '空库只给一张');
+        eq(empty[0].id, 'r8_not_enough', '空库给 R8');
+        assert(empty[0].reason.indexOf('再记 3 次') >= 0, '0 条时说再记 3 次，实际 ' + empty[0].reason);
+        eq(empty[0].cta.href, 'log.html', 'R8 的按钮去记录');
+
+        const one = buildRules([cSession('2026-01-18', 'run')]);
+        eq(one.length, 1, '1 条也只给一张');
+        eq(one[0].id, 'r8_not_enough', '1 条仍是 R8');
+        assert(one[0].reason.indexOf('再记 2 次') >= 0, '1 条时说再记 2 次，实际 ' + one[0].reason);
+
+        const two = buildRules([cSession('2026-01-18', 'run'), cSession('2026-01-17', 'run')]);
+        eq(two[0].id, 'r8_not_enough', '2 条还是 R8');
+
+        const three = buildRules([
+          cSession('2026-01-18', 'run'),
+          cSession('2026-01-17', 'run'),
+          cSession('2026-01-16', 'run'),
+        ]);
+        eq(hasRule(three, 'r8_not_enough'), false, '3 条以后不再出 R8');
+      });
+    });
+
+    group('C2 · R1 休息', function () {
+      test('连练 6 天给休息建议，reason 带天数', function () {
+        const cards = buildRules(
+          ['2026-01-13', '2026-01-14', '2026-01-15', '2026-01-16', '2026-01-17', '2026-01-18'].map(function (date) {
+            return cSession(date, 'run');
+          })
+        );
+        const card = findRule(cards, 'r1_rest');
+        assert(card, '应给出休息建议，实际 ' + idsOf(cards).join(','));
+        eq(card.level, 'warn', '休息是 warn');
+        eq(idsOf(cards)[0], 'r1_rest', 'R1 优先级最高');
+        assert(card.reason.indexOf('连练 6 天') >= 0, 'reason 带天数，实际 ' + card.reason);
+      });
+
+      test('连练 5 天 / 中间断一天 / 今天没练都不提醒', function () {
+        const five = ['2026-01-14', '2026-01-15', '2026-01-16', '2026-01-17', '2026-01-18'].map(function (date) {
+          return cSession(date, 'run');
+        });
+        eq(hasRule(buildRules(five), 'r1_rest'), false, '连练 5 天不提醒');
+
+        const broken = ['2026-01-13', '2026-01-14', '2026-01-15', '2026-01-16', '2026-01-18'].map(function (date) {
+          return cSession(date, 'run');
+        });
+        eq(hasRule(buildRules(broken), 'r1_rest'), false, '中间断一天不提醒');
+
+        const restToday = ['2026-01-12', '2026-01-13', '2026-01-14', '2026-01-15', '2026-01-16', '2026-01-17'].map(function (date) {
+          return cSession(date, 'run');
+        });
+        eq(hasRule(buildRules(restToday), 'r1_rest'), false, '今天没练就不用再劝休息');
+      });
+    });
+
+    group('C3 · R2 表现下滑', function () {
+      test('近两周平均低 0.5 星以上，reason 数字与 fixture 一致', function () {
+        const cards = buildRules([
+          cSession('2025-12-20', 'run', { perf: 5 }),
+          cSession('2025-12-28', 'run', { perf: 5 }),
+          cSession('2026-01-03', 'run', { perf: 4 }),
+          cSession('2026-01-15', 'run', { perf: 3 }),
+          cSession('2026-01-16', 'run', { perf: 3 }),
+          cSession('2026-01-17', 'run', { perf: 3 }),
+        ]);
+        const card = findRule(cards, 'r2_perf_drop');
+        assert(card, '应给出表现下滑，实际 ' + idsOf(cards).join(','));
+        assert(card.reason.indexOf('最近 14 天平均 3 星') >= 0, '近两周平均 3，实际 ' + card.reason);
+        assert(card.reason.indexOf('4.7 星') >= 0, '之前 28 天 4.7，实际 ' + card.reason);
+        assert(card.reason.indexOf('低了 1.7 星') >= 0, '差 1.7 星，实际 ' + card.reason);
+      });
+
+      test('差得不够 0.5 星 / 样本不足都不提醒', function () {
+        const flat = buildRules([
+          cSession('2025-12-20', 'run', { perf: 4 }),
+          cSession('2025-12-28', 'run', { perf: 4 }),
+          cSession('2026-01-03', 'run', { perf: 5 }),
+          cSession('2026-01-15', 'run', { perf: 4 }),
+          cSession('2026-01-16', 'run', { perf: 4 }),
+          cSession('2026-01-17', 'run', { perf: 4 }),
+        ]);
+        eq(hasRule(flat, 'r2_perf_drop'), false, '只差 0.3 星不提醒');
+
+        const few = buildRules([
+          cSession('2025-12-20', 'run', { perf: 5 }),
+          cSession('2025-12-28', 'run', { perf: 5 }),
+          cSession('2026-01-03', 'run', { perf: 5 }),
+          cSession('2026-01-15', 'run', { perf: 1 }),
+          cSession('2026-01-16', 'run', { perf: 1 }),
+        ]);
+        eq(hasRule(few, 'r2_perf_drop'), false, '近两周只有 2 条评分不提醒');
+      });
+    });
+
+    group('C4 · R3 负荷激增', function () {
+      test('本周容量比前四周均值高 30% 以上，reason 带公斤与百分比', function () {
+        const cards = buildRules([
+          cSession('2025-12-16', 'strength', { parts: ['legs'] }),
+          cSession('2025-12-23', 'strength', { parts: ['legs'] }),
+          cSession('2025-12-30', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-06', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-13', 'strength', { parts: ['chest'] }),
+          cSession('2026-01-15', 'strength', { parts: ['chest'] }),
+        ]);
+        const card = findRule(cards, 'r3_load_spike');
+        assert(card, '应给出负荷提醒，实际 ' + idsOf(cards).join(','));
+        assert(card.reason.indexOf('本周容量 2,000 kg') >= 0, '本周 2,000 kg，实际 ' + card.reason);
+        assert(card.reason.indexOf('高 100%') >= 0, '高 100%，实际 ' + card.reason);
+      });
+
+      test('没超 30% / 本周只有 1 次力量都不提醒', function () {
+        const light = buildRules([
+          cSession('2025-12-16', 'strength', { parts: ['legs'] }),
+          cSession('2025-12-23', 'strength', { parts: ['legs'] }),
+          cSession('2025-12-30', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-06', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-13', 'strength', {
+            detail: { parts: ['chest'], exercises: [{ name: 'a', sets: [{ weight: 60, reps: 10 }] }] },
+          }),
+          cSession('2026-01-15', 'strength', {
+            detail: { parts: ['chest'], exercises: [{ name: 'a', sets: [{ weight: 60, reps: 10 }] }] },
+          }),
+        ]);
+        eq(hasRule(light, 'r3_load_spike'), false, '1,200 没到 1,300 不提醒');
+
+        const single = buildRules([
+          cSession('2025-12-16', 'strength', { parts: ['legs'] }),
+          cSession('2025-12-23', 'strength', { parts: ['legs'] }),
+          cSession('2025-12-30', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-06', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-13', 'strength', {
+            detail: { parts: ['chest'], exercises: [{ name: 'a', sets: [{ weight: 500, reps: 10 }] }] },
+          }),
+        ]);
+        eq(hasRule(single, 'r3_load_spike'), false, '本周只有 1 次力量，不做容量对比');
+      });
+    });
+
+    group('C5 · R4 目标缺口', function () {
+      test('差几次、还剩几天写在 reason 里', function () {
+        const cards = SL.Rules.build(
+          cDoc([
+            cSession('2025-12-20', 'run'),
+            cSession('2026-01-12', 'run'),
+            cSession('2026-01-14', 'run'),
+          ]),
+          {
+            today: '2026-01-15',
+            weekStartsOn: 1,
+          }
+        );
+        const card = findRule(cards, 'r4_goal_gap');
+        assert(card, '应给出目标缺口，实际 ' + idsOf(cards).join(','));
+        eq(card.level, 'info', '目标缺口是 info');
+        assert(card.reason.indexOf('本周 2 / 4 次') >= 0, '本周 2 / 4 次，实际 ' + card.reason);
+        assert(card.reason.indexOf('还差 2 次，剩 3 天') >= 0, '还差 2 次剩 3 天，实际 ' + card.reason);
+      });
+
+      test('最后一天用「今天是本周最后一天」的说法', function () {
+        const cards = buildRules([
+          cSession('2026-01-12', 'run'),
+          cSession('2026-01-14', 'run'),
+          cSession('2026-01-16', 'run'),
+        ]);
+        const card = findRule(cards, 'r4_goal_gap');
+        assert(card, '周日还差 1 次，应给缺口');
+        assert(card.reason.indexOf('今天是本周最后一天，还差 1 次') >= 0, '实际 ' + card.reason);
+      });
+
+      test('目标达成时不再给缺口，改出达成', function () {
+        const cards = buildRules([
+          cSession('2026-01-12', 'run'),
+          cSession('2026-01-13', 'run'),
+          cSession('2026-01-14', 'run'),
+          cSession('2026-01-15', 'run'),
+        ]);
+        eq(hasRule(cards, 'r4_goal_gap'), false, '4 / 4 不出缺口');
+        eq(hasRule(cards, 'r7_goal_met'), true, '改出达成');
+      });
+    });
+
+    group('C6 · R5 部位空窗', function () {
+      test('最久没练的部位够了 14 天就提醒，标题点名部位和天数', function () {
+        const cards = buildRules([
+          cSession('2026-01-18', 'strength', { parts: ['chest'] }),
+          cSession('2026-01-14', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-10', 'strength', { parts: ['shoulders'] }),
+          cSession('2026-01-06', 'strength', { parts: ['arms'] }),
+          cSession('2025-12-31', 'strength', { parts: ['back'] }),
+        ]);
+        const card = findRule(cards, 'r5_part_gap');
+        assert(card, '应给出部位空窗，实际 ' + idsOf(cards).join(','));
+        eq(card.title, '背部 18 天没练了', '标题点名部位和天数，实际 ' + card.title);
+        assert(card.reason.indexOf('18 天') >= 0, 'reason 带 18 天，实际 ' + card.reason);
+        eq(card.cta.href, 'log.html?type=strength', '按钮去记力量');
+      });
+
+      test('力量记录太少 / 没有超过 14 天的部位都不提醒', function () {
+        const few = buildRules([
+          cSession('2026-01-18', 'strength', { parts: ['chest'] }),
+          cSession('2026-01-14', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-10', 'strength', { parts: ['shoulders'] }),
+          cSession('2025-12-31', 'strength', { parts: ['back'] }),
+        ]);
+        eq(hasRule(few, 'r5_part_gap'), false, '只有 4 条力量记录不提醒');
+
+        const recent = buildRules([
+          cSession('2026-01-18', 'strength', { parts: ['chest'] }),
+          cSession('2026-01-14', 'strength', { parts: ['legs'] }),
+          cSession('2026-01-10', 'strength', { parts: ['shoulders'] }),
+          cSession('2026-01-08', 'strength', { parts: ['arms'] }),
+          cSession('2026-01-06', 'strength', { parts: ['back'] }),
+        ]);
+        eq(hasRule(recent, 'r5_part_gap'), false, '最久只有 12 天，不提醒');
+      });
+    });
+
+    group('C7 · R6 有氧缺口', function () {
+      test('有氧空了两周就提醒，并说出上次是几天前', function () {
+        const cards = buildRules([
+          cSession('2026-01-09', 'yoga'),
+          cSession('2026-01-11', 'yoga'),
+          cSession('2026-01-15', 'yoga'),
+          cSession('2025-12-20', 'run'),
+        ]);
+        const card = findRule(cards, 'r6_cardio_gap');
+        assert(card, '应给出有氧缺口，实际 ' + idsOf(cards).join(','));
+        assert(card.reason.indexOf('最近 14 天没有') >= 0, '说明最近 14 天没有，实际 ' + card.reason);
+        assert(card.reason.indexOf('29 天前') >= 0, '上次有氧 29 天前，实际 ' + card.reason);
+      });
+
+      test('近期跑过 / 从没练过有氧都不提醒', function () {
+        const recent = buildRules([
+          cSession('2026-01-09', 'yoga'),
+          cSession('2026-01-11', 'yoga'),
+          cSession('2026-01-15', 'yoga'),
+          cSession('2026-01-10', 'run'),
+        ]);
+        eq(hasRule(recent, 'r6_cardio_gap'), false, '8 天前跑过，不算缺口');
+
+        const none = buildRules([
+          cSession('2026-01-09', 'yoga'),
+          cSession('2026-01-11', 'yoga'),
+          cSession('2026-01-13', 'yoga'),
+          cSession('2026-01-15', 'yoga'),
+          cSession('2026-01-17', 'yoga'),
+        ]);
+        eq(hasRule(none, 'r6_cardio_gap'), false, '从来没练过有氧，不提「缺口」');
+      });
+    });
+
+    group('C8 · R7 达成', function () {
+      test('本周达成：一句庆祝 + 次数与分钟', function () {
+        const cards = buildRules([
+          cSession('2026-01-12', 'run'),
+          cSession('2026-01-13', 'run'),
+          cSession('2026-01-14', 'run'),
+          cSession('2026-01-15', 'run'),
+        ]);
+        const card = findRule(cards, 'r7_goal_met');
+        assert(card, '应给出达成，实际 ' + idsOf(cards).join(','));
+        eq(card.level, 'cheer', '达成是 cheer');
+        eq(card.title, '本周的星，全亮了。', '用固定文案');
+        assert(card.reason.indexOf('本周 4 / 4 次') >= 0, '4 / 4 次，实际 ' + card.reason);
+        assert(card.reason.indexOf('240 分钟') >= 0, '共 240 分钟，实际 ' + card.reason);
+      });
+
+      test('没到目标时不给达成', function () {
+        const cards = buildRules([
+          cSession('2026-01-12', 'run'),
+          cSession('2026-01-13', 'run'),
+          cSession('2026-01-14', 'run'),
+        ]);
+        eq(hasRule(cards, 'r7_goal_met'), false, '3 / 4 不算达成');
+      });
+    });
+
+    group('C9 · 排序、上限与纯函数', function () {
+      test('同时触发多条时按 R1 → R7 排序，最多 3 张', function () {
+        const sessions = [];
+        ['2026-01-13', '2026-01-14', '2026-01-15', '2026-01-16', '2026-01-17', '2026-01-18'].forEach(function (date) {
+          sessions.push(cSession(date, 'strength', { parts: ['chest'], perf: 3 }));
+        });
+        [['2025-12-20', 5], ['2025-12-28', 5], ['2026-01-03', 5]].forEach(function (pair) {
+          sessions.push(cSession(pair[0], 'strength', { parts: ['back'], perf: pair[1] }));
+        });
+        sessions.push(cSession('2025-12-01', 'run', { perf: 4 }));
+
+        const cards = buildRules(sessions, { settings: { weeklyGoalCount: 8 } });
+        eq(cards.length, 3, '最多 3 张');
+        deepEq(idsOf(cards), ['r1_rest', 'r2_perf_drop', 'r3_load_spike'], '顺序是 R1 → R2 → R3');
+        eq(hasRule(cards, 'r4_goal_gap'), false, '第 4 张（目标缺口）被截掉');
+        eq(hasRule(cards, 'r5_part_gap'), false, '第 5 张（部位空窗）被截掉');
+        eq(hasRule(cards, 'r6_cardio_gap'), false, '第 6 张（有氧缺口）被截掉');
+      });
+
+      test('build 不改入参', function () {
+        const doc = cDoc([
+          cSession('2026-01-18', 'strength', { parts: ['chest'] }),
+          cSession('2026-01-16', 'run'),
+        ]);
+        const snapshot = JSON.stringify(doc);
+        SL.Rules.build(doc, { today: RULES_TODAY, weekStartsOn: 1 });
+        eq(JSON.stringify(doc), snapshot, '文档不应被改');
+      });
+    });
+
+    group('C10 · 卡片结构与文案契约', function () {
+      test('每张卡的字段、level、icon、href 都合规', function () {
+        const cards = buildRules([
+          cSession('2026-01-13', 'strength', { parts: ['chest'], perf: 3 }),
+          cSession('2026-01-14', 'strength', { parts: ['chest'], perf: 3 }),
+          cSession('2026-01-15', 'strength', { parts: ['chest'], perf: 3 }),
+          cSession('2026-01-16', 'strength', { parts: ['chest'], perf: 3 }),
+          cSession('2026-01-17', 'strength', { parts: ['chest'], perf: 3 }),
+          cSession('2026-01-18', 'strength', { parts: ['chest'], perf: 3 }),
+          cSession('2025-12-20', 'strength', { parts: ['back'], perf: 5 }),
+          cSession('2025-12-28', 'strength', { parts: ['back'], perf: 5 }),
+          cSession('2026-01-03', 'strength', { parts: ['back'], perf: 5 }),
+        ]);
+        assert(cards.length > 0, 'fixture 应至少给出一张卡');
+        assert(cards.length <= 3, '最多 3 张');
+        cards.forEach(function (card) {
+          assert(typeof card.id === 'string' && card.id, 'id 是非空字符串');
+          assert(['warn', 'info', 'cheer'].indexOf(card.level) >= 0, 'level 合法：' + card.level);
+          assert(typeof card.title === 'string' && card.title, 'title 非空');
+          assert(typeof card.reason === 'string' && card.reason, 'reason 非空');
+          assert(/[0-9]/.test(card.reason), card.id + ' 的 reason 要带数字：' + card.reason);
+          assert(card.cta && typeof card.cta.label === 'string' && card.cta.label, card.id + ' 的 cta.label');
+          assert(/\.html(\?|$)/.test(card.cta.href), card.id + ' 的 href 指向站内页面：' + card.cta.href);
+          eq(card.cta.href.charAt(0) !== '/', true, card.id + ' 的 href 必须是相对路径');
+          assert(
+            ['heart', 'chart', 'bolt', 'target', 'dumbbell', 'footprint', 'star', 'sparkle'].indexOf(card.icon) >= 0,
+            card.id + ' 的 icon 在图标表里：' + card.icon
+          );
+        });
+      });
+
+      test('8 条规则的 reason 都带数字', function () {
+        const cases = {
+          r1_rest: ['2026-01-13', '2026-01-14', '2026-01-15', '2026-01-16', '2026-01-17', '2026-01-18'].map(function (date) {
+            return cSession(date, 'run');
+          }),
+          r2_perf_drop: [
+            cSession('2025-12-20', 'run', { perf: 5 }),
+            cSession('2025-12-28', 'run', { perf: 5 }),
+            cSession('2026-01-03', 'run', { perf: 4 }),
+            cSession('2026-01-15', 'run', { perf: 3 }),
+            cSession('2026-01-16', 'run', { perf: 3 }),
+            cSession('2026-01-17', 'run', { perf: 3 }),
+          ],
+          r3_load_spike: [
+            cSession('2025-12-16', 'strength', { parts: ['legs'] }),
+            cSession('2025-12-23', 'strength', { parts: ['legs'] }),
+            cSession('2025-12-30', 'strength', { parts: ['legs'] }),
+            cSession('2026-01-06', 'strength', { parts: ['legs'] }),
+            cSession('2026-01-13', 'strength', { parts: ['chest'] }),
+            cSession('2026-01-15', 'strength', { parts: ['chest'] }),
+          ],
+          r4_goal_gap: [
+            cSession('2025-12-20', 'run'),
+            cSession('2026-01-12', 'run'),
+            cSession('2026-01-14', 'run'),
+          ],
+          r5_part_gap: [
+            cSession('2026-01-18', 'strength', { parts: ['chest'] }),
+            cSession('2026-01-14', 'strength', { parts: ['legs'] }),
+            cSession('2026-01-10', 'strength', { parts: ['shoulders'] }),
+            cSession('2026-01-06', 'strength', { parts: ['arms'] }),
+            cSession('2025-12-31', 'strength', { parts: ['back'] }),
+          ],
+          r6_cardio_gap: [
+            cSession('2026-01-09', 'yoga'),
+            cSession('2026-01-11', 'yoga'),
+            cSession('2026-01-15', 'yoga'),
+            cSession('2025-12-20', 'run'),
+          ],
+          r7_goal_met: [
+            cSession('2026-01-12', 'run'),
+            cSession('2026-01-13', 'run'),
+            cSession('2026-01-14', 'run'),
+            cSession('2026-01-15', 'run'),
+          ],
+          r8_not_enough: [cSession('2026-01-18', 'run')],
+        };
+        Object.keys(cases).forEach(function (id) {
+          const options = id === 'r4_goal_gap' ? { today: '2026-01-15' } : {};
+          const cards = buildRules(cases[id], options);
+          const card = findRule(cards, id);
+          assert(card, id + ' 应该被触发，实际 ' + idsOf(cards).join(','));
+          assert(/[0-9]/.test(card.reason), id + ' 的 reason 要带数字：' + card.reason);
+        });
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */
@@ -1354,7 +1827,7 @@
     const left = element('div');
     left.appendChild(element('h2', 'card__title', '自测结果'));
     left.appendChild(
-      element('p', 'card__hint', 'A 段 · 存储层（Phase 2）+ B 段 · 统计聚合（Phase 3）。存储用例跑在内存假 storage 上，不碰本机真实记录。')
+      element('p', 'card__hint', 'A 段存储层（Phase 2）+ B 段统计聚合（Phase 3）+ C 段训练建议（Phase 4）。存储用例跑在内存假 storage 上，不碰本机真实记录。')
     );
     head.appendChild(left);
 
@@ -1415,7 +1888,6 @@
     later.appendChild(element('h3', 'selftest__gtitle', '后续段落'));
     const laterList = element('ul', 'selftest__later');
     [
-      'C 段 · 训练建议（Phase 4）',
       'D 段 · 图表基础件（Phase 6）',
       'E 段 · 导出 → 清空 → 导入往返（Phase 17）',
     ].forEach(function (text) {
@@ -1451,6 +1923,7 @@
       const missing = [];
       if (!SL.Store) missing.push('store.js');
       if (!SL.Stats) missing.push('stats.js');
+      if (!SL.Rules) missing.push('rules.js');
       if (missing.length) {
         node.textContent = '';
         node.appendChild(
