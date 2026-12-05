@@ -129,7 +129,7 @@ all ─ 19 ─ 20
 **目标**：数据能安全地读写、迁移、导入导出，且坏数据不会把应用搞崩。
 
 - **依赖**：Phase 1
-- **交付**：`assets/store.js`、`_selftest.html`（骨架 + A 段）
+- **交付**：`assets/store.js`、`_selftest.html`（骨架 + A 段）、`assets/selftest.js`（自测运行器，自测页与开发入口共用；因设计台拍不到下划线页面才单独成文件）
 - **要点**：
   - 默认文档、`normalize()`（补全缺字段、过滤非法枚举、去重 id）。
   - `migrate()` 链式、幂等。
@@ -144,7 +144,7 @@ all ─ 19 ─ 20
   - 导入：合法外壳 / 裸 data / 缺 `sessions` / 缺字段，四种输入的返回符合预期。
   - 合并：同 id 取 `updatedAt` 新者；只在一边的记录都保留；计数 `added/updated/kept` 正确。
   - 可用性：mock 掉 `localStorage` 后 `available === false`，写入走内存兜底不抛错。
-- **交接**：本 phase 不碰任何页面；所有验证都在 `_selftest.html` 里用表格输出。
+- **交接**：本 phase 不碰五个用户页面；唯一的页面改动是开发入口 `sgcheck.html` 挂上同一套自测（否则设计台拍不到 `_selftest.html` 的截图）。`app.css` 只加了 21.5 节的自测样式，用户页面不受影响。所有验证都在 `_selftest.html` / `sgcheck.html` 里用列表输出。
 - **风险**：合并语义容易写错。对策：先写 E 段往返测试，再写实现。
 
 ---
@@ -423,7 +423,7 @@ all ─ 19 ─ 20
 | --- | --- | --- |
 | 0 需求与规格归档 | ✅ 完成 | 四份文档已落盘 |
 | 1 站点骨架 | ✅ **完成**（2026-12-05 用户验收） | 交付：五页骨架 + 浅色 tokens + `SL.UI`（`ART` / `art()` / `starFace` / 外壳 / toast / dialog）+ 19 张透明底公仔（14 角色 + 5 训练专用）+ `favicon` + 字体 + `_styleguide` + `MAPPING.md` + `NOTICE`。验证：`check_design` 五页 × 390/834/1440 = 0 问题；导航与 `+` 全通；hero / 贴纸卡 / 空状态实测出图、无白框；无暗色残留、无禁用时间词、字体正常。关闭项：两处改道具取消（由训练专用 5 张承担）、逐张边缘体检由用户决定跳过。 |
-| 2 存储层 | ⬜ 待做 | |
+| 2 存储层 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/store.js`（`SL.Store`：默认文档 / `normalize` / `migrate` 链式幂等 / `read` 坏数据自愈 / `write` 配额与静默失败兜底 / `engine` Promise 接缝 / 记录与设置 CRUD / 自定义类型 CRUD + 归档 + 有记录时拒删 / `exportDoc`·`parseImport`·`merge` / `onExternalChange`）+ `assets/selftest.js` + `_selftest.html` + `sgcheck.html` 挂同一套用例。验证：A 段 **58 条用例 / 190 条断言全通过**，覆盖空库、增改删、`updatedAt` 严格递增、坏 JSON 另存 `starlog.broken.<ts>`、v0→v1 迁移幂等且不改入参、四种导入输入、合并计数（added / updated / kept / demoAdded）、配额抛 `QuotaError`、无痕与静默写失败走内存兜底、`engine` 异步、跨标签监听；`check_design` sgcheck 与五页 × 390/834/1440 = 0 问题。备注：用例全部跑在内存假 storage 上，不碰真实记录。 |
 | 3 统计聚合 | ⬜ 待做 | |
 | 4 训练建议 | ⬜ 待做 | |
 | 5 示例数据 | ⬜ 待做 | |
