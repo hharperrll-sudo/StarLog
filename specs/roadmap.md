@@ -154,14 +154,14 @@ all ─ 19 ─ 20
 **目标**：把一堆记录变成可信的周期数字。
 
 - **依赖**：Phase 2
-- **交付**：`assets/stats.js`、`_selftest.html` B 段
+- **交付**：`assets/stats.js`、`assets/selftest.js` 的 B 段（`_selftest.html` / `sgcheck.html` 直接跑）
 - **要点**：`rangeOf(kind)`、`inRange`、`weekStart`、`byType`、`byPart`、`monthly`、`streakWeeks`、`avgPerf`、`volumeOf`、`setsOf`、`paceOf`、`lastTrainedOf`。
 - **验收**（B 段，固定 fixture：10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01）：
   - 30d / 12w / ytd / all 四种区间的条数与时长精确匹配。
   - 跨年周的 `weekStart` 正确；`streakWeeks` 在「本周未练」时从上周起算。
   - 部位聚合的 `sessions / sets / volume / lastAt` 数值正确。
   - 空数组、单条、`avgSpeed = 0` 三种边界不返回 `NaN` / `Infinity`。
-- **交接**：纯函数，不碰 DOM；输入输出在文件头注释里写清。
+- **交接**：纯函数，不碰 DOM；输入输出在文件头注释里写清。所有函数都收可选 `{ today, weekStartsOn }`——`today` 让测试能钉死「今天」，页面从 `settings.weekStartsOn` 取值传进来；`rangeOf('all')` 的 `from` / `days` 都是 `null`；`byType` / `byPart` 的 `sessions` 字段是「记录条数」，不是记录数组。
 - **风险**：时区/跨年。对策：禁用 `toISOString`，全部走本地日期分量。
 
 ---
@@ -424,7 +424,7 @@ all ─ 19 ─ 20
 | 0 需求与规格归档 | ✅ 完成 | 四份文档已落盘 |
 | 1 站点骨架 | ✅ **完成**（2026-12-05 用户验收） | 交付：五页骨架 + 浅色 tokens + `SL.UI`（`ART` / `art()` / `starFace` / 外壳 / toast / dialog）+ 19 张透明底公仔（14 角色 + 5 训练专用）+ `favicon` + 字体 + `_styleguide` + `MAPPING.md` + `NOTICE`。验证：`check_design` 五页 × 390/834/1440 = 0 问题；导航与 `+` 全通；hero / 贴纸卡 / 空状态实测出图、无白框；无暗色残留、无禁用时间词、字体正常。关闭项：两处改道具取消（由训练专用 5 张承担）、逐张边缘体检由用户决定跳过。 |
 | 2 存储层 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/store.js`（`SL.Store`：默认文档 / `normalize` / `migrate` 链式幂等 / `read` 坏数据自愈 / `write` 配额与静默失败兜底 / `engine` Promise 接缝 / 记录与设置 CRUD / 自定义类型 CRUD + 归档 + 有记录时拒删 / `exportDoc`·`parseImport`·`merge` / `onExternalChange`）+ `assets/selftest.js` + `_selftest.html` + `sgcheck.html` 挂同一套用例。验证：A 段 **58 条用例 / 190 条断言全通过**，覆盖空库、增改删、`updatedAt` 严格递增、坏 JSON 另存 `starlog.broken.<ts>`、v0→v1 迁移幂等且不改入参、四种导入输入、合并计数（added / updated / kept / demoAdded）、配额抛 `QuotaError`、无痕与静默写失败走内存兜底、`engine` 异步、跨标签监听；`check_design` sgcheck 与五页 × 390/834/1440 = 0 问题。备注：用例全部跑在内存假 storage 上，不碰真实记录。 |
-| 3 统计聚合 | ⬜ 待做 | |
+| 3 统计聚合 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/stats.js`（`SL.Stats`：`rangeOf` / `inRange` / `weekStart` / `addDays` / `diffDays` / `setsOf` / `volumeOf` / `paceOf` / `avgPerf` / `byType` / `byPart` / `monthly` / `streakWeeks` / `lastTrainedOf`）+ B 段 20 条用例。验证：`sgcheck.html` 与 `_selftest.html` 均 **78 / 78 通过（385 条断言）**；固定 fixture（10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01）手算核对 —— all 32 条 / 2070 分、12w 32 条 / 2070 分、30d 16 条 / 1080 分、ytd 9 条 / 615 分；跨年周 `weekStart('2026-01-01') = '2025-12-29'`；部位 chest 3 次 / 6 组 / 2,820 kg / 最近 01-14，legs 5 组 / 2,300 kg（含一条 3 组记录）；`streakWeeks` 本周练 = 10、本周空从上周起算 = 10、中间断一周 = 2；空数组 / 单条 / `avgSpeed = 0` 全不出 `NaN` / `Infinity`；`monthly` 三个月 / 两年数值对得上。`check_design` 6 屏 × 390/834/1440 = 0 问题。 |
 | 4 训练建议 | ⬜ 待做 | |
 | 5 示例数据 | ⬜ 待做 | |
 | 6 图表基础件 | ⬜ 待做 | |

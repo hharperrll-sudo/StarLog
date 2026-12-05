@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>自测 · 星练 Starlog</title>
-  <meta name="description" content="星练 Starlog 的数据层自测页：存储读写、坏数据自愈、迁移、导入导出、合并。">
+  <meta name="description" content="星练 Starlog 的自测页：存储读写、坏数据自愈、迁移、导入导出、合并，以及统计聚合的区间与聚合口径。">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -29,7 +29,8 @@
           </p>
           <h1 class="page-head__title">数据层自测</h1>
           <p class="page-head__sub">
-            存储层（A 段）的断言全在这里跑：读写、迁移、坏数据自愈、导入导出、合并、配额兜底。
+            A 段存储层：读写、迁移、坏数据自愈、导入导出、合并、配额兜底；
+            B 段统计聚合：30d / 12w / ytd / all 区间、容量与组数、按类型 / 部位 / 月份聚合、连续周。
             每个用例只测一件事，失败会标红并写明实际值与期望值。
           </p>
         </section>
@@ -49,6 +50,7 @@
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
   <script defer src="assets/store.js"></script>
+  <script defer src="assets/stats.js"></script>
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/selftest.js"></script>
 </body>

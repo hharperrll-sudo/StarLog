@@ -38,12 +38,12 @@
 
           <a class="card card--link" href="_selftest.html">
             <h2 class="card__title"><span data-icon="check"></span>数据层自测</h2>
-            <p class="card__hint mt-2">A 段 · 存储层（Phase 2）：读写、迁移、坏数据自愈、导入导出、合并、配额兜底。下面这份是同一套断言，改完 <b>store.js</b> 先看这页。</p>
+            <p class="card__hint mt-2">A 段存储层 + B 段统计聚合。改完 <b>store.js</b> / <b>stats.js</b> 先看这页。</p>
           </a>
 
           <div class="card">
             <h2 class="card__title"><span data-icon="list"></span>后续加在这里</h2>
-            <p class="card__hint mt-2">Phase 3 / 4 / 6 / 17 会把 B / C / D / E 段写进同一个自测页；Phase 6 的图表检查放在 <b>_charts.html</b>，写好后从这页加链接。</p>
+            <p class="card__hint mt-2">Phase 4 / 6 / 17 会把 C / D / E 段写进同一个自测页；Phase 6 的图表检查放在 <b>_charts.html</b>，写好后从这页加链接。</p>
           </div>
         </div>
 
@@ -57,6 +57,7 @@
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
   <script defer src="assets/store.js"></script>
+  <script defer src="assets/stats.js"></script>
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/selftest.js"></script>
 </body>
