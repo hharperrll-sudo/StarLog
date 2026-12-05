@@ -171,10 +171,10 @@ all ─ 19 ─ 20
 **目标**：8 条规则可解释、可排序、不误报。
 
 - **依赖**：Phase 3
-- **交付**：`assets/rules.js`、`_selftest.html` C 段
+- **交付**：`assets/rules.js`、`assets/selftest.js` 的 C 段（`_selftest.html` / `sgcheck.html` 直接跑）
 - **要点**：输出统一结构 `{ id, level: "warn"|"info"|"cheer", title, reason, cta: {label, href}, icon }`；优先级 R1 休息 > R2 表现下滑 > R3 负荷激增 > R4 目标缺口 > R5 部位空窗 > R6 有氧缺口 > R7 达成；最多 3 张；R8 数据不足单独返回，不占位。
 - **验收**（C 段）：每条规则一个正例、一个反例；总记录 <3 时只返回 R8；同时满足多条时顺序正确且不超过 3 条；文案里引用的数字与 fixture 一致。
-- **交接**：阈值写死在常量里并注释「为什么是这个数」，方便以后调整。
+- **交接**：阈值写死在 `SL.Rules.THRESHOLDS` 里并注释「为什么是这个数」，改口径只动这一处。入口 `SL.Rules.build(doc, options)`（`doc = { sessions, settings }`，`options = { today, weekStartsOn }`）；卡片结构已冻结，Phase 8 直接渲染，不要在页面里改文案；`icon` 必须是 `ui.js` 图标表里有的名字。
 - **风险**：建议像废话。对策：每条 `reason` 必须带至少一个具体数字（天数 / 次数 / 百分比 / 公斤）。
 
 ---
@@ -425,7 +425,7 @@ all ─ 19 ─ 20
 | 1 站点骨架 | ✅ **完成**（2026-12-05 用户验收） | 交付：五页骨架 + 浅色 tokens + `SL.UI`（`ART` / `art()` / `starFace` / 外壳 / toast / dialog）+ 19 张透明底公仔（14 角色 + 5 训练专用）+ `favicon` + 字体 + `_styleguide` + `MAPPING.md` + `NOTICE`。验证：`check_design` 五页 × 390/834/1440 = 0 问题；导航与 `+` 全通；hero / 贴纸卡 / 空状态实测出图、无白框；无暗色残留、无禁用时间词、字体正常。关闭项：两处改道具取消（由训练专用 5 张承担）、逐张边缘体检由用户决定跳过。 |
 | 2 存储层 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/store.js`（`SL.Store`：默认文档 / `normalize` / `migrate` 链式幂等 / `read` 坏数据自愈 / `write` 配额与静默失败兜底 / `engine` Promise 接缝 / 记录与设置 CRUD / 自定义类型 CRUD + 归档 + 有记录时拒删 / `exportDoc`·`parseImport`·`merge` / `onExternalChange`）+ `assets/selftest.js` + `_selftest.html` + `sgcheck.html` 挂同一套用例。验证：A 段 **58 条用例 / 190 条断言全通过**，覆盖空库、增改删、`updatedAt` 严格递增、坏 JSON 另存 `starlog.broken.<ts>`、v0→v1 迁移幂等且不改入参、四种导入输入、合并计数（added / updated / kept / demoAdded）、配额抛 `QuotaError`、无痕与静默写失败走内存兜底、`engine` 异步、跨标签监听；`check_design` sgcheck 与五页 × 390/834/1440 = 0 问题。备注：用例全部跑在内存假 storage 上，不碰真实记录。 |
 | 3 统计聚合 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/stats.js`（`SL.Stats`：`rangeOf` / `inRange` / `weekStart` / `addDays` / `diffDays` / `setsOf` / `volumeOf` / `paceOf` / `avgPerf` / `byType` / `byPart` / `monthly` / `streakWeeks` / `lastTrainedOf`）+ B 段 20 条用例。验证：`sgcheck.html` 与 `_selftest.html` 均 **78 / 78 通过（385 条断言）**；固定 fixture（10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01）手算核对 —— all 32 条 / 2070 分、12w 32 条 / 2070 分、30d 16 条 / 1080 分、ytd 9 条 / 615 分；跨年周 `weekStart('2026-01-01') = '2025-12-29'`；部位 chest 3 次 / 6 组 / 2,820 kg / 最近 01-14，legs 5 组 / 2,300 kg（含一条 3 组记录）；`streakWeeks` 本周练 = 10、本周空从上周起算 = 10、中间断一周 = 2；空数组 / 单条 / `avgSpeed = 0` 全不出 `NaN` / `Infinity`；`monthly` 三个月 / 两年数值对得上。`check_design` 6 屏 × 390/834/1440 = 0 问题。 |
-| 4 训练建议 | ⬜ 待做 | |
+| 4 训练建议 | ✅ **完成**（2026-12-05，待用户确认） | 交付：`assets/rules.js`（`SL.Rules`：`build(doc, {today, weekStartsOn})`、`THRESHOLDS`、`MAX_CARDS`；8 条规则 R1–R8，统一卡片结构，最多 3 张，R8 单独返回）+ C 段 20 条用例。验证：`sgcheck.html` 与 `_selftest.html` 均 **98 / 98 通过（488 条断言）**；8 条规则各有正例 / 反例 —— 连练 6 天出 R1、连练 5 天 / 断一天 / 今天没练都不出；近 14 天平均 3 星 vs 前 28 天 4.7 星（低 1.7 星）出 R2、差 0.3 星或样本不足不出；本周 2,000 kg 比前四周均值高 100% 出 R3、1,200 kg（未到 1,300 阈值）或本周只有 1 次不出；本周 2 / 4 次 · 还差 2 次 · 剩 3 天出 R4、最后一天改说「今天是本周最后一天」；背部 18 天没练出 R5（少于 5 条力量记录、或最久只有 12 天都不出）；有氧 29 天前出 R6（近期跑过 / 从没练过有氧都不出）；4 / 4 次出 R7（3 / 4 不出）；同时触发 6 条时只返回 R1 → R2 → R3 三张且顺序正确；空库 / 1 条 / 2 条只返回 R8（「再记 3 / 2 次」）。`check_design` 6 屏 × 390/834/1440 = 0 问题。 |
 | 5 示例数据 | ⬜ 待做 | |
 | 6 图表基础件 | ⬜ 待做 | |
 | 7 日历星图 | ⬜ 待做 | |
