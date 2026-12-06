@@ -4,7 +4,8 @@
    被谁用：_selftest.html（正式自测页）与 sgcheck.html（开发入口，方便自动截图核对）
 
    A 段 = 存储层（Phase 2）、B 段 = 统计聚合（Phase 3）、C 段 = 训练建议（Phase 4）、
-   S 段 = 示例数据（Phase 5）；D / E 段随 Phase 6 / 17 接入，现在只占一行说明，不写假结果。
+   D 段 = 图表基础件（Phase 6）、S 段 = 示例数据（Phase 5）；
+   E 段随 Phase 17 接入，现在只占一行说明，不写假结果。
    所有用例都在内存里的假 storage 上跑，绝不碰用户真实记录。
    ========================================================================== */
 (function () {
@@ -45,7 +46,7 @@
      否则异步用例 await 期间别的用例换掉 storage，读回来就是错的 */
   function test(name, fn) {
     if (!currentGroup) throw new Error('用例要写在 group() 里');
-    currentGroup.tests.push({ name: name, fn: fn, pass: true, message: '' });
+    currentGroup.tests.push({ name: name, fn: fn, pass: true, message: '', done: false });
   }
 
   function runOne(record) {
@@ -57,10 +58,12 @@
         function () {
           record.pass = true;
           record.message = '';
+          record.done = true;
         },
         function (err) {
           record.pass = false;
           record.message = msgOf(err);
+          record.done = true;
         }
       );
   }
@@ -441,6 +444,68 @@
       out[session.date] = (out[session.date] || 0) + 1;
     });
     return out;
+  }
+
+  /* ---------- 6. D 段 fixture：图表（Phase 6） ---------- */
+  /* 图表要量真实像素宽，所以挂一个定宽容器：放在贴边的 0 高度 stage 里，
+     不进页面排版（也就不会把 check_design 的「超出屏幕」量出来），宽度仍是真实的 */
+  function chartStage() {
+    let stage = document.getElementById('sl-selftest-stage');
+    if (!stage) {
+      stage = document.createElement('div');
+      stage.id = 'sl-selftest-stage';
+      stage.style.cssText =
+        'position:absolute;left:0;top:0;width:100%;height:0;overflow:hidden;pointer-events:none;';
+      document.body.appendChild(stage);
+    }
+    return stage;
+  }
+
+  function chartHost(width) {
+    const host = document.createElement('div');
+    host.style.width = (width || 320) + 'px';
+    chartStage().appendChild(host);
+    return host;
+  }
+
+  function dropHost(host) {
+    if (host && host.parentNode) host.parentNode.removeChild(host);
+    const stage = document.getElementById('sl-selftest-stage');
+    if (stage && !stage.childElementCount) stage.parentNode.removeChild(stage);
+  }
+
+  function waitFor(predicate, timeout) {
+    const limit = Date.now() + (timeout || 1000);
+    return new Promise(function (resolve) {
+      function tick() {
+        let ok = false;
+        try {
+          ok = !!predicate();
+        } catch (err) {
+          ok = false;
+        }
+        if (ok) return resolve(true);
+        if (Date.now() > limit) return resolve(false);
+        setTimeout(tick, 40);
+      }
+      tick();
+    });
+  }
+
+  function svgOf(host) {
+    return host.querySelector('svg');
+  }
+
+  function chartData(values) {
+    return values.map(function (value, index) {
+      return { label: '第 ' + (index + 1) + ' 周', value: value };
+    });
+  }
+
+  function dAttrs(nodes, fn) {
+    Array.prototype.forEach.call(nodes, function (node) {
+      fn(node.getAttribute('d') || '', node);
+    });
   }
 
   /* ---------- 4. 用例：A 段存储层 + B 段统计聚合 ---------- */
@@ -2210,6 +2275,241 @@
         });
       });
     });
+    /* ===== D 段 · 图表基础件（Phase 6） ===== */
+    group('D1 · 折线：点数、单点、空、重绘', function () {
+      test('7 个点：有 path，d 里没有 NaN，点圆和 aria 都在', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.line(host, { data: chartData([62, 68, 71, 69, 74, 79, 76]), suffix: ' kg' });
+          const svg = svgOf(host);
+          assert(svg, '应该画出一个 svg');
+          eq(svg.getAttribute('role'), 'img', 'svg 带 role="img"');
+          assert((svg.getAttribute('aria-label') || '').length > 0, 'svg 有 aria-label');
+          const paths = host.querySelectorAll('path');
+          assert(paths.length >= 1, '折线要有 path，实际 ' + paths.length);
+          dAttrs(paths, function (d) {
+            assert(d && d.indexOf('NaN') < 0, 'path 的 d 不能含 NaN：' + d.slice(0, 40));
+          });
+          eq(host.querySelectorAll('circle.chart__dot').length, 7, '7 个数据点各一个圆');
+          eq(host.querySelectorAll('circle.chart__hit').length, 7, '7 个命中区');
+          handle.destroy();
+          eq(host.querySelectorAll('svg').length, 0, 'destroy 后不留 svg');
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('单点：不画线，只有圆点和数值标签', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.line(host, { data: [{ label: '本周', value: 8400 }], suffix: ' kg' });
+          eq(host.querySelectorAll('path').length, 0, '单点没有折线 path');
+          eq(host.querySelectorAll('circle.chart__dot').length, 1, '有一个圆点');
+          const values = host.querySelectorAll('text.chart__value');
+          eq(values.length, 1, '有一个数值标签');
+          assert(values[0].textContent.indexOf('8,400') >= 0, '数值标签写 8,400，实际 ' + values[0].textContent);
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('空数组：不抛错、不画 svg，update 能补上也能再清空', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.line(host, { data: [] });
+          eq(host.querySelectorAll('svg').length, 0, '空数据不画图');
+          eq(host.getAttribute('data-empty'), 'true', '容器标了 data-empty');
+          handle.update([{ label: '本周', value: 6200 }]);
+          eq(host.querySelectorAll('svg').length, 1, 'update 后补上 svg');
+          eq(host.getAttribute('data-empty'), null, '有数据后去掉 data-empty');
+          handle.update([]);
+          eq(host.querySelectorAll('svg').length, 0, '再 update 成空又清掉');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('容器变宽：按实际像素重绘，viewBox 跟着容器', function () {
+        const host = chartHost(260);
+        let handle = null;
+        return Promise.resolve()
+          .then(function () {
+            handle = SL.Charts.line(host, { data: chartData([1, 2, 3, 4, 5]) });
+            const svg = svgOf(host);
+            assert(svg, '先要有 svg');
+            eq(Math.round(Number(svg.getAttribute('width'))), 260, '初始宽 260');
+            host.style.width = '320px';
+            return waitFor(function () {
+              const node = svgOf(host);
+              return node && Math.round(Number(node.getAttribute('width'))) === 320;
+            }, 1500);
+          })
+          .then(function (ok) {
+            assert(ok, '宽度变化后应重绘成 320px');
+            const box = svgOf(host).getAttribute('viewBox').split(' ');
+            eq(Math.round(Number(box[2])), 320, 'viewBox 宽度 = 容器宽');
+            handle.destroy();
+            dropHost(host);
+          })
+          .catch(function (err) {
+            if (handle) handle.destroy();
+            dropHost(host);
+            throw err;
+          });
+      });
+    });
+
+    group('D2 · 条形：条数、长标签、高度', function () {
+      test('5 条：每条一个 rect，长标签截断，高度随条数', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.bars(host, {
+            data: [
+              { label: '哑铃飞鸟（上斜 30°）', value: 128 },
+              { label: '罗马尼亚硬拉', value: 96 },
+              { label: '高位下拉（宽握）', value: 84 },
+              { label: '绳索卷腹', value: 62 },
+              { label: '侧平举', value: 41 },
+            ],
+            suffix: ' 组',
+          });
+          eq(host.querySelectorAll('rect.chart__bar').length, 5, '5 条各一个 rect');
+          eq(host.querySelectorAll('rect.chart__track').length, 5, '5 条各一条底轨');
+          eq(Number(svgOf(host).getAttribute('height')), 158, '5 条 → 5 × 30 + 8 = 158');
+          const labels = host.querySelectorAll('text.chart__label');
+          eq(labels.length, 5, '5 个标签');
+          assert(labels[0].textContent.indexOf('…') >= 0, '长标签要截断：' + labels[0].textContent);
+          assert(svgOf(host).textContent.indexOf('NaN') < 0, '不出现 NaN');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
+
+    group('D3 · 柱状：0 值占位与刻度', function () {
+      test('12 个月含 2 个 0：每根柱都占位，0 高度也保留', function () {
+        const host = chartHost(360);
+        try {
+          const months = ['1 月', '2 月', '3 月', '4 月', '5 月', '6 月', '7 月', '8 月', '9 月', '10 月', '11 月', '12 月'];
+          const values = [3, 4, 2, 0, 5, 4, 3, 6, 5, 0, 4, 7];
+          const handle = SL.Charts.columns(host, {
+            data: months.map(function (label, index) {
+              return { label: label, value: values[index] };
+            }),
+            aria: '今年每月训练次数，最高 7 次',
+          });
+          const bars = host.querySelectorAll('rect.chart__bar');
+          eq(bars.length, 12, '12 个月各一根柱');
+          const zero = Array.prototype.filter.call(bars, function (node) {
+            return Number(node.getAttribute('height')) === 0;
+          });
+          eq(zero.length, 2, '两个月没练 → 两根 0 高度柱');
+          eq(svgOf(host).getAttribute('aria-label'), '今年每月训练次数，最高 7 次', 'aria 用页面给的那句');
+          assert(svgOf(host).textContent.indexOf('NaN') < 0, '刻度文字不出现 NaN');
+          assert(host.querySelectorAll('text').length > 4, '至少画了刻度与月份标签');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
+
+    group('D4 · 环形：切片、合计、图例', function () {
+      test('3 片：切片数对，中心是合计，图例 3 项', function () {
+        const host = chartHost(360);
+        try {
+          const handle = SL.Charts.donut(host, {
+            data: [
+              { label: '自由泳', value: 18 },
+              { label: '蛙泳', value: 9 },
+              { label: '仰泳', value: 3 },
+            ],
+            suffix: ' 次',
+            totalLabel: '次',
+          });
+          eq(host.querySelectorAll('path.chart__slice').length, 3, '3 个切片');
+          const total = host.querySelector('text.chart__total');
+          assert(total && total.textContent === '30', '中心合计 30，实际 ' + (total && total.textContent));
+          eq(host.querySelectorAll('.chart__legend li').length, 3, '图例 3 项');
+          assert(host.textContent.indexOf('60%') >= 0, '自由泳占 60%，图例里要写');
+          dAttrs(host.querySelectorAll('path.chart__slice'), function (d) {
+            assert(d.indexOf('NaN') < 0, '环形 path 不能含 NaN');
+          });
+          handle.destroy();
+          eq(host.querySelectorAll('svg').length, 0, 'destroy 后清空');
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('单一切片画成整圆；总量 0 也不崩', function () {
+        const host = chartHost(320);
+        try {
+          const one = SL.Charts.donut(host, { data: [{ label: '自由泳', value: 32 }], suffix: ' 次' });
+          const slice = host.querySelector('path.chart__slice');
+          assert(slice, '单一切片也要画');
+          const d = slice.getAttribute('d');
+          assert(d.indexOf('NaN') < 0, 'd 不含 NaN');
+          eq((d.match(/A/g) || []).length, 4, '外圈两段弧 + 内圈两段弧，正好一整圆');
+          one.destroy();
+
+          const empty = SL.Charts.donut(host, { data: [{ label: '自由泳', value: 0 }] });
+          eq(host.querySelectorAll('path.chart__slice').length, 0, '总量 0 不画切片');
+          eq(host.querySelector('text.chart__total').textContent, '0', '中心写 0');
+          empty.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
+
+    group('D5 · tooltip 与无障碍', function () {
+      test('pointermove 出 tooltip，pointerleave 收起', function () {
+        const host = chartHost(320);
+        const tip = document.getElementById('sl-tooltip');
+        assert(tip, '页面里要有 #sl-tooltip');
+        try {
+          const handle = SL.Charts.line(host, { data: chartData([62, 68, 71]), suffix: ' kg' });
+          const hit = host.querySelector('circle.chart__hit');
+          assert(hit, '要有命中区');
+          hit.dispatchEvent(new Event('pointermove', { bubbles: true }));
+          eq(tip.hidden, false, '移上去 tooltip 出现');
+          assert(tip.textContent.indexOf('第 1 周') >= 0, 'tooltip 带标签，实际 ' + tip.textContent);
+          assert(tip.textContent.indexOf('62 kg') >= 0, 'tooltip 带数值，实际 ' + tip.textContent);
+          hit.dispatchEvent(new Event('pointerleave', { bubbles: true }));
+          eq(tip.hidden, true, '移开 tooltip 收起');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('四种图都有 role="img" 与 aria-label，destroy 清干净', function () {
+        const host = chartHost(320);
+        try {
+          const kinds = [
+            ['line', { data: chartData([1, 2, 3]) }],
+            ['bars', { data: [{ label: '背部', value: 3 }] }],
+            ['columns', { data: [{ label: '1 月', value: 2 }] }],
+            ['donut', { data: [{ label: '自由泳', value: 5 }] }],
+          ];
+          kinds.forEach(function (pair) {
+            const handle = SL.Charts[pair[0]](host, pair[1]);
+            const svg = host.querySelector('svg');
+            assert(svg, pair[0] + ' 要画出 svg');
+            eq(svg.getAttribute('role'), 'img', pair[0] + ' 带 role="img"');
+            assert((svg.getAttribute('aria-label') || '').length > 5, pair[0] + ' 的 aria-label 不能太短');
+            handle.destroy();
+            eq(host.querySelectorAll('svg').length, 0, pair[0] + ' destroy 后清空');
+          });
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */
@@ -2237,7 +2537,7 @@
     const left = element('div');
     left.appendChild(element('h2', 'card__title', '自测结果'));
     left.appendChild(
-      element('p', 'card__hint', 'A–S 段（存储 / 统计 / 建议 / 示例）全跑在内存假 storage，不碰真实记录。')
+      element('p', 'card__hint', 'A–D + S 段自测，跑在内存 storage 与临时容器里，不碰真实记录。')
     );
     head.appendChild(left);
 
@@ -2258,7 +2558,7 @@
     if (score) score.textContent = summary.passed + ' / ' + summary.total + ' 通过';
   }
 
-  function render(container, summary) {
+  function render(container, summary, pending) {
     if (!container) return;
     container.textContent = '';
     const card = element('section', 'card selftest');
@@ -2266,13 +2566,15 @@
 
     const status = element(
       'p',
-      'selftest__summary ' + (summary.failed ? 'is-fail' : 'is-pass'),
-      summary.failed
+      'selftest__summary ' + (pending ? '' : summary.failed ? 'is-fail' : 'is-pass'),
+      pending
+        ? '正在跑自测 · 共 ' + summary.total + ' 条用例，结果会逐条更新'
+        : summary.failed
         ? '有 ' + summary.failed + ' 条没通过 · 共 ' + summary.total + ' 条用例 / ' + summary.asserts + ' 条断言'
         : '全部通过 · ' + summary.total + ' 条用例 / ' + summary.asserts + ' 条断言'
     );
     card.appendChild(status);
-    fillScore(card, summary);
+    if (!pending) fillScore(card, summary);
 
     if (suite.fatal) {
       card.appendChild(element('p', 'selftest__msg', '运行器自身出错：' + suite.fatal));
@@ -2283,10 +2585,11 @@
       section.appendChild(element('h3', 'selftest__gtitle', g.title));
       const list = element('ol', 'selftest__list');
       g.tests.forEach(function (t) {
-        const row = element('li', 'selftest__row ' + (t.pass ? 'is-pass' : 'is-fail'));
-        row.appendChild(element('span', 'selftest__mark', t.pass ? '通过' : '失败'));
+        const waiting = pending && !t.done;
+        const row = element('li', 'selftest__row ' + (waiting ? '' : t.pass ? 'is-pass' : 'is-fail'));
+        row.appendChild(element('span', 'selftest__mark', waiting ? '···' : t.pass ? '通过' : '失败'));
         row.appendChild(element('span', 'selftest__name', t.name));
-        if (!t.pass) row.appendChild(element('span', 'selftest__msg', t.message || '断言失败'));
+        if (!waiting && !t.pass) row.appendChild(element('span', 'selftest__msg', t.message || '断言失败'));
         list.appendChild(row);
       });
       section.appendChild(list);
@@ -2298,7 +2601,6 @@
     later.appendChild(element('h3', 'selftest__gtitle', '后续段落'));
     const laterList = element('ul', 'selftest__later');
     [
-      'D 段 · 图表基础件（Phase 6）',
       'E 段 · 导出 → 清空 → 导入往返（Phase 17）',
     ].forEach(function (text) {
       laterList.appendChild(element('li', null, text + '：待接入'));
@@ -2320,6 +2622,9 @@
     } catch (err) {
       suite.fatal = msgOf(err);
     }
+    /* 先把所有组和用例画出来（状态「···」），跑的过程中页面不会忽高忽低，
+       设计台量尺寸/无障碍时也能量到最终结构 */
+    render(container, summarize(), true);
     return runGroups().then(function () {
       const summary = summarize();
       render(container, summary);
@@ -2334,6 +2639,7 @@
       if (!SL.Store) missing.push('store.js');
       if (!SL.Stats) missing.push('stats.js');
       if (!SL.Rules) missing.push('rules.js');
+      if (!SL.Charts) missing.push('charts.js');
       if (!SL.Seed) missing.push('seed.js');
       if (missing.length) {
         node.textContent = '';
@@ -2342,6 +2648,8 @@
         );
         return;
       }
+      /* runAll 会先把所有用例画成「···」再逐条跑：D 段有一条异步用例（重绘），
+         跑的过程中页面不该是一片空白 */
       runAll(node);
     });
   }

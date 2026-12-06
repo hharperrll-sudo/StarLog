@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>图表演廊 · 星练 Starlog</title>
+  <meta name="description" content="星练 Starlog 的图表演廊：折线、条形、柱状、环形的正常 / 单点 / 空数据 / 大数值 / 长标签 / 0 值样例，用来核对 Phase 6 的图表基础件。">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#F6F2E6">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    .charts-grid { align-items: start; }
+    .chart-card .card__head { margin-bottom: var(--space-4); }
+    .chart-slot { width: 100%; }
+    .chart-card .empty { margin-top: var(--space-3); }
+    .charts-foot { margin-top: var(--space-5); }
+  </style>
+</head>
+<body data-page="charts">
+  <a class="skip" href="#main">跳到内容</a>
+
+  <div class="app">
+    <aside id="sl-rail" class="rail" aria-label="主导航"></aside>
+
+    <div class="page">
+      <header id="sl-topbar" class="topbar"></header>
+
+      <main id="main" class="main">
+        <section class="page-head">
+          <p class="page-head__eyebrow">
+            <span class="eyebrow-brand">星练</span>
+            <span class="eyebrow-dot">·</span>
+            <span>开发检查页</span>
+          </p>
+          <h1 class="page-head__title">图表演廊</h1>
+          <p class="page-head__sub">
+            Phase 6 的四个图表基础件：折线 / 条形 / 柱状 / 环形。8 个样例覆盖正常、单点、空数据、大数值、0 值、长标签与整圆切片；
+            鼠标移到点或块上会出 tooltip。不上画布，也不出现在导航里。
+          </p>
+        </section>
+
+        <div class="grid grid--2 charts-grid">
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">近 12 周容量</h2>
+              <span class="badge">折线 · 正常</span>
+            </div>
+            <div class="chart-slot" id="c-line"></div>
+            <p class="card__hint">12 个数据点，x 轴按可用宽度自动少画几个标签。</p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">本周容量</h2>
+              <span class="badge">折线 · 单点</span>
+            </div>
+            <div class="chart-slot" id="c-single"></div>
+            <p class="card__hint">只有一个点：不画线，点旁边直接标数值。</p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">容量趋势</h2>
+              <span class="badge">折线 · 空数据</span>
+            </div>
+            <div class="chart-slot" id="c-empty"></div>
+            <div class="empty empty--sm">
+              <p class="empty__title">星图还空着</p>
+              <p class="empty__desc">第一颗星，从今天开始。空数组时图表容器里不会出现 svg，这一块是页面自己渲染的空状态。</p>
+            </div>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">年累计容量</h2>
+              <span class="badge">折线 · 大数值</span>
+            </div>
+            <div class="chart-slot" id="c-big"></div>
+            <p class="card__hint">五位数：y 轴刻度取整数，tooltip 带千分位。</p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">每月训练次数</h2>
+              <span class="badge">柱状 · 含 0 值</span>
+            </div>
+            <div class="chart-slot" id="c-columns"></div>
+            <p class="card__hint">没练的月份也占位（0 高度的柱），tooltip 照样能说明。</p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">动作 Top5</h2>
+              <span class="badge">条形 · 长标签</span>
+            </div>
+            <div class="chart-slot" id="c-bars"></div>
+            <p class="card__hint">标签按可用宽度截断，超出加省略号。</p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">泳姿分布</h2>
+              <span class="badge">环形 · 4 片</span>
+            </div>
+            <div class="chart-slot" id="c-donut"></div>
+            <p class="card__hint">中间是合计；图例在下方，色块与切片同色。</p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">今年只游了自由泳</h2>
+              <span class="badge">环形 · 单一切片</span>
+            </div>
+            <div class="chart-slot" id="c-donut-one"></div>
+            <p class="card__hint">100% 的整圆：SVG 的弧命令画不出 360°，这里用同一段路径收口。</p>
+          </article>
+        </div>
+
+        <section class="card charts-foot">
+          <p class="card__hint">
+            <a class="link" href="sgcheck.html">← 回开发检查页</a>
+            <span class="faint"> · 断言在 D 段；本页不上画布、不进导航、不发布到看板</span>
+          </p>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <nav id="sl-tabbar" class="tabbar" aria-label="底部导航"></nav>
+  <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="sl-tooltip" class="tooltip" hidden></div>
+
+  <script defer src="assets/ui.js"></script>
+  <script defer src="assets/charts.js"></script>
+  <script>
+    window.addEventListener('load', function () {
+      var C = SL.Charts;
+      var kg = function (value) { return Math.round(value).toLocaleString('zh-CN') + ' kg'; };
+
+      C.line(document.getElementById('c-line'), {
+        data: [
+          { label: '9/14', value: 6200 }, { label: '9/21', value: 6800 },
+          { label: '9/28', value: 7100 }, { label: '10/5', value: 6900 },
+          { label: '10/12', value: 7400 }, { label: '10/19', value: 7900 },
+          { label: '10/26', value: 7600 }, { label: '11/2', value: 8200 },
+          { label: '11/9', value: 8600 }, { label: '11/16', value: 8400 },
+          { label: '11/23', value: 8900 }, { label: '11/30', value: 9300 }
+        ],
+        aria: '近 12 周容量趋势，从 6,200 公斤到 9,300 公斤',
+        format: kg,
+        color: 'var(--gold)'
+      });
+
+      C.line(document.getElementById('c-single'), {
+        data: [{ label: '本周', value: 8400 }],
+        aria: '本周容量 8,400 公斤（只有一个数据点）',
+        format: kg
+      });
+
+      /* 空数组：容器里不会出现 svg，空状态由页面渲染（上面那块 .empty 就是） */
+      C.line(document.getElementById('c-empty'), {
+        data: [],
+        aria: '容量趋势，暂无数据',
+        format: kg
+      });
+
+      C.line(document.getElementById('c-big'), {
+        data: [
+          { label: '1 月', value: 62000 }, { label: '2 月', value: 58000 },
+          { label: '3 月', value: 71000 }, { label: '4 月', value: 74500 },
+          { label: '5 月', value: 79000 }, { label: '6 月', value: 83000 },
+          { label: '7 月', value: 80500 }, { label: '8 月', value: 88000 },
+          { label: '9 月', value: 91000 }, { label: '10 月', value: 94000 },
+          { label: '11 月', value: 92000 }, { label: '12 月', value: 98000 }
+        ],
+        aria: '全年累计容量趋势，从 62,000 公斤到 98,000 公斤',
+        format: kg
+      });
+
+      C.columns(document.getElementById('c-columns'), {
+        data: [
+          { label: '1 月', value: 3 }, { label: '2 月', value: 4 },
+          { label: '3 月', value: 2 }, { label: '4 月', value: 0 },
+          { label: '5 月', value: 5 }, { label: '6 月', value: 4 },
+          { label: '7 月', value: 3 }, { label: '8 月', value: 6 },
+          { label: '9 月', value: 5 }, { label: '10 月', value: 0 },
+          { label: '11 月', value: 4 }, { label: '12 月', value: 7 }
+        ],
+        aria: '今年每月训练次数，最高 7 次'
+      });
+
+      C.bars(document.getElementById('c-bars'), {
+        data: [
+          { label: '哑铃飞鸟（上斜 30°）', value: 128 },
+          { label: '罗马尼亚硬拉', value: 96 },
+          { label: '高位下拉（宽握）', value: 84 },
+          { label: '绳索卷腹', value: 62 },
+          { label: '侧平举', value: 41 }
+        ],
+        aria: '近 30 天动作 Top5 组数，最多 128 组',
+        suffix: ' 组',
+        color: 'var(--c-strength)'
+      });
+
+      C.donut(document.getElementById('c-donut'), {
+        data: [
+          { label: '自由泳', value: 18 },
+          { label: '蛙泳', value: 9 },
+          { label: '仰泳', value: 3 },
+          { label: '混合', value: 2 }
+        ],
+        aria: '泳姿分布：自由泳 18 次、蛙泳 9 次、仰泳 3 次、混合 2 次，共 32 次',
+        suffix: ' 次',
+        totalLabel: '次'
+      });
+
+      C.donut(document.getElementById('c-donut-one'), {
+        data: [{ label: '自由泳', value: 32, color: 'var(--c-swim)' }],
+        aria: '今年泳姿分布：只有自由泳，共 32 次',
+        suffix: ' 次',
+        totalLabel: '次'
+      });
+    });
+  </script>
+</body>
+</html>
