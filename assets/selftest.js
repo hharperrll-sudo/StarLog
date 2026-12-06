@@ -2775,6 +2775,138 @@
         }
       });
     });
+
+    group('D9 · 频次方块：类型卡、0 次、空态与销毁', function () {
+      test('按类型出卡：次数 / 时长 / href / 色值 / aria 都对', function () {
+        const host = chartHost(360);
+        try {
+          const handle = SL.Charts.tiles(host, {
+            periodLabel: '本月',
+            data: [
+              { key: 'strength', type: 'strength', label: '力量', count: 3, minutes: 125, href: 'sport.html?type=strength' },
+              { key: 'run', type: 'run', label: '跑步', count: 0, minutes: 0, href: 'sport.html?type=run' },
+              { key: 'gym', type: 'custom:gym', label: '健身房', count: 0, minutes: 0, href: 'sport.html?type=custom%3Agym', color: '#123456' },
+            ],
+          });
+
+          eq(host.getAttribute('data-chart'), 'tiles', '容器标记 data-chart="tiles"');
+          eq(host.getAttribute('role'), 'group', '容器 role="group"');
+          eq(host.querySelectorAll('.tiles__item').length, 3, '3 种运动 3 张卡');
+          eq(host.querySelectorAll('a.tile').length, 3, '每张卡都是链接');
+
+          const strength = host.querySelector('a.tile[data-type="strength"]');
+          eq(strength.getAttribute('href'), 'sport.html?type=strength', '链接指向专属页');
+          eq(strength.querySelector('.tile__face--count .tile__num').textContent, '3', '正面写次数');
+          eq(strength.querySelector('.tile__face--time .tile__num').textContent, '2.1', '125 分钟折成 2.1h');
+          eq(strength.querySelector('.tile__face--time .tile__unit').textContent, 'h', '超过 1 小时用小时');
+          assert(strength.style.getPropertyValue('--tile-color').indexOf('--c-strength') >= 0, '力量用力量色');
+          const aria = strength.getAttribute('aria-label');
+          assert(aria.indexOf('本月') >= 0, 'aria 带区间：' + aria);
+          assert(aria.indexOf('3 次') >= 0, 'aria 带次数：' + aria);
+          assert(aria.indexOf('2 小时 5 分钟') >= 0, 'aria 带完整时长：' + aria);
+          assert(aria.indexOf('打开力量专属页') >= 0, 'aria 说明打开哪里：' + aria);
+
+          const run = host.querySelector('a.tile[data-type="run"]');
+          eq(run.querySelector('.tile__face--count .tile__num').textContent, '0', '0 次也保留卡片');
+          eq(run.querySelector('.tile__face--time .tile__num').textContent, '0', '0 分钟写 0，不写 NaN');
+          eq(run.querySelector('.tile__face--time .tile__unit').textContent, '分', '不足 1 小时用分');
+
+          const gym = host.querySelector('a.tile[data-type="custom:gym"]');
+          eq(gym.getAttribute('data-key'), 'gym', 'data-key 保留调用方的 key');
+          eq(gym.style.getPropertyValue('--tile-color'), '#123456', '自定义色原样落到 --tile-color');
+          assert(gym.getAttribute('aria-label').indexOf('健身房') >= 0, '自定义类型 aria 用自定义名');
+          eq(gym.querySelector('.tile__label').textContent, '健身房', '卡片标签用自定义名');
+
+          const rootAria = host.getAttribute('aria-label');
+          assert(rootAria.indexOf('3 种运动') >= 0, '根 aria 说几种运动：' + rootAria);
+          assert(rootAria.indexOf('本月') >= 0, '根 aria 带区间：' + rootAria);
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('自定义名字与 icon / art 兜底，没有空图也没有破图', function () {
+        const host = chartHost(360);
+        try {
+          const handle = SL.Charts.tiles(host, {
+            data: [
+              { type: 'strength', label: '力量', count: 1, minutes: 30, art: 'magic', href: 'sport.html?type=strength' },
+              { type: 'custom:gym', label: '拉伸', count: 1, minutes: 10, icon: 'sparkle', href: 'sport.html?type=custom%3Agym' },
+            ],
+          });
+          const art = host.querySelector('a.tile[data-type="strength"] img.tile__art');
+          assert(art, '有 art 的类型出 <img>');
+          eq(art.getAttribute('data-art'), 'magic', 'img 标了 art 名');
+          eq(art.getAttribute('alt'), '', '装饰图 alt 为空');
+
+          const icon = host.querySelector('a.tile[data-type="custom:gym"] .tile__icon');
+          assert(icon && icon.querySelector('svg'), '有 icon 的类型用 SVG 图标');
+          eq(host.querySelectorAll('img.tile__art').length, 1, '不该多出别的图');
+          eq(host.querySelectorAll('.tile__label').length, 2, '两张卡都有名字');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('空数据是空态：不画 0、不留 role；update 出卡、再清空、destroy 干净', function () {
+        const host = chartHost(360);
+        try {
+          const handle = SL.Charts.tiles(host, { data: [], periodLabel: '今年' });
+          eq(host.getAttribute('data-empty'), 'true', '空数据置 data-empty');
+          eq(host.querySelectorAll('a.tile').length, 0, '空数据不画卡');
+          eq(host.hasAttribute('role'), false, '空态不留 role');
+          eq(host.hasAttribute('data-chart'), false, '空态不标 data-chart');
+
+          handle.update([
+            { type: 'run', label: '跑步', count: 1, minutes: 30, href: 'sport.html?type=run' },
+          ]);
+          eq(host.getAttribute('data-empty'), null, '有数据后摘掉 data-empty');
+          eq(host.getAttribute('data-chart'), 'tiles', '有数据后标 data-chart');
+          eq(host.getAttribute('role'), 'group', '有数据后补 role');
+          eq(host.querySelectorAll('a.tile').length, 1, 'update 出一张卡');
+          assert(host.getAttribute('aria-label').indexOf('今年') >= 0, 'update 保留区间');
+          assert(host.querySelector('a.tile').getAttribute('aria-label').indexOf('30 分钟') >= 0, '30 分钟写完整时长');
+
+          handle.update({ data: [] });
+          eq(host.getAttribute('data-empty'), 'true', '再清空回到空态');
+          eq(host.querySelectorAll('a.tile').length, 0, '再清空不剩卡');
+
+          handle.destroy();
+          eq(host.childElementCount, 0, 'destroy 清空容器');
+          eq(host.hasAttribute('data-chart'), false, 'destroy 摘 data-chart');
+          eq(host.hasAttribute('data-empty'), false, 'destroy 摘 data-empty');
+          eq(host.hasAttribute('role'), false, 'destroy 摘 role');
+          eq(host.hasAttribute('aria-label'), false, 'destroy 摘 aria-label');
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('负数 / 脏数据不写 NaN，次数归 0、分钟归 0', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.tiles(host, {
+            data: [
+              { type: 'swim', label: '游泳', count: -2, minutes: -20, href: 'sport.html?type=swim' },
+              { type: 'run', label: '跑步', count: 'x', minutes: 'y', href: 'sport.html?type=run' },
+            ],
+          });
+          const text = host.textContent + ' ' + host.getAttribute('aria-label') + ' ' +
+            Array.prototype.map.call(host.querySelectorAll('a.tile'), function (a) {
+              return a.getAttribute('aria-label');
+            }).join(' ');
+          assert(text.indexOf('NaN') < 0, '不能出现 NaN：' + text);
+          assert(text.indexOf('undefined') < 0, '不能出现 undefined：' + text);
+          eq(host.querySelectorAll('a.tile[data-type="swim"] .tile__num')[0].textContent, '0', '负数次数归 0');
+          eq(host.querySelectorAll('a.tile[data-type="swim"] .tile__num')[1].textContent, '0', '负数分钟归 0');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */

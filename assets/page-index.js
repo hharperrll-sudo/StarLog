@@ -1,0 +1,861 @@
+/* ==========================================================================
+   星练 Starlog · 看板（Phase 8）
+   负责：把「本周星图 / 本周数字 / 训练日历 / 力量部位 / 运动频次 / 建议 / 最近记录」
+         拼成首页；所有数字来自 SL.Stats，建议来自 SL.Rules，示例数据来自 SL.Seed
+
+   技术约定：
+   - 只读 SL.Store.read() 的文档；只有 SL.Seed.ensure() 会写（首访灌示例）
+   - ?empty=1 是设计预览用的空态：不灌示例、不读记录，页面保持只读
+   - 所有用户输入 / 自定义类型名 / 建议文案进 HTML 前统一 esc()
+   - 链接只允许 index / log / sport / day / settings.html，防开放跳转
+   - 动态插入后调 SL.UI.hydrateArt()，图没到位就换占位，不出现破图
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const SL = (window.SL = window.SL || {});
+  const VERSION = '0.1.0';
+
+  const BUILTIN = {
+    strength: {
+      label: '力量',
+      color: 'var(--c-strength)',
+      icon: 'dumbbell',
+      art: 'bread',
+      href: 'sport.html?type=strength',
+    },
+    incline: {
+      label: '爬坡',
+      color: 'var(--c-incline)',
+      icon: 'mountain',
+      art: 'incline',
+      href: 'sport.html?type=incline',
+    },
+    swim: {
+      label: '游泳',
+      color: 'var(--c-swim)',
+      icon: 'wave',
+      art: '',
+      href: 'sport.html?type=swim',
+    },
+    run: {
+      label: '跑步',
+      color: 'var(--c-run)',
+      icon: 'footprint',
+      art: 'run',
+      href: 'sport.html?type=run',
+    },
+    yoga: {
+      label: '瑜伽',
+      color: 'var(--c-custom)',
+      icon: 'sparkle',
+      art: 'yoga',
+      href: 'sport.html?type=yoga',
+    },
+    custom: {
+      label: '自定义',
+      color: 'var(--c-custom)',
+      icon: 'star',
+      art: '',
+      href: 'sport.html?type=custom',
+    },
+  };
+
+  const BUILTIN_ORDER = ['strength', 'run', 'incline', 'swim', 'yoga'];
+  const PART_ORDER = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
+  const PART_LABELS = {
+    back: '背部',
+    chest: '胸部',
+    shoulders: '肩部',
+    arms: '手臂',
+    core: '腹部',
+    legs: '臀腿',
+  };
+  const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
+  const TONES = ['astar', 'tuanzi', 'shanshan'];
+
+  /* 页面只初始化一次；重复调 init 直接返回同一个 state */
+  let appState = null;
+
+  /* ---------- 1. 小工具 ---------- */
+  function esc(value) {
+    if (SL.UI && typeof SL.UI.esc === 'function') return SL.UI.esc(value);
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function q(id) {
+    return document.getElementById(id);
+  }
+
+  function qa(selector) {
+    return Array.prototype.slice.call(document.querySelectorAll(selector));
+  }
+
+  function icon(name) {
+    return SL.UI && typeof SL.UI.icon === 'function' ? SL.UI.icon(name) : '';
+  }
+
+  function iconName(value, fallback) {
+    const name = String(value || '');
+    return icon(name) ? name : fallback;
+  }
+
+  function safeHref(value) {
+    const href = String(value == null ? '' : value);
+    return /^(?:index|log|sport|day|settings)\.html(?:[?#][^"'\s]*)?$/.test(href) ? href : 'index.html';
+  }
+
+  function safeColor(value, fallback) {
+    const color = String(value || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) return color;
+    if (/^var\(--c-(?:strength|incline|swim|run|custom)\)$/.test(color)) return color;
+    return fallback;
+  }
+
+  function typeInfo(type, customTypeId) {
+    if (type === 'custom') {
+      const custom = appState && appState.customs[customTypeId];
+      return {
+        key: 'custom:' + (customTypeId || 'unknown'),
+        label: custom ? custom.name : '自定义',
+        color: safeColor(custom && custom.color, 'var(--c-custom)'),
+        icon: iconName(custom && custom.icon, 'star'),
+        art: '',
+        href: 'sport.html?type=custom' + (custom ? '&id=' + encodeURIComponent(custom.id) : ''),
+      };
+    }
+    return BUILTIN[type] || BUILTIN.custom;
+  }
+
+  function partLabel(part) {
+    return PART_LABELS[part] || part;
+  }
+
+  function minutesOf(list) {
+    return list.reduce(function (total, session) {
+      const value = Number(session && session.durationMin);
+      return total + (isFinite(value) && value > 0 ? value : 0);
+    }, 0);
+  }
+
+  function compareSessions(a, b) {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    const at = String(a.startTime || '');
+    const bt = String(b.startTime || '');
+    if (at !== bt) return at < bt ? 1 : -1;
+    return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+  }
+
+  function dateLabel(date, today) {
+    if (date === today) return '今天';
+    if (date === SL.Stats.addDays(today, -1)) return '昨天';
+    const d = SL.Stats.parseYmd(date);
+    if (!d) return date;
+    const t = SL.Stats.parseYmd(today);
+    const year = t && d.getFullYear() !== t.getFullYear() ? d.getFullYear() + ' 年 ' : '';
+    return year + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+  }
+
+  function monthLabel(month) {
+    const d = SL.Stats.parseYmd(month + '-01');
+    return d ? d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月' : month;
+  }
+
+  function emptyState(options) {
+    const opts = options || {};
+    const art = opts.art && SL.UI && typeof SL.UI.art === 'function'
+      ? '<span class="empty__art">' + SL.UI.art(opts.art, { size: opts.small ? 'sm' : 'md' }) + '</span>'
+      : '';
+    const action = opts.action
+      ? '<p class="empty__action"><a class="link" href="' + esc(safeHref(opts.action.href)) + '">' +
+        esc(opts.action.label) + ' <span aria-hidden="true">→</span></a></p>'
+      : '';
+    return '<div class="empty' + (opts.small ? ' empty--sm' : '') + '">' + art +
+      '<p class="empty__title">' + esc(opts.title) + '</p>' +
+      '<p class="empty__desc">' + esc(opts.desc) + '</p>' + action + '</div>';
+  }
+
+  /* ---------- 2. 数据模型 ---------- */
+  function parseDoc(doc) {
+    const source = doc && typeof doc === 'object' ? doc : {};
+    const settings = source.settings && typeof source.settings === 'object' ? source.settings : {};
+    const customs = Object.create(null);
+    (Array.isArray(source.customTypes) ? source.customTypes : []).forEach(function (type) {
+      if (type && type.id) customs[type.id] = type;
+    });
+    return {
+      doc: source,
+      settings: settings,
+      customs: customs,
+      sessions: Array.isArray(source.sessions) ? source.sessions : [],
+    };
+  }
+
+  function buildModel(state) {
+    const today = state.today;
+    const weekStartsOn = state.weekStartsOn;
+    const goal = state.goal;
+    const sessions = state.sessions;
+
+    const weekStart = SL.Stats.weekStart(today, weekStartsOn);
+    const weekEnd = SL.Stats.addDays(weekStart, 6);
+    const weekSessions = sessions.filter(function (session) {
+      return session.date >= weekStart && session.date <= weekEnd;
+    });
+    const weekDays = Object.create(null);
+    weekSessions.forEach(function (session) {
+      weekDays[session.date] = true;
+    });
+
+    const range30 = SL.Stats.rangeOf('30d', { today: today, weekStartsOn: weekStartsOn });
+    const range30Sessions = sessions.filter(function (session) {
+      return SL.Stats.inRange(session, range30);
+    });
+
+    const rated = range30Sessions.filter(function (session) {
+      const perf = Number(session.performance);
+      return isFinite(perf) && perf >= 1 && perf <= 5;
+    });
+
+    return {
+      sessions: sessions,
+      today: today,
+      weekStartsOn: weekStartsOn,
+      goal: goal,
+      goalMinutes: state.goalMinutes,
+      weekStart: weekStart,
+      weekEnd: weekEnd,
+      weekSessions: weekSessions,
+      weekMinutes: Math.round(minutesOf(weekSessions)),
+      weekDays: weekDays,
+      trainedDays: Object.keys(weekDays).length,
+      range30Sessions: range30Sessions,
+      avgPerf: SL.Stats.avgPerf(range30Sessions),
+      ratedCount: rated.length,
+      streakWeeks: SL.Stats.streakWeeks(sessions, { today: today, weekStartsOn: weekStartsOn }),
+      calendarDays: calendarDaysOf(sessions),
+    };
+  }
+
+  function calendarDaysOf(sessions) {
+    const byDate = Object.create(null);
+    sessions.forEach(function (session) {
+      if (!session || !session.date || !session.type) return;
+      const info = typeInfo(session.type, session.customTypeId);
+      const list = byDate[session.date] || (byDate[session.date] = []);
+      const found = list.find(function (item) {
+        return item.key === info.key;
+      });
+      if (found) {
+        found.count += 1;
+        found.label = info.label + ' ×' + found.count;
+      } else {
+        list.push({ key: info.key, type: session.type, label: info.label, color: info.color, count: 1 });
+      }
+    });
+    return Object.keys(byDate).map(function (date) {
+      return {
+        date: date,
+        items: byDate[date].map(function (item) {
+          return { type: item.type, label: item.label, color: item.color };
+        }),
+      };
+    });
+  }
+
+  /* ---------- 3. 本周星图 ---------- */
+  function renderWeek(model) {
+    const card = q('week-card');
+    if (!card) return;
+
+    const count = model.weekSessions.length;
+    const goal = model.goal;
+    const pct = Math.min(100, goal ? (count / goal) * 100 : 0);
+    const streak = model.streakWeeks;
+
+    let foot;
+    if (!count) {
+      foot = '本周还没有记录。第一次训练，就会点亮第一颗星。';
+    } else if (count >= goal) {
+      foot = count === goal ? '本周的星，全亮了。' : '本周的星，全亮了，还多练了 ' + (count - goal) + ' 次。';
+      if (model.weekMinutes > 0) foot += '共 ' + model.weekMinutes + ' 分钟。';
+    } else {
+      const left = SL.Stats.diffDays(model.today, model.weekEnd);
+      foot = '还差 ' + (goal - count) + ' 次' + (left > 0 ? '，还有 ' + left + ' 天。' : '。今天是本周最后一天。');
+    }
+
+    const faces = [];
+    for (let i = 0; i < 7; i += 1) {
+      const date = SL.Stats.addDays(model.weekStart, i);
+      const parsed = SL.Stats.parseYmd(date);
+      const done = !!model.weekDays[date];
+      const isToday = date === model.today;
+      const weekday = parsed ? WEEK_CN[parsed.getDay()] : '';
+      faces.push(
+        '<li' + (isToday ? ' class="is-today"' : '') + ' aria-label="周' + weekday + '，' + (done ? '已练' : '未练') + '">' +
+          '<span class="week__face">' + SL.UI.starFace(done ? 'done' : 'rest', { tone: TONES[i % 3] }) + '</span>' +
+          '<span class="week__day" aria-hidden="true">' + weekday + '</span>' +
+        '</li>'
+      );
+    }
+
+    card.innerHTML =
+      '<div class="week__head">' +
+        '<div>' +
+          '<h2 class="card__title" id="week-title">' + icon('target') + '本周星图</h2>' +
+          '<p class="card__hint">练一次，亮一颗星 · <span class="badge">' +
+            (streak > 0 ? '连续 ' + streak + ' 周' : '从本周开始') + '</span></p>' +
+        '</div>' +
+        '<div class="week__score">' +
+          '<p class="week__count" aria-label="本周 ' + count + ' 次，目标 ' + goal + ' 次">' +
+            count + ' <span>/ ' + goal + ' 次</span></p>' +
+          '<div class="progress" role="progressbar" aria-label="本周目标进度" aria-valuemin="0" aria-valuemax="' +
+            goal + '" aria-valuenow="' + Math.min(count, goal) + '"><span style="width: ' + pct + '%"></span></div>' +
+        '</div>' +
+      '</div>' +
+      '<ol class="week__stars" aria-label="本周训练 ' + model.trainedDays + ' 天，共 7 天">' + faces.join('') + '</ol>' +
+      '<div class="week__foot">' +
+        '<p class="card__hint">' + esc(foot) + '</p>' +
+        '<span class="week__art" aria-hidden="true">' + SL.UI.art('dreamcatcher', { size: 'sm' }) + '</span>' +
+      '</div>';
+
+    SL.UI.hydrateArt(card);
+  }
+
+  /* ---------- 4. 四个数字 ---------- */
+  function statCard(options) {
+    return '<article class="card stat" aria-label="' + esc(options.aria) + '">' +
+      '<p class="stat__label">' + icon(options.icon) + esc(options.label) + '</p>' +
+      '<p class="stat__value">' + esc(options.value) +
+        (options.unit ? '<span class="stat__unit">' + esc(options.unit) + '</span>' : '') + '</p>' +
+      '<p class="stat__meta">' + esc(options.meta) + '</p>' +
+    '</article>';
+  }
+
+  function renderStats(model) {
+    const host = q('stats');
+    if (!host) return;
+
+    const count = model.weekSessions.length;
+    const goal = model.goal;
+    const gap = goal - count;
+    const gapText = gap > 0 ? '还差 ' + gap + ' 次' : (gap === 0 ? '刚好达标' : '超出 ' + -gap + ' 次');
+    const avg = model.avgPerf;
+
+    host.innerHTML = [
+      statCard({
+        label: '本周训练',
+        icon: 'list',
+        value: SL.UI.fmt.int(count),
+        unit: '次',
+        meta: '目标 ' + goal + ' 次 · ' + gapText,
+        aria: '本周训练，' + count + ' 次，目标 ' + goal + ' 次，' + gapText,
+      }),
+      statCard({
+        label: '本周时长',
+        icon: 'clock',
+        value: SL.UI.fmt.int(model.weekMinutes),
+        unit: '分钟',
+        meta: '目标 ' + model.goalMinutes + ' 分钟',
+        aria: '本周时长，' + model.weekMinutes + ' 分钟，目标 ' + model.goalMinutes + ' 分钟',
+      }),
+      statCard({
+        label: '连续训练',
+        icon: 'flame',
+        value: SL.UI.fmt.int(model.streakWeeks),
+        unit: '周',
+        meta: '每周至少练一次',
+        aria: '连续训练，' + model.streakWeeks + ' 周',
+      }),
+      statCard({
+        label: '平均表现',
+        icon: 'star',
+        value: avg === null ? '—' : String(avg),
+        unit: avg === null ? '' : '星',
+        meta: avg === null ? '近 30 天 · 暂无评分' : '近 30 天 · ' + model.ratedCount + ' 次评分',
+        aria: '近 30 天平均表现，' + (avg === null ? '暂无评分' : avg + ' 星'),
+      }),
+    ].join('');
+  }
+
+  /* ---------- 5. 训练日历 ---------- */
+  function activeDaysIn(month, days) {
+    return days.filter(function (day) {
+      return day.date.slice(0, 7) === month;
+    }).length;
+  }
+
+  function renderCalendar(model) {
+    const host = q('calendar');
+    if (!host || !SL.Charts || typeof SL.Charts.calendar !== 'function') return;
+
+    if (appState.calendar) {
+      appState.calendar.destroy();
+      appState.calendar = null;
+    }
+
+    const active = activeDaysIn(appState.month, model.calendarDays);
+    const label = monthLabel(appState.month);
+    const navLabel = q('cal-month');
+    if (navLabel) navLabel.textContent = label;
+    const summary = q('cal-summary');
+    if (summary) summary.innerHTML = active ? '有 <b>' + active + '</b> 天训练' : '这个月还没有记录';
+
+    appState.calendar = SL.Charts.calendar(host, {
+      month: appState.month,
+      today: model.today,
+      days: model.calendarDays,
+      href: function (date) {
+        return 'day.html?date=' + date;
+      },
+      aria: '训练日历，' + label + '，有 ' + active + ' 天记录',
+    });
+  }
+
+  function shiftMonth(delta) {
+    const d = SL.Stats.parseYmd(appState.month + '-01');
+    if (!d) return;
+    const next = new Date(d.getFullYear(), d.getMonth() + delta, 1);
+    appState.month = SL.Stats.ymd(next);
+    if (appState.model) renderCalendar(appState.model);
+  }
+
+  /* ---------- 6. 力量部位 ---------- */
+  function renderParts(model) {
+    const host = q('parts-body');
+    if (!host) return;
+
+    const byPart = SL.Stats.byPart(model.range30Sessions);
+    const rows = PART_ORDER.map(function (part) {
+      const entry = byPart[part] || { sessions: 0 };
+      return {
+        part: part,
+        label: partLabel(part),
+        count: entry.sessions,
+        last: SL.Stats.lastTrainedOf(part, model.sessions, { today: model.today }),
+      };
+    });
+
+    const max = Math.max.apply(null, rows.map(function (row) { return row.count; }).concat([1]));
+    const total = rows.reduce(function (sum, row) { return sum + row.count; }, 0);
+
+    const list = rows.map(function (row) {
+      const pct = row.count ? Math.max(4, (row.count / max) * 100) : 0;
+      let lastText = '还没练过';
+      if (row.last === 0) lastText = '今天练过';
+      else if (row.last === 1) lastText = '昨天练过';
+      else if (row.last != null) lastText = row.last + ' 天前';
+      const meta = row.count
+        ? '<b>' + row.count + '</b> 次 · ' + esc(lastText)
+        : (row.last != null ? '0 次 · ' + esc(lastText) : '还没练过');
+      const ariaLast = row.count || row.last != null ? lastText : '还没练过';
+      return '<li class="part">' +
+        '<span class="part__name">' + esc(row.label) + '</span>' +
+        '<span class="part__track" role="img" aria-label="' + esc(row.label + '，近 30 天 ' + row.count + ' 次，' + ariaLast) + '">' +
+          '<span class="part__fill" style="width: ' + pct + '%"></span>' +
+        '</span>' +
+        '<span class="part__meta">' + meta + '</span>' +
+      '</li>';
+    }).join('');
+
+    host.innerHTML = '<ul class="parts">' + list + '</ul>' +
+      (total ? '' : '<p class="parts__note">近 30 天还没有力量记录，记一次就会亮起来。</p>');
+  }
+
+  /* ---------- 7. 运动频次方块 ---------- */
+  function periodStart(period, today) {
+    return period === 'year' ? today.slice(0, 4) + '-01-01' : today.slice(0, 7) + '-01';
+  }
+
+  function frequencyData(model) {
+    const from = periodStart(appState.period, model.today);
+    const periodSessions = model.sessions.filter(function (session) {
+      return session.date >= from && session.date <= model.today;
+    });
+    const byType = SL.Stats.byType(periodSessions);
+    const data = [];
+
+    BUILTIN_ORDER.forEach(function (type) {
+      const def = BUILTIN[type];
+      const entry = byType[type] || { sessions: 0, minutes: 0 };
+      data.push({
+        key: type,
+        type: type,
+        label: def.label,
+        count: entry.sessions,
+        minutes: entry.minutes,
+        href: safeHref(def.href),
+        color: def.color,
+        art: def.art,
+        icon: def.icon,
+      });
+    });
+
+    const seen = Object.create(null);
+    (appState.customTypes || []).forEach(function (type) {
+      const key = 'custom:' + type.id;
+      const entry = byType[key];
+      if (!entry || !entry.sessions) return;
+      seen[key] = true;
+      data.push({
+        key: key,
+        type: 'custom',
+        label: type.name || '自定义',
+        count: entry.sessions,
+        minutes: entry.minutes,
+        href: safeHref('sport.html?type=custom&id=' + encodeURIComponent(type.id)),
+        color: safeColor(type.color, 'var(--c-custom)'),
+        art: '',
+        icon: iconName(type.icon, 'star'),
+      });
+    });
+
+    const unknown = byType['custom:unknown'];
+    if (unknown && unknown.sessions) {
+      data.push({
+        key: 'custom:unknown',
+        type: 'custom',
+        label: '自定义',
+        count: unknown.sessions,
+        minutes: unknown.minutes,
+        href: safeHref('sport.html?type=custom'),
+        color: 'var(--c-custom)',
+        art: '',
+        icon: 'star',
+      });
+    }
+
+    return data;
+  }
+
+  function renderFrequency(model) {
+    const host = q('freq-tiles');
+    if (!host) return;
+
+    if (appState.tiles) {
+      appState.tiles.destroy();
+      appState.tiles = null;
+    }
+
+    if (!model.sessions.length) {
+      host.innerHTML = emptyState({
+        title: '还没有运动频次',
+        desc: '第一颗星，从今天开始。记一次，这里就有一块。',
+        action: { label: '记录一次', href: 'log.html' },
+        small: true,
+      });
+      return;
+    }
+
+    const periodLabel = appState.period === 'year' ? '今年' : '本月';
+    const data = frequencyData(model);
+    if (!data.length || !SL.Charts || typeof SL.Charts.tiles !== 'function') {
+      host.innerHTML = emptyState({
+        title: '这个区间还没有记录',
+        desc: '换个月看看，或者记一次新的训练。',
+        action: { label: '记录一次', href: 'log.html' },
+        small: true,
+      });
+      return;
+    }
+
+    appState.tiles = SL.Charts.tiles(host, {
+      data: data,
+      periodLabel: periodLabel,
+      aria: '运动频次，' + periodLabel + '，共 ' + data.length + ' 种运动，点方块打开专属页',
+    });
+  }
+
+  function syncPeriodButtons() {
+    qa('[data-period]').forEach(function (button) {
+      const on = button.getAttribute('data-period') === appState.period;
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /* ---------- 8. 训练建议 ---------- */
+  function renderTips(model) {
+    const body = q('tips-body');
+    const badge = q('tips-badge');
+    if (!body) return;
+
+    const enough = SL.Rules && SL.Rules.THRESHOLDS ? SL.Rules.THRESHOLDS.enoughSessions : 3;
+    if (model.sessions.length < enough) {
+      const needed = enough - model.sessions.length;
+      body.innerHTML = emptyState({
+        art: 'fortune',
+        title: '数据还不够',
+        desc: '再记 ' + needed + ' 次，就能看到你的训练建议。',
+        action: { label: '记录一次', href: 'log.html' },
+        small: true,
+      });
+      if (badge) badge.textContent = '还差 ' + needed + ' 次';
+      return;
+    }
+
+    const cards = SL.Rules
+      ? SL.Rules.build(Object.assign({}, appState.doc, { sessions: model.sessions }), {
+        today: model.today,
+        weekStartsOn: model.weekStartsOn,
+      }).slice(0, SL.Rules.MAX_CARDS || 3)
+      : [];
+
+    if (!cards.length) {
+      body.innerHTML = '<p class="tips__steady">最近没有需要提醒的，按自己的节奏练就好。</p>';
+      if (badge) badge.textContent = '暂无提醒';
+      return;
+    }
+
+    if (badge) badge.textContent = cards.length + ' 条';
+    body.innerHTML = '<div class="tips">' + cards.map(function (card) {
+      const level = ['warn', 'info', 'cheer'].indexOf(card.level) >= 0 ? card.level : 'info';
+      const cta = card.cta && card.cta.label
+        ? '<a class="tip__cta" href="' + esc(safeHref(card.cta.href)) + '">' + esc(card.cta.label) +
+          ' <span aria-hidden="true">→</span></a>'
+        : '';
+      return '<article class="tip" data-level="' + level + '">' +
+        '<span class="tip__icon" aria-hidden="true">' + icon(iconName(card.icon, 'sparkle')) + '</span>' +
+        '<div class="tip__body">' +
+          '<p class="tip__title">' + esc(card.title) + '</p>' +
+          '<p class="tip__reason">' + esc(card.reason) + '</p>' +
+          cta +
+        '</div>' +
+      '</article>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- 9. 最近记录 ---------- */
+  function recentTitle(session, info) {
+    let title = info.label;
+    const detail = session.detail;
+    const parts = detail && Array.isArray(detail.parts) ? detail.parts : [];
+    if (session.type === 'strength' && parts.length === 1) {
+      title += ' · ' + partLabel(parts[0]);
+    } else if (session.type === 'strength' && parts.length > 1) {
+      title += ' · ' + parts.length + ' 个部位';
+    }
+    return title;
+  }
+
+  function renderRecent(model) {
+    const host = q('recent-body');
+    const badge = q('recent-badge');
+    if (!host) return;
+
+    const total = model.sessions.length;
+    if (badge) badge.textContent = total ? '共 ' + total + ' 条' : '还没有记录';
+
+    if (!total) {
+      host.innerHTML = emptyState({
+        art: 'gift',
+        title: '星图还空着',
+        desc: '第一颗星，从今天开始。',
+        action: { label: '现在开始', href: 'log.html' },
+        small: true,
+      });
+      return;
+    }
+
+    const rows = model.sessions.slice(0, 4).map(function (session) {
+      const info = typeInfo(session.type, session.customTypeId);
+      const minutes = Number(session.durationMin) > 0 ? Number(session.durationMin) : 0;
+      const when = dateLabel(session.date, model.today) + (minutes ? ' · ' + SL.UI.fmt.dur(minutes) : '');
+      const perf = Number(session.performance);
+      const rated = isFinite(perf) && perf >= 1 && perf <= 5;
+      const perfText = rated ? SL.UI.fmt.stars(perf) : '—';
+      const perfLabel = rated ? '表现 ' + perf + ' 星' : '未评分';
+      return '<li><a class="recent__item" href="day.html?date=' + encodeURIComponent(session.date) + '">' +
+        '<span class="recent__mark" style="--dot:' + safeColor(info.color, 'var(--c-custom)') + '" aria-hidden="true">' +
+          icon(info.icon) + '</span>' +
+        '<span class="recent__body">' +
+          '<span class="recent__type">' + esc(recentTitle(session, info)) + '</span>' +
+          '<span class="recent__when">' + esc(when) + '</span>' +
+        '</span>' +
+        '<span class="recent__perf" data-empty="' + (rated ? 'false' : 'true') + '" aria-label="' + esc(perfLabel) + '">' +
+          perfText + '</span>' +
+      '</a></li>';
+    }).join('');
+
+    host.innerHTML = '<ul class="recent">' + rows + '</ul>';
+  }
+
+  /* ---------- 10. 示例数据提示 ---------- */
+  function renderDemo() {
+    const bar = q('demo-bar');
+    if (!bar) return;
+    const count = appState.demoCount;
+    if (!count) {
+      bar.hidden = true;
+      bar.innerHTML = '';
+      return;
+    }
+    bar.innerHTML = '<span><strong>示例数据</strong> · 这 ' + count + ' 条是演示记录，不是你的数据。</span>' +
+      '<button class="demo-bar__clear" type="button" data-action="demo-clear">清空示例</button>';
+    bar.hidden = false;
+  }
+
+  /* ---------- 11. 渲染总入口 ---------- */
+  function renderAll() {
+    const model = buildModel(appState);
+    appState.model = model;
+    renderWeek(model);
+    renderStats(model);
+    renderCalendar(model);
+    renderParts(model);
+    renderFrequency(model);
+    renderTips(model);
+    renderRecent(model);
+    renderDemo();
+    syncPeriodButtons();
+  }
+
+  /* ---------- 12. 事件 ---------- */
+  function closeDemoDialog() {
+    const dialog = q('demo-clear-dialog');
+    if (dialog && SL.UI && typeof SL.UI.closeDialog === 'function') SL.UI.closeDialog(dialog);
+    else if (dialog) dialog.removeAttribute('open');
+  }
+
+  function bindEvents() {
+    const prev = q('cal-prev');
+    const next = q('cal-next');
+    if (prev) prev.addEventListener('click', function () { shiftMonth(-1); });
+    if (next) next.addEventListener('click', function () { shiftMonth(1); });
+
+    qa('[data-period]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        const period = button.getAttribute('data-period') === 'year' ? 'year' : 'month';
+        if (period === appState.period) return;
+        appState.period = period;
+        syncPeriodButtons();
+        if (appState.model) renderFrequency(appState.model);
+      });
+    });
+
+    document.addEventListener('click', function (event) {
+      const trigger = event.target.closest ? event.target.closest('[data-action]') : null;
+      if (!trigger) return;
+      const action = trigger.getAttribute('data-action');
+      if (action === 'demo-clear') {
+        event.preventDefault();
+        const dialog = q('demo-clear-dialog');
+        if (dialog && SL.UI && typeof SL.UI.openDialog === 'function') SL.UI.openDialog(dialog);
+      } else if (action === 'demo-clear-cancel') {
+        event.preventDefault();
+        closeDemoDialog();
+      } else if (action === 'demo-clear-confirm') {
+        event.preventDefault();
+        if (!SL.Seed || typeof SL.Seed.clear !== 'function') {
+          if (SL.UI && SL.UI.toast) SL.UI.toast('示例数据暂时清不了，请刷新重试', { tone: 'warn' });
+          return;
+        }
+        try {
+          SL.Seed.clear();
+        } catch (err) {
+          if (SL.UI && SL.UI.toast) SL.UI.toast('清空失败：' + (err && err.message ? err.message : '存储不可用'), { tone: 'danger' });
+          return;
+        }
+        window.location.reload();
+      }
+    });
+  }
+
+  /* ---------- 13. 初始化 ---------- */
+  function init() {
+    if (appState) return appState;
+
+    const params = new URLSearchParams(window.location.search);
+    const emptyPreview = params.has('empty') && params.get('empty') !== '0';
+
+    if (!emptyPreview && SL.Seed && typeof SL.Seed.ensure === 'function') {
+      try {
+        SL.Seed.ensure();
+      } catch (err) {
+        if (window.console) window.console.warn('[starlog] 示例数据灌入失败：', err);
+      }
+    }
+
+    let raw;
+    try {
+      raw = SL.Store && typeof SL.Store.read === 'function' ? SL.Store.read() : SL.Store && SL.Store.defaults ? SL.Store.defaults() : null;
+    } catch (err) {
+      raw = null;
+    }
+    const parsed = parseDoc(raw);
+    const doc = parsed.doc;
+    const settings = parsed.settings;
+    const today = SL.Stats.todayYmd();
+    const weekStartsOn = settings.weekStartsOn === 0 ? 0 : 1;
+    const goalValue = Math.round(Number(settings.weeklyGoalCount));
+    const goal = isFinite(goalValue) && goalValue >= 1 && goalValue <= 7 ? goalValue : 4;
+    const minutesValue = Math.round(Number(settings.weeklyGoalMinutes));
+    const goalMinutes = isFinite(minutesValue) && minutesValue >= 0 ? minutesValue : 180;
+
+    appState = {
+      doc: doc,
+      settings: settings,
+      customs: parsed.customs,
+      sessions: emptyPreview ? [] : parsed.sessions
+        .filter(function (session) {
+          return session && /^\d{4}-\d{2}-\d{2}$/.test(String(session.date || '')) && session.date <= today;
+        })
+        .sort(compareSessions),
+      today: today,
+      emptyPreview: emptyPreview,
+      weekStartsOn: weekStartsOn,
+      goal: goal,
+      goalMinutes: goalMinutes,
+      month: today.slice(0, 7),
+      period: 'month',
+      demoCount: emptyPreview ? 0 : (SL.Seed && typeof SL.Seed.demoCount === 'function'
+        ? SL.Seed.demoCount(doc)
+        : parsed.sessions.filter(function (session) { return session.demo === true; }).length),
+      model: null,
+      calendar: null,
+      tiles: null,
+    };
+    appState.customTypes = Array.isArray(doc.customTypes) ? doc.customTypes : [];
+
+    bindEvents();
+    renderAll();
+
+    if (SL.Store && typeof SL.Store.onExternalChange === 'function') {
+      SL.Store.onExternalChange(function () {
+        if (!appState) return;
+        try {
+          const fresh = parseDoc(SL.Store.read());
+          appState.doc = fresh.doc;
+          appState.settings = fresh.settings;
+          appState.customs = fresh.customs;
+          appState.customTypes = Array.isArray(fresh.doc.customTypes) ? fresh.doc.customTypes : [];
+          const nextGoal = Math.round(Number(fresh.settings.weeklyGoalCount));
+          appState.goal = isFinite(nextGoal) && nextGoal >= 1 && nextGoal <= 7 ? nextGoal : 4;
+          const nextMinutes = Math.round(Number(fresh.settings.weeklyGoalMinutes));
+          appState.goalMinutes = isFinite(nextMinutes) && nextMinutes >= 0 ? nextMinutes : 180;
+          appState.weekStartsOn = fresh.settings.weekStartsOn === 0 ? 0 : 1;
+          appState.demoCount = appState.emptyPreview ? 0 : (SL.Seed && typeof SL.Seed.demoCount === 'function' ? SL.Seed.demoCount(fresh.doc) : 0);
+          appState.sessions = appState.emptyPreview ? [] : fresh.sessions
+            .filter(function (session) {
+              return session && /^\d{4}-\d{2}-\d{2}$/.test(String(session.date || '')) && session.date <= appState.today;
+            })
+            .sort(compareSessions);
+          renderAll();
+        } catch (err) {
+          if (window.console) window.console.warn('[starlog] 看板刷新失败：', err);
+        }
+      });
+    }
+
+    return appState;
+  }
+
+  SL.Index = {
+    version: VERSION,
+    init: init,
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>看板 · 星练 Starlog</title>
-  <meta name="description" content="星练 Starlog：记录每一次训练，练一次，亮一颗星。">
+  <meta name="description" content="星练 Starlog 看板：本周星图、训练日历、力量部位、运动频次和训练建议，练一次，亮一颗星。">
   <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/tokens.css">
@@ -20,6 +20,8 @@
       <header id="sl-topbar" class="topbar"></header>
 
       <main id="main" class="main">
+        <div id="demo-bar" class="demo-bar" hidden></div>
+
         <section class="hero">
           <p class="page-head__eyebrow">
             <span class="eyebrow-brand">星练</span>
@@ -29,7 +31,7 @@
 
           <div class="hero__body">
             <div class="hero__copy">
-              <h1 class="page-head__title">点亮<span class="hl">第一颗星</span></h1>
+              <h1 class="page-head__title">今天练点什么？</h1>
               <p class="hero__sub">练一次，亮一颗星。八周后，这里会有你自己的曲线。</p>
             </div>
 
@@ -42,11 +44,11 @@
           </div>
         </section>
 
-        <section class="card sticker week" aria-labelledby="week-title">
+        <section id="week-card" class="card sticker week" aria-labelledby="week-title">
           <div class="week__head">
             <div>
-              <h2 class="card__title" id="week-title"><span data-icon="star"></span>本周目标</h2>
-              <p class="card__hint">周一至周日，练一天亮一颗</p>
+              <h2 class="card__title" id="week-title"><span data-icon="target"></span>本周星图</h2>
+              <p class="card__hint">练一次，亮一颗星 · <span class="badge">从本周开始</span></p>
             </div>
             <p class="week__count">0 <span>/ 4 次</span></p>
           </div>
@@ -65,12 +67,12 @@
             <span style="width: 0%"></span>
           </div>
           <div class="week__foot">
-            <p class="card__hint">本周还没有记录。第一次训练就会点亮第一颗星。</p>
-            <span class="week__art" data-art="dreamcatcher" data-size="sm"></span>
+            <p class="card__hint">本周还没有记录。第一次训练，就会点亮第一颗星。</p>
+            <span class="week__art" data-art="dreamcatcher" data-size="sm" aria-hidden="true"></span>
           </div>
         </section>
 
-        <section class="grid grid--stats" aria-label="本周概览">
+        <div id="stats" class="grid grid--stats" aria-label="本周概览">
           <article class="card stat">
             <p class="stat__label"><span data-icon="list"></span>本周训练</p>
             <p class="stat__value">0<span class="stat__unit">次</span></p>
@@ -82,41 +84,81 @@
             <p class="stat__meta">目标 180 分钟</p>
           </article>
           <article class="card stat">
-            <p class="stat__label"><span data-icon="sparkle"></span>连续训练</p>
+            <p class="stat__label"><span data-icon="flame"></span>连续训练</p>
             <p class="stat__value">0<span class="stat__unit">周</span></p>
-            <p class="stat__meta">每周至少一次</p>
+            <p class="stat__meta">每周至少练一次</p>
           </article>
           <article class="card stat">
             <p class="stat__label"><span data-icon="star"></span>平均表现</p>
-            <p class="stat__value">—<span class="stat__unit">星</span></p>
-            <p class="stat__meta">1 到 5 星自评</p>
+            <p class="stat__value">—</p>
+            <p class="stat__meta">近 30 天 · 暂无评分</p>
           </article>
+        </div>
+
+        <div class="dash">
+          <section class="card card--fill dash__cal" aria-labelledby="cal-title">
+            <div class="card__head">
+              <div>
+                <h2 class="card__title" id="cal-title"><span data-icon="calendar"></span>训练日历</h2>
+                <p class="card__hint">点一天看当天记录</p>
+              </div>
+              <div class="cal-nav" role="group" aria-label="切换月份">
+                <button class="cal-nav__btn" id="cal-prev" type="button" aria-label="上个月"><span data-icon="chevron-left"></span></button>
+                <span class="cal-nav__label" id="cal-month" aria-live="polite">—</span>
+                <button class="cal-nav__btn" id="cal-next" type="button" aria-label="下个月"><span data-icon="chevron-right"></span></button>
+              </div>
+            </div>
+            <p class="cal__summary" id="cal-summary">—</p>
+            <div id="calendar"></div>
+          </section>
+
+          <section class="card card--fill" aria-labelledby="parts-title">
+            <div class="card__head">
+              <div>
+                <h2 class="card__title" id="parts-title"><span data-icon="dumbbell"></span>力量部位</h2>
+                <p class="card__hint">按训练次数，条形越长越常练</p>
+              </div>
+              <span class="badge">近 30 天</span>
+            </div>
+            <div id="parts-body"></div>
+          </section>
+        </div>
+
+        <section class="card freq" aria-labelledby="freq-title">
+          <div class="card__head">
+            <div>
+              <h2 class="card__title" id="freq-title"><span data-icon="chart"></span>运动频次</h2>
+              <p class="card__hint">点方块进专属页；悬停看时长，触屏两行都显示。</p>
+            </div>
+            <div class="seg" role="group" aria-label="选择统计区间">
+              <button class="seg__btn" type="button" data-period="month" aria-pressed="true">本月</button>
+              <button class="seg__btn" type="button" data-period="year" aria-pressed="false">今年</button>
+            </div>
+          </div>
+          <div id="freq-tiles"></div>
         </section>
 
         <div class="grid grid--2">
           <section class="card card--fill" aria-labelledby="tips-title">
             <div class="card__head">
-              <h2 class="card__title" id="tips-title"><span data-icon="sparkle"></span>训练建议</h2>
-              <span class="badge">记录 3 次后出现</span>
+              <div>
+                <h2 class="card__title" id="tips-title"><span data-icon="sparkle"></span>训练建议</h2>
+                <p class="card__hint">每条都带数字和理由</p>
+              </div>
+              <span class="badge" id="tips-badge">—</span>
             </div>
-            <div class="empty empty--sm">
-              <div class="empty__art" data-art="fortune" data-size="sm"></div>
-              <p class="empty__title">建议还在等你的数据</p>
-              <p class="empty__desc">记录 3 次之后，这里会给出只属于你的建议：练得够不够、哪个部位落下了。</p>
-            </div>
+            <div id="tips-body"></div>
           </section>
 
           <section class="card card--fill" aria-labelledby="recent-title">
             <div class="card__head">
-              <h2 class="card__title" id="recent-title"><span data-icon="list"></span>最近记录</h2>
+              <div>
+                <h2 class="card__title" id="recent-title"><span data-icon="list"></span>最近记录</h2>
+                <p class="card__hint" id="recent-badge">—</p>
+              </div>
               <a class="link" href="log.html">去记录</a>
             </div>
-            <div class="empty empty--sm">
-              <div class="empty__art" data-art="gift" data-size="sm"></div>
-              <p class="empty__title">星图还空着</p>
-              <p class="empty__desc">第一颗星，从今天开始。</p>
-              <p class="empty__action"><a class="link" href="log.html">现在开始 →</a></p>
-            </div>
+            <div id="recent-body"></div>
           </section>
         </div>
       </main>
@@ -127,6 +169,24 @@
   <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
+  <dialog id="demo-clear-dialog" aria-labelledby="demo-clear-title">
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="demo-clear-title">清空示例数据？</h2>
+      <button class="icon-btn" type="button" data-action="demo-clear-cancel" aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <p class="dialog__body">这会删掉所有演示记录和示例自定义类型，不会动你自己记录的。清空后看板回到空状态，刷新也不会再自动生成。</p>
+    <div class="dialog__foot">
+      <button class="btn btn--ghost" type="button" data-action="demo-clear-cancel">再想想</button>
+      <button class="btn btn--primary" type="button" data-action="demo-clear-confirm">清空示例</button>
+    </div>
+  </dialog>
+
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/stats.js"></script>
+  <script defer src="assets/rules.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/charts.js"></script>
+  <script defer src="assets/seed.js"></script>
+  <script defer src="assets/page-index.js"></script>
 </body>
 </html>

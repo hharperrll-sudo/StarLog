@@ -1,6 +1,6 @@
 /* ==========================================================================
    星练 Starlog · 图表基础件（SL.Charts）
-   负责：折线 / 条形 / 柱状 / 环形四种 SVG 图 + 日历星图（HTML 网格），手写，零依赖。
+   负责：折线 / 条形 / 柱状 / 环形四种 SVG 图 + 日历星图 + 运动频次方块，手写，零依赖。
    被谁用：page-index.js（Phase 8 看板）、page-sport.js（Phase 14/15 专属页）、
            charts.html（画廊）、_selftest.html 与 sgcheck.html 的 D 段自测
 
@@ -13,7 +13,7 @@
    - 单点：只画点 + 数值标签，不画线（避免 path 的 d 出 NaN）。
    - 数值轴留 8% 顶部余量，刻度取整数优先；数字用 tabular-nums。
    - 每个 <svg> 带 role="img" 与 aria-label；tooltip 全站共用一个 #sl-tooltip。
-   - 日历（calendar）是唯一例外：HTML 网格 + 每天一个 <a>，详情见第 10 节。
+   - 日历（calendar）与频次方块（tiles）是 HTML 结构，详情见第 10 / 10.5 节。
 
    三个实现取舍：
    1. 颜色走 CSS 变量（--gold / --c-swim …），不把十六进制写死进 JS ——
@@ -27,7 +27,7 @@
   const SL = (window.SL = window.SL || {});
   const NS = 'http://www.w3.org/2000/svg';
 
-  const CHART_VERSION = '0.2.0';
+  const CHART_VERSION = '0.3.0';
   const MIN_WIDTH_DELTA = 8; // 宽度变化不超过 8px 不重绘（避免抖动）
   const TOOLTIP_ID = 'sl-tooltip';
 
@@ -886,6 +886,196 @@
     };
   }
 
+  /* ---------- 10.5 运动频次方块（tiles） ---------- */
+  /* 只负责布局与翻面：外观（纹样、颜色、动效）在 app.css 的 .tile 里按 data-type 定制。
+     次数与时长都写进 DOM（两块 .tile__face），桌面 hover / focus 用 CSS 翻面，
+     触屏（hover: none）两行常显 —— 不靠 JS 判断设备。 */
+  const TILE_COLORS = {
+    strength: 'var(--c-strength)',
+    incline: 'var(--c-incline)',
+    swim: 'var(--c-swim)',
+    run: 'var(--c-run)',
+    yoga: 'var(--c-custom)',
+    custom: 'var(--c-custom)',
+  };
+
+  function tileColor(item) {
+    if (item && item.color) return String(item.color);
+    const type = item && item.type ? String(item.type) : 'custom';
+    return TILE_COLORS[type] || TILE_COLORS.custom;
+  }
+
+  function tileCount(item) {
+    const n = Math.round(num(item && item.count));
+    return n > 0 ? n : 0;
+  }
+
+  function tileDuration(item) {
+    const total = Math.max(0, Math.round(num(item && item.minutes)));
+    if (total < 60) {
+      return { value: String(total), unit: '分', full: total + ' 分钟' };
+    }
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    return {
+      value: String(+((total / 60).toFixed(1))),
+      unit: 'h',
+      full: m ? h + ' 小时 ' + m + ' 分钟' : h + ' 小时',
+    };
+  }
+
+  function normalizeTileItem(item, index) {
+    const source = item && typeof item === 'object' ? item : {};
+    const type = source.type ? String(source.type) : 'custom';
+    const label = source.label ? String(source.label) : '运动';
+    return {
+      key: source.key ? String(source.key) : 'tile-' + index,
+      type: type,
+      label: label,
+      count: tileCount(source),
+      minutes: Math.max(0, Math.round(num(source.minutes))),
+      href: source.href ? String(source.href) : '#',
+      color: tileColor({ type: type, color: source.color }),
+      art: source.art ? String(source.art) : '',
+      icon: source.icon ? String(source.icon) : '',
+      periodLabel: source.periodLabel ? String(source.periodLabel) : '',
+    };
+  }
+
+  function normalizeTilesOptions(options) {
+    const opts = options || {};
+    const data = Array.isArray(opts.data)
+      ? opts.data.filter(Boolean).map(normalizeTileItem)
+      : [];
+    return {
+      data: data,
+      periodLabel: opts.periodLabel ? String(opts.periodLabel) : '',
+      aria: opts.aria ? String(opts.aria) : '',
+    };
+  }
+
+  function tileDurationLabel(item) {
+    return tileDuration(item).full;
+  }
+
+  function renderTiles(state) {
+    const el = state.el;
+    const opts = state.options;
+    el.textContent = '';
+
+    if (!opts.data.length) {
+      el.setAttribute('data-empty', 'true');
+      el.removeAttribute('data-chart');
+      el.removeAttribute('role');
+      el.removeAttribute('aria-label');
+      return;
+    }
+
+    el.removeAttribute('data-empty');
+    el.setAttribute('data-chart', 'tiles');
+    el.setAttribute('role', 'group');
+    el.setAttribute(
+      'aria-label',
+      opts.aria || '运动频次方块，共 ' + opts.data.length + ' 种运动' + (opts.periodLabel ? '，' + opts.periodLabel : '')
+    );
+
+    const list = calEl('ul', 'tiles');
+    opts.data.forEach(function (item) {
+      const li = calEl('li', 'tiles__item');
+      const link = calEl('a', 'tile');
+      link.href = item.href;
+      link.setAttribute('data-type', item.type);
+      link.setAttribute('data-key', item.key);
+      link.style.setProperty('--tile-color', item.color);
+      link.setAttribute(
+        'aria-label',
+        item.label + '，' + (item.periodLabel || opts.periodLabel || '') + ' ' + item.count + ' 次，共 ' +
+          tileDurationLabel(item) + '，打开' + item.label + '专属页'
+      );
+
+      const visual = calEl('span', 'tile__visual');
+      visual.setAttribute('aria-hidden', 'true');
+      const artPath = item.art && SL.UI && SL.UI.ART ? SL.UI.ART[item.art] : '';
+      if (artPath) {
+        const img = document.createElement('img');
+        img.className = 'tile__art art';
+        img.src = artPath;
+        img.alt = '';
+        img.decoding = 'async';
+        img.setAttribute('data-art', item.art);
+        visual.appendChild(img);
+      } else {
+        const iconBox = calEl('span', 'tile__icon');
+        if (SL.UI && typeof SL.UI.icon === 'function' && item.icon) {
+          iconBox.innerHTML = SL.UI.icon(item.icon);
+        }
+        if (!iconBox.firstChild) iconBox.textContent = item.label.slice(0, 1);
+        visual.appendChild(iconBox);
+      }
+      link.appendChild(visual);
+
+      const flip = calEl('span', 'tile__flip');
+      const dur = tileDuration(item);
+
+      const countFace = calEl('span', 'tile__face tile__face--count');
+      countFace.appendChild(calEl('b', 'tile__num', String(item.count)));
+      countFace.appendChild(calEl('span', 'tile__unit', '次'));
+      flip.appendChild(countFace);
+
+      const timeFace = calEl('span', 'tile__face tile__face--time');
+      timeFace.appendChild(calEl('b', 'tile__num', dur.value));
+      timeFace.appendChild(calEl('span', 'tile__unit', dur.unit));
+      flip.appendChild(timeFace);
+
+      link.appendChild(flip);
+      link.appendChild(calEl('span', 'tile__label', item.label));
+      li.appendChild(link);
+      list.appendChild(li);
+    });
+
+    el.appendChild(list);
+    if (SL.UI && typeof SL.UI.hydrateArt === 'function') SL.UI.hydrateArt(el);
+  }
+
+  function createTiles(el, options) {
+    if (!el || typeof el.appendChild !== 'function') {
+      if (window.console) window.console.warn('[starlog] 频次方块缺少容器，忽略');
+      return noopHandle(el);
+    }
+
+    const state = { el: el, options: normalizeTilesOptions(options), disposed: false };
+
+    function paint() {
+      if (state.disposed) return;
+      renderTiles(state);
+    }
+
+    paint();
+
+    return {
+      el: el,
+      get options() {
+        return state.options;
+      },
+      update: function (next) {
+        if (state.disposed || !next) return;
+        state.options = normalizeTilesOptions(
+          Array.isArray(next) ? Object.assign({}, state.options, { data: next }) : Object.assign({}, state.options, next)
+        );
+        paint();
+      },
+      destroy: function () {
+        if (state.disposed) return;
+        state.disposed = true;
+        el.textContent = '';
+        el.removeAttribute('data-chart');
+        el.removeAttribute('data-empty');
+        el.removeAttribute('role');
+        el.removeAttribute('aria-label');
+      },
+    };
+  }
+
   /* ---------- 11. 工厂 ---------- */
   const RENDERERS = { line: renderLine, bars: renderBars, columns: renderColumns, donut: renderDonut };
 
@@ -1002,6 +1192,9 @@
     },
     calendar: function (el, options) {
       return createCalendar(el, options);
+    },
+    tiles: function (el, options) {
+      return createTiles(el, options);
     },
     hideTooltip: hideTip,
   };
