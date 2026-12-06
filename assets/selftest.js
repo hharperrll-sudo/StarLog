@@ -474,6 +474,41 @@
     if (stage && !stage.childElementCount) stage.parentNode.removeChild(stage);
   }
 
+  /* 记录页表单的最小 DOM：字段名和 log.html 一致，但不依赖整页 */
+  function logFormHost() {
+    const form = document.createElement('form');
+    form.innerHTML = [
+      '<button type="button" class="chip is-active" data-type="strength" aria-pressed="true">力量</button>',
+      '<button type="button" class="chip" data-type="run" aria-pressed="false">跑步</button>',
+      '<input data-field="date">',
+      '<input data-field="startTime">',
+      '<input data-field="durationMin">',
+      '<input data-field="calories">',
+      '<input data-field="avgHr">',
+      '<input data-field="maxHr">',
+      '<textarea data-field="note"></textarea>',
+      '<div data-field="performance" data-value="3">',
+      '<button type="button" class="perf-btn" data-perf="1" aria-checked="false" tabindex="-1"></button>',
+      '<button type="button" class="perf-btn" data-perf="2" aria-checked="false" tabindex="-1"></button>',
+      '<button type="button" class="perf-btn is-on" data-perf="3" aria-checked="true" tabindex="0"></button>',
+      '<button type="button" class="perf-btn" data-perf="4" aria-checked="false" tabindex="-1"></button>',
+      '<button type="button" class="perf-btn" data-perf="5" aria-checked="false" tabindex="-1"></button>',
+      '<span data-perf-label></span>',
+      '</div>',
+      '<span data-error-for="date" hidden></span>',
+      '<span data-error-for="startTime" hidden></span>',
+      '<span data-error-for="durationMin" hidden></span>',
+      '<span data-error-for="calories" hidden></span>',
+      '<span data-error-for="avgHr" hidden></span>',
+      '<span data-error-for="maxHr" hidden></span>',
+      '<span data-error-for="performance" hidden></span>',
+      '<span data-error-for="note" hidden></span>',
+      '<p data-log-status hidden></p>',
+    ].join('');
+    document.body.appendChild(form);
+    return form;
+  }
+
   function waitFor(predicate, timeout) {
     const limit = Date.now() + (timeout || 1000);
     return new Promise(function (resolve) {
@@ -2905,6 +2940,118 @@
         } finally {
           dropHost(host);
         }
+      });
+    });
+
+    /* ===== D 段 · 记录页（Phase 9） ===== */
+    group('D10 · 记录页：参数白名单、校验、表单读写与保存', function () {
+      test('readParams 只认三个回跳目标，非法 ref / date 回落', function () {
+        eq(SL.Log.safeRef('index.html'), 'index.html', 'index.html 合法');
+        eq(SL.Log.safeRef('sport.html?type=run'), 'sport.html?type=run', 'sport + query 合法');
+        eq(SL.Log.safeRef('day.html?date=2026-12-07#top'), 'day.html?date=2026-12-07#top', 'day + hash 合法');
+        eq(SL.Log.safeRef('https://evil.example/'), null, '外站不合法');
+        eq(SL.Log.safeRef('//evil.example/'), null, '协议相对不合法');
+        eq(SL.Log.safeRef('index.html/../../evil'), null, '路径穿越不合法');
+        eq(SL.Log.safeRef('log.html'), null, '记录页自己不在白名单');
+
+        const ok = SL.Log.readParams('?type=run&date=2026-12-03&ref=' + encodeURIComponent('sport.html?type=run'));
+        eq(ok.type, 'run', 'type 原样带回');
+        eq(ok.date, '2026-12-03', '合法 date 保留');
+        eq(ok.ref, 'sport.html?type=run', '合法 ref 保留');
+
+        const bad = SL.Log.readParams('?date=2026-02-30&ref=' + encodeURIComponent('https://evil.example/'));
+        eq(bad.date, '', '不存在的日期丢掉');
+        eq(bad.ref, 'index.html', '非法 ref 回落首页');
+      });
+
+      test('validate：必填、未来日期、时长 / 心率 / 热量 / 表现边界', function () {
+        const base = {
+          type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+          calories: null, avgHr: null, maxHr: null, performance: 4, note: '',
+        };
+        const today = { today: '2026-12-07' };
+        eq(SL.Log.validate(base, today).ok, true, '基准值通过');
+
+        const missing = Object.assign({}, base, { date: '', startTime: '', durationMin: null, performance: 0 });
+        const m = SL.Log.validate(missing, today);
+        eq(m.ok, false, '空必填不通过');
+        assert(!!m.errors.date && !!m.errors.startTime && !!m.errors.durationMin && !!m.errors.performance, '四个必填都报错');
+        eq(m.first, 'date', '第一处错误按字段顺序');
+
+        eq(!!SL.Log.validate(Object.assign({}, base, { date: '2026-12-08' }), today).errors.date, true, '未来日期被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { date: '2026-02-30' }), today).errors.date, true, '不存在的日期被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { startTime: '9:30' }), today).errors.startTime, true, '时间格式被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { durationMin: 0 }), today).errors.durationMin, true, '0 分钟被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { durationMin: 1441 }), today).errors.durationMin, true, '超过 1440 被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { durationMin: 1.5 }), today).errors.durationMin, true, '小数分钟被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { calories: -1 }), today).errors.calories, true, '负热量被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { avgHr: 29 }), today).errors.avgHr, true, '心率下限被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { maxHr: 251 }), today).errors.maxHr, true, '心率上限被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { avgHr: 150, maxHr: 140 }), today).errors.maxHr, true, '心率倒挂被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { performance: 6 }), today).errors.performance, true, '星级上限被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { note: '星'.repeat(2001) }), today).errors.note, true, '备注超长被拦');
+      });
+
+      test('fillForm / readForm 往返：类型、数字、可选空值、星级文字', function () {
+        const form = logFormHost();
+        try {
+          SL.Log.fillForm(form, {
+            type: 'strength', date: '2026-12-02', startTime: '19:30', durationMin: 60,
+            calories: 0, avgHr: 120, maxHr: 150, performance: 4, note: '背部状态好',
+          });
+          const values = SL.Log.readForm(form);
+          eq(values.type, 'strength', '类型读回');
+          eq(values.date, '2026-12-02', '日期读回');
+          eq(values.startTime, '19:30', '时间读回');
+          eq(values.durationMin, 60, '时长是数字');
+          eq(values.calories, 0, '0 热量保留，不当作空');
+          eq(values.avgHr, 120, '平均心率读回');
+          eq(values.maxHr, 150, '最高心率读回');
+          eq(values.performance, 4, '星级读回');
+          eq(values.note, '背部状态好', '备注读回');
+          eq(form.querySelector('[data-field="performance"]').getAttribute('data-value'), '4', '星级写入 data-value');
+          eq(form.querySelector('.perf-btn[data-perf="4"]').getAttribute('aria-checked'), 'true', '第 4 颗星选中');
+          eq(form.querySelector('.perf-btn[data-perf="3"]').getAttribute('aria-checked'), 'false', '旧星取消');
+          eq(form.querySelector('[data-perf-label]').textContent, '很好', '星级文字跟着走');
+
+          SL.Log.fillForm(form, { type: 'strength', performance: 3 });
+          const blank = SL.Log.readForm(form);
+          eq(blank.durationMin, null, '空数字读成 null');
+          eq(blank.calories, null, '空热量读成 null');
+          eq(blank.avgHr, null, '空心率读成 null');
+          eq(blank.note, '', '空备注读成空串');
+        } finally {
+          dropHost(form);
+        }
+      });
+
+      test('保存新建 / 编辑：id、updatedAt、createdAt 与空详情', function () {
+        withStore({}, function () {
+          const values = {
+            type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+            calories: null, avgHr: 120, maxHr: 150, performance: 4, note: '第一次',
+          };
+          const created = SL.Log.save(values, '');
+          assert(!!created.id, '新建有 id');
+          eq(created.type, 'strength', '类型写对');
+          eq(created.durationMin, 45, '时长写对');
+          eq(created.performance, 4, '表现写对');
+          eq(created.note, '第一次', '备注写对');
+          deepEq(created.detail, { parts: [], exercises: [] }, '力量详情默认空结构');
+          eq(SL.Store.getSession(created.id).id, created.id, '能从 Store 读回');
+
+          const updated = SL.Log.save(Object.assign({}, values, { durationMin: 50, performance: 5 }, { note: '第二次' }), created.id);
+          eq(updated.id, created.id, '编辑不换 id');
+          eq(updated.createdAt, created.createdAt, 'createdAt 不变');
+          assert(updated.updatedAt >= created.updatedAt, 'updatedAt 不倒退');
+          eq(SL.Store.getSession(created.id).durationMin, 50, 'Store 里是新时长');
+          eq(SL.Store.getSession(created.id).performance, 5, 'Store 里是新表现');
+          eq(SL.Store.read().sessions.length, 1, '编辑不新增记录');
+
+          throws(function () {
+            SL.Log.save(values, 's_missing');
+          }, 'Error', '编辑不存在的 id 抛错');
+        });
       });
     });
   }

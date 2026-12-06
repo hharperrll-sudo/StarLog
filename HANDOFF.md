@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-06。**Phase 1 已由用户验收通过（done）**；**Phase 2 / 3 / 4 / 5 / 6 / 7 已实现并自测通过，等用户确认**。
+> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–9 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.html` 两个日历样例 + D 段扩到 D6–D8，全站自测合计 **142 条用例 / 1381 条断言全绿**，`check_design` 0 问题。
-下一阶段是 **Phase 8 · 首页看板**（接 `seed.js` + `charts.js` + `rules.js` 拼首页），开始前等用户发话。
+Phase 9 完成：`SL.Log`（记录页骨架）+ `log.html` 正式表单 + `app.css` 第 25 节 + D10 4 条用例；全站自测合计 **150 条用例 / 1489 条断言全绿**，记录页三尺寸 `check_design` 0 问题。
+下一阶段是 **Phase 10 · 力量编辑器**（只加力量分支，不动通用字段），开始前等用户发话。
 
 ## 已完成
 
@@ -17,10 +17,12 @@ Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.h
 | 示例数据 `SL.Seed` | `assets/seed.js` | ✅ Phase 5 |
 | 图表基础件 `SL.Charts` | `assets/charts.js` | ✅ Phase 6 |
 | 日历星图 `SL.Charts.calendar` | `assets/charts.js` + `assets/app.css` 第 23 节 | ✅ Phase 7 |
-| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–7 |
+| 首页看板 `SL.Index` | `assets/page-index.js` + `assets/app.css` 第 24 节 | ✅ Phase 8 |
+| 记录页骨架 `SL.Log` | `assets/page-log.js` + `assets/app.css` 第 25 节 | ✅ Phase 9 |
+| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–9 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
-| 图表演廊（10 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 / 7 |
+| 图表演廊（11 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 / 7 / 8 |
 | 浅色设计变量 | `assets/tokens.css` | ✅ Phase 1 |
 | 浅色化 + `.art` 图组件 | `assets/app.css`（含 21.5 自测样式节） | ✅ |
 | `SL.UI.ART` / `art()` / `starFace` | `assets/ui.js` | ✅ Phase 1 |
@@ -33,7 +35,7 @@ Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.h
 ## Phase 2 交付细节（Phase 5 起会直接用）
 
 - 存储键 `starlog.v1`；`SL.Store.available`（getter）与 `SL.Store.recovered`（getter）是页面要看的两个状态。
-- 页面脚本加载顺序（Phase 8/9 起）：`store.js` → `stats.js` → `rules.js` → `ui.js` → `charts.js` → `seed.js` → `page-*.js`。
+- 页面脚本加载顺序：首页 `store → stats → rules → ui → charts → seed → page-index`；记录页 `store → ui → page-log`。
 - 读写 API：`read()` / `write(doc)` / `engine.read()` / `engine.write(doc)`（Promise，给云同步留的接缝）。
 - CRUD：`addSession` / `updateSession` / `removeSession` / `getSession` / `updateSettings`；
   `addCustomType` / `updateCustomType` / `archiveCustomType` / `removeCustomType(id, {force})` / `getCustomType`。
@@ -67,7 +69,7 @@ Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.h
 - 空数组：容器清空并置 `data-empty="true"`，页面自己画空状态；`update()` 有数据后自动恢复。
 - 颜色只用 tokens（`--gold` / `--c-strength` / `--c-swim` / `--c-run` / `--c-incline` / `--c-custom`）；`SL.Charts.colorAt(i)` 轮色。
 - 画廊文件名是 `charts.html`：设计台量不到下划线开头的页面（`_selftest.html` 也是这个原因才有 `sgcheck.html`），`_charts.html` 只保留成跳转别名。
-- 改 `charts.js` 后先看 `charts.html`（10 个样例）与 `sgcheck.html` 的 D 段（现在 21 条用例）。
+- 改 `charts.js` 后先看 `charts.html`（11 个样例）与 `sgcheck.html` 的 D 段（现在 29 条用例）。
 
 ## Phase 7 交付细节（Phase 8 看板会直接用）
 
@@ -78,7 +80,29 @@ Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.h
 - 月份有效但没记录也照常画网格（「这个月没练」本身是信息）；`data-empty` 只表示 `month` 非法（例如 `2026-13`）。
 - 颜色：页面可传 `color`，不传按 `type` 走 tokens（`--c-strength|incline|swim|run|custom`）；`label` 不传按类型默认中文名（力量 / 爬坡 / 游泳 / 跑步 / 自定义）。
 - 画廊里的「今天」钉死在 2026-01-18，只是样例；真实页面从 `SL.UI.todayYmd()` 传。
-- 改 `charts.js` 后先看 `charts.html` 与 `sgcheck.html` 的 D 段（D1–D8）；日历格子的点与 `+N` 在 390 下刚好放得下，别把 `+N` 换回普通字体（全角 `+` 会挤出去）。
+- 改 `charts.js` 后先看 `charts.html` 与 `sgcheck.html` 的 D 段（D1–D9）；日历格子的点与 `+N` 在 390 下刚好放得下，别把 `+N` 换回普通字体（全角 `+` 会挤出去）。
+
+## Phase 8 交付细节（Phase 16 会复用）
+
+- 入口：`page-index.js`（`SL.Index`），加载顺序 `store → stats → rules → ui → charts → seed → page-index`；只读数据，不写记录。
+- 首访：`SL.Seed.ensure()`；`?empty=1` 只读预览（不灌示例、隐藏示例条），保存 / 清空示例后 `Store.onExternalChange` 重绘。
+- 页面结构：本周 7 星 + 目标进度、4 张统计卡、日历卡（`SL.Charts.calendar`）、6 部位条、频次方块（`SL.Charts.tiles`，本月 / 今年，hover 翻时长，触屏双行，点击进 `sport.html?type=`）、建议卡（最多 3）、最近 8 条（点进 `day.html?date=`）、示例数据条（`?empty` 时隐藏）。
+- 方块：`SL.Charts.tiles(el, { data:[{ type,label,count,minutes,art,icon,color,key,href }], periodLabel })`；次数面 + 时长面同时在 DOM，CSS 翻转；0 次内置类型由页面补占位，自定义类型只在当前区间有记录时出卡。
+- `charts.html` 新增频次方块样例（含 0 次、自定义类型）；D 段 D9 4 条用例测 tiles。
+- `app.css` 第 24 节；`tokens.css` 新增 `--gold-strong`（深金文本，解决 badge / 星星 / 激活 chip 对比度）。
+- 验证：`sgcheck` **146 / 146（1430 断言）**；index 默认与 `?empty=1` × 390/834/1440、charts / sgcheck / 五页共 8 屏 × 3 尺寸 `check_design` 0 问题。
+
+## Phase 9 交付细节（Phase 10 起会改）
+
+- 入口：`page-log.js`（`SL.Log`），加载顺序 `store → ui → page-log`（不需要 stats / rules / charts / seed）。
+- URL 参数：`id` / `type` / `date` / `ref`；`REF_PATTERN=/^(?:index|sport|day)\.html(?:[?#][^"'\s\\]*)?$/`，非法 `ref` 回退 `index.html`，不跳外站；未知 `type` 回退力量，已知非力量显示空态；`id` 优先编辑，找不到显示「这条记录不在了」。
+- 表单：字段全部有 `data-field`（type / date / startTime / durationMin / calories / avgHr / maxHr / performance / note）；类型 chips 只有力量可用；日期默认今天、开始时间默认当前、表现默认 3 星；校验就地显示在字段下，错误汇总在表单内；`fillForm` / `readForm` 对称，`readForm` 返回纯对象（空数字 `null`、0 热量保留）。
+- 保存：`SL.Store.addSession` / `updateSession`，成功后 toast + 480ms 跳 `ref || index.html`；编辑保留 `id` / `createdAt`，`updatedAt` 由 store 推进；`detail` 先给空结构，力量细节留 Phase 10。
+- 编辑模式：标题改「编辑这次训练」，卡头 badge 改「编辑中」，按钮「保存修改」；取消回 `ref || index.html`。
+- 空态：`#log-empty` 用静态 `assets/star/letter.png`（eager）+「今天练点什么？」，不假设训练时间；`?type=run` 与 `?id=missing` 两种文案 / CTA 不同。
+- 样式：`app.css` 第 25 节；390 单列、类型 chips 两列；>=720 三列；560–959 贴士卡左图右文；>=960 表单 + sticky 侧栏；对比度用 `--gold-strong`。
+- 验证：`sgcheck` **150 / 150（1489 断言）**，D10 4 条；`check_design` 记录页 + 两个空态 × 390/834/1440 0 问题。
+- 已知边界：当天页仍是 Phase 16 占位；记录已进 Store、首页同步，Phase 16 打开即读。真实浏览器里的「点击保存」没有自动化脚本，D10 覆盖纯逻辑与 `addSession/updateSession`。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
 
@@ -87,19 +111,19 @@ Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.h
 - 确定性：`mulberry32` + 固定 `SEED`，id 是 `demo_<序号>_<类型>`，`createdAt`/`updatedAt` 由 `date + startTime` 反推 —— 同一个 `today` 两次 `build` 的 JSON 逐字一致（S 段断言）。
 - 首访语义：`settings.demoCleared` 为真、或 `sessions` 非空时**不灌**；`ensure` 是幂等的，重复调不会翻倍。
 - 清除语义：`clear()` 只删 `demo: true` 的记录；示例自定义类型（带 `demo: true`）在没有记录引用时一起删；用户自己的类型（无 demo 标记）永远不动；`settings` 只改 `demoCleared`。
-- 本 phase **不接页面**：五个用户页面仍然只加载 `ui.js`；`seed.js` 目前只挂进 `_selftest.html` / `sgcheck.html`，首访调用留给 Phase 8。
+- 本 phase 当时不接页面；Phase 8 起 `index.html` 已接 `seed.js`（`SL.Seed.ensure()`），其余四页仍不加载 seed。
 - 改 `seed.js` 后先看 `sgcheck.html` 的 S 段（23 条用例 / 756 条断言）。
 
 
 ## 下一步
 
-1. **等待**：用户确认 Phase 7 后再开 Phase 8（首页看板）。
-2. Phase 8 要点：`index.html` 接 `SL.Seed.ensure()` + `SL.Charts`（日历卡 + 折线 + 频次方块）+ `SL.Rules` 建议卡；`?empty=1` 空状态与示例数据提示条；方块复用 `SL.ART`。
-3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；不要把示例数据写进自测 fixture。
+1. **等待**：用户确认 Phase 9 后再开 Phase 10（力量编辑器）。
+2. Phase 10 要点：只改 `page-log.js` 力量分支 + `app.css` 编辑器样式；6 部位多选、动作行、组行（重量 / 次数 / 复制 / 删）、实时总组数与容量、历史动作 `<datalist>`、按第一个勾选部位换记录卡公仔；结构存 `detail.strength`，字段名以 tech-stack 4.5 为准。
+3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务
 
-- **示例数据还没接页面**：`assets/seed.js` 目前只挂进 `_selftest.html` / `sgcheck.html`，五个用户页面仍只加载 `ui.js`。首访自动灌留给 Phase 8（`index.html` 里调 `SL.Seed.ensure()`），这是 roadmap 的交接要求，不是漏做。
+- **当天页仍是占位**：`day.html` 还没有 `page-day.js`，日历 / 最近记录点进去是 Phase 16 的占位。Phase 9 保存的记录已进 Store、首页能看见；完整当天页留 Phase 16。
 - **腹部容量**：自重动作计组数不计容量，所以腹部第一个动作写成带重量的「绳索卷腹」（22.5kg），否则看板上 core 会是一条 0 容量。改动作池时留意这条。
 - 2026-12-05 出现过一次工作区整批回滚（Phase 2 的 `store.js` / `selftest.js` / `_selftest.html` 与文档改动被还原成 Phase 1 版本），
   用户已手动修复。若再次出现「文件无故回到旧版本」，先确认本机同步工具 / 编辑器撤销 / DSH 回滚，再动手重写。
@@ -108,7 +132,7 @@ Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.h
 - `_selftest.html` 因下划线前缀被设计台当片段，**量不到也截不到图**；所以自测运行器抽到 `assets/selftest.js`，
   `sgcheck.html`（无下划线）挂同一套用例，自动核对走这页。`_styleguide.html` 有同样的限制（历史遗留）。
 - 图表演廊同理：正式文件是 `charts.html`（能量、能截），`_charts.html` 只剩一个跳转别名；日历样例也加在这一页，别新建带下划线的页面。
-- 图表组件还没接页面：`index.html` 等五页仍只加载 `ui.js`，Phase 8 起才用 `SL.Charts` 画看板；现在只有 `charts.html` 与 D 段在用。
+- 图表组件只接了首页：`index.html` 用 `SL.Charts.calendar` / `tiles`；其他页要画图时再按需加载 `charts.js`。
 - 日历格子的 `+N` 用等宽字（`--font-mono`）：390 宽下 3 个 5px 点 + `+N` 刚好放进 43px 的格子。若以后调大点径、字号或 `maxDots`，先回 `charts.html` 390 量一遍再改。
 - `爬坡`（`incline`）2026-12-05 已换成用户重导的单张（936×1024，RGBA，无水印）；旧版留在 `星星人/爬坡-旧版（带水印）.png`，不进部署包。
 - `cheers.png`、`lightup.png` 保留**原道具版**（2026-12-05 决定不改造型），仅作素材存档；对应场景由训练专用 5 张承担。
@@ -116,5 +140,5 @@ Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.h
 - `倾听`、`披萨的永恒`、`抹茶奶油雪`、`慢慢大王-2` 只有原图、没有抠图（不是 14 个 key，不影响上线）。
 - 抠图单张 0.4–1.1MB、1087×1430，最大只显示 188px 高；压图排到 Phase 19/20（本机没有缩放工具）。
 - `tmp-rename-test.txt` 是测试残留，沙箱删不掉，需要手动删。
-- 本机 shell 只能跑内建命令：`node` / `git` / `ls.exe` 之类都执行不了，也写不进工作区（ACL 拒绝）。
-  所以验证一律走设计台的无头浏览器（`check_design` / `look_design` / `compare_design`），没有 node 单测。
+- 本机 shell 已能跑 `node` / `git` / `python3` 并写入工作区；静态检查可用 `node --check` / `git diff --check`，交互验证仍走设计台无头浏览器（`check_design` / `look_design`）。
+- 记录页的真实点击保存没有自动化脚本：D10 覆盖 `validate` / `save` / `addSession`，`init` 默认值与空态由 review 覆盖；Phase 10 接编辑器时建议补一条浏览器级提交回归。

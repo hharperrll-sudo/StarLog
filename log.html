@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>记录 · 星练 Starlog</title>
-  <meta name="description" content="记录一次训练：日期、时间、天气自动带上，你只管填练了什么。">
+  <meta name="description" content="记录一次力量训练：日期、时间、时长和表现，几项就能保存，回到看板点亮今天。">
   <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/tokens.css">
@@ -26,22 +26,139 @@
             <span class="eyebrow-dot">·</span>
             <span>记录</span>
           </p>
-          <h1 class="page-head__title">记录一次训练</h1>
-          <p class="page-head__sub">日期、时间和天气会自动带上，你只需要填今天练了什么。</p>
+          <h1 class="page-head__title" data-log-title>记录一次训练</h1>
+          <p class="page-head__sub">只填必要的几项，保存后回到看板。这一天会在日历里亮起来，也会出现在最近记录。</p>
         </section>
 
-        <section class="card">
-          <div class="card__head">
-            <h2 class="card__title"><span data-icon="plus"></span>记录表单</h2>
-            <span class="badge">下一阶段接入</span>
-          </div>
+        <section id="log-empty" class="card log-empty" hidden aria-live="polite">
           <div class="empty">
-            <div class="empty__art" data-art="letter" data-size="md"></div>
-            <p class="empty__title">想记哪一次训练？</p>
-            <p class="empty__desc">力量、爬坡、游泳、跑步和自定义运动，都会在这里记录。选好类型，只填这类运动该填的字段。</p>
-            <p class="empty__action"><a class="btn btn--ghost btn--sm" href="index.html">回看板</a></p>
+            <div class="empty__art" aria-hidden="true"><img class="art art--md" src="assets/star/letter.png" alt="" height="132" loading="eager" decoding="async"></div>
+            <p class="empty__title" data-empty-title>今天练点什么？</p>
+            <p class="empty__desc" data-empty-desc></p>
+            <p class="empty__action"><a class="btn btn--primary btn--sm" data-empty-action href="log.html">记一条新的</a></p>
           </div>
         </section>
+
+        <div id="log-layout" class="log-layout">
+          <section class="card log-card" aria-labelledby="log-card-title">
+            <div class="card__head">
+              <div>
+                <h2 class="card__title" id="log-card-title"><span data-icon="edit"></span>训练信息</h2>
+                <p class="card__hint">带 * 的会写进记录，其余可以留空。</p>
+              </div>
+              <span class="badge badge--gold" data-log-mode>新记录</span>
+            </div>
+
+            <p class="log-banner" data-log-banner role="alert" hidden></p>
+
+            <form id="log-form" class="log-form" novalidate>
+              <div class="field">
+                <span class="label" id="log-type-label">练了什么 <span class="label__req">*</span></span>
+                <div class="chips log-type" role="group" aria-labelledby="log-type-label">
+                  <button type="button" class="chip is-active" data-type="strength" aria-pressed="true"><span data-icon="dumbbell"></span>力量</button>
+                  <button type="button" class="chip" data-type="incline" aria-pressed="false" disabled><span data-icon="mountain"></span>爬坡<span class="chip__soon">即将支持</span></button>
+                  <button type="button" class="chip" data-type="swim" aria-pressed="false" disabled><span data-icon="wave"></span>游泳<span class="chip__soon">即将支持</span></button>
+                  <button type="button" class="chip" data-type="run" aria-pressed="false" disabled><span data-icon="footprint"></span>跑步<span class="chip__soon">即将支持</span></button>
+                  <button type="button" class="chip" data-type="yoga" aria-pressed="false" disabled><span data-icon="heart"></span>瑜伽<span class="chip__soon">即将支持</span></button>
+                  <button type="button" class="chip" data-type="custom" aria-pressed="false" disabled><span data-icon="sparkle"></span>自定义<span class="chip__soon">即将支持</span></button>
+                </div>
+                <p class="hint">这一页先记力量整体；部位和动作细节下一步加入。</p>
+              </div>
+
+              <div class="log-grid">
+                <label class="field" for="log-date">
+                  <span class="label">日期 <span class="label__req">*</span></span>
+                  <input class="input" id="log-date" name="date" type="date" data-field="date" aria-describedby="log-err-date" required>
+                  <span class="hint">默认今天，也能补记以前。</span>
+                  <span class="error" id="log-err-date" data-error-for="date" hidden></span>
+                </label>
+
+                <label class="field" for="log-start">
+                  <span class="label">开始时间 <span class="label__req">*</span></span>
+                  <input class="input" id="log-start" name="startTime" type="time" data-field="startTime" aria-describedby="log-err-startTime" required>
+                  <span class="hint">大致时间就好。</span>
+                  <span class="error" id="log-err-startTime" data-error-for="startTime" hidden></span>
+                </label>
+              </div>
+
+              <div class="log-grid">
+                <label class="field" for="log-duration">
+                  <span class="label">时长（分钟） <span class="label__req">*</span></span>
+                  <input class="input" id="log-duration" name="durationMin" type="number" inputmode="numeric" min="1" max="1440" step="1" placeholder="45" data-field="durationMin" aria-describedby="log-err-durationMin" required>
+                  <span class="hint">1–1440 分钟。</span>
+                  <span class="error" id="log-err-durationMin" data-error-for="durationMin" hidden></span>
+                </label>
+
+                <label class="field" for="log-calories">
+                  <span class="label">热量（kcal） <span class="label__optional">可选</span></span>
+                  <input class="input" id="log-calories" name="calories" type="number" inputmode="numeric" min="0" max="10000" step="1" placeholder="320" data-field="calories" aria-describedby="log-err-calories">
+                  <span class="hint">不知道就留空。</span>
+                  <span class="error" id="log-err-calories" data-error-for="calories" hidden></span>
+                </label>
+              </div>
+
+              <div class="log-grid">
+                <label class="field" for="log-avg-hr">
+                  <span class="label">平均心率（bpm） <span class="label__optional">可选</span></span>
+                  <input class="input" id="log-avg-hr" name="avgHr" type="number" inputmode="numeric" min="30" max="250" step="1" placeholder="120" data-field="avgHr" aria-describedby="log-err-avgHr">
+                  <span class="hint">30–250 bpm。</span>
+                  <span class="error" id="log-err-avgHr" data-error-for="avgHr" hidden></span>
+                </label>
+
+                <label class="field" for="log-max-hr">
+                  <span class="label">最高心率（bpm） <span class="label__optional">可选</span></span>
+                  <input class="input" id="log-max-hr" name="maxHr" type="number" inputmode="numeric" min="30" max="250" step="1" placeholder="150" data-field="maxHr" aria-describedby="log-err-maxHr">
+                  <span class="hint">不能低于平均心率。</span>
+                  <span class="error" id="log-err-maxHr" data-error-for="maxHr" hidden></span>
+                </label>
+              </div>
+
+              <fieldset class="field log-perf">
+                <legend class="label">这次表现 <span class="label__req">*</span></legend>
+                <div class="perf" data-field="performance" data-value="3" role="radiogroup" aria-label="这次表现，1 到 5 星" aria-describedby="log-err-performance">
+                  <button type="button" class="perf-btn" data-perf="1" role="radio" aria-checked="false" aria-label="1 星，差" tabindex="-1"><span class="star" data-icon="star"></span></button>
+                  <button type="button" class="perf-btn" data-perf="2" role="radio" aria-checked="false" aria-label="2 星，一般" tabindex="-1"><span class="star" data-icon="star"></span></button>
+                  <button type="button" class="perf-btn is-on" data-perf="3" role="radio" aria-checked="true" aria-label="3 星，还行" tabindex="0"><span class="star" data-icon="star"></span></button>
+                  <button type="button" class="perf-btn" data-perf="4" role="radio" aria-checked="false" aria-label="4 星，很好" tabindex="-1"><span class="star" data-icon="star"></span></button>
+                  <button type="button" class="perf-btn" data-perf="5" role="radio" aria-checked="false" aria-label="5 星，爆棚" tabindex="-1"><span class="star" data-icon="star"></span></button>
+                  <span class="perf__word" data-perf-label>还行</span>
+                </div>
+                <span class="hint">点星星，或聚焦后按方向键选。1 星是「差」，5 星是「爆棚」。</span>
+                <span class="error" id="log-err-performance" data-error-for="performance" hidden></span>
+              </fieldset>
+
+              <label class="field" for="log-note">
+                <span class="label">备注 <span class="label__optional">可选</span></span>
+                <textarea class="textarea" id="log-note" name="note" rows="3" maxlength="2000" placeholder="今天状态、动作调整、想记住的事…" data-field="note" aria-describedby="log-err-note"></textarea>
+                <span class="hint">最多 2000 字。</span>
+                <span class="error" id="log-err-note" data-error-for="note" hidden></span>
+              </label>
+
+              <p class="log-next"><span data-icon="dumbbell"></span><span>力量细节（部位 / 动作 / 组次）会在下一步加入；这一版先记整体。</span></p>
+
+              <p class="log-form__status" data-log-status role="alert" hidden></p>
+
+              <div class="log-actions">
+                <a class="btn btn--ghost" data-log-cancel href="index.html">取消</a>
+                <button class="btn btn--primary" type="submit" data-log-submit><span data-icon="check"></span><span data-log-submit-label>保存记录</span></button>
+              </div>
+            </form>
+          </section>
+
+          <aside class="log-aside">
+            <section class="card log-tip">
+              <div class="log-tip__art" data-art="letter" data-size="md" aria-hidden="true"></div>
+              <p class="log-tip__eyebrow">记录小贴士</p>
+              <h2 class="log-tip__title">今天练点什么？</h2>
+              <p class="hint">先记整体，细节可以以后再补。</p>
+              <ul class="log-tip__list">
+                <li><span data-icon="calendar"></span><span><b>日期默认今天</b>，也能补记以前</span></li>
+                <li><span data-icon="star"></span><span><b>表现按体感选</b>，不用纠结精确</span></li>
+                <li><span data-icon="edit"></span><span><b>保存后回看板</b>，日历和最近记录都会亮</span></li>
+              </ul>
+            </section>
+          </aside>
+        </div>
       </main>
     </div>
   </div>
@@ -50,6 +167,8 @@
   <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
+  <script defer src="assets/store.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/page-log.js"></script>
 </body>
 </html>
