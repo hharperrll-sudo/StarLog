@@ -62,7 +62,7 @@
                   <button type="button" class="chip" data-type="yoga" aria-pressed="false" disabled><span data-icon="heart"></span>瑜伽<span class="chip__soon">即将支持</span></button>
                   <button type="button" class="chip" data-type="custom" aria-pressed="false" disabled><span data-icon="sparkle"></span>自定义<span class="chip__soon">即将支持</span></button>
                 </div>
-                <p class="hint">这一页先记力量整体；部位和动作细节下一步加入。</p>
+                <p class="hint">带 * 的必填；填完时长再往下加部位和动作。</p>
               </div>
 
               <div class="log-grid">
@@ -95,6 +95,38 @@
                   <span class="hint">不知道就留空。</span>
                   <span class="error" id="log-err-calories" data-error-for="calories" hidden></span>
                 </label>
+              </div>
+
+              <div class="log-strength" data-field="strength" tabindex="-1" aria-describedby="log-err-strength">
+                <div class="strength-head">
+                  <div>
+                    <h2 class="strength-title">力量细节 <span class="label__optional">可选</span></h2>
+                    <p class="hint">第一个勾选的部位决定记录卡公仔。</p>
+                  </div>
+                  <div class="strength-art" data-strength-art aria-hidden="true"></div>
+                </div>
+
+                <div class="log-parts" data-parts role="group" aria-label="训练部位，可多选">
+                  <button type="button" class="chip part-chip" data-part="back" aria-pressed="false">背部</button>
+                  <button type="button" class="chip part-chip" data-part="chest" aria-pressed="false">胸部</button>
+                  <button type="button" class="chip part-chip" data-part="shoulders" aria-pressed="false">肩部</button>
+                  <button type="button" class="chip part-chip" data-part="arms" aria-pressed="false">手臂</button>
+                  <button type="button" class="chip part-chip" data-part="core" aria-pressed="false">腹部</button>
+                  <button type="button" class="chip part-chip" data-part="legs" aria-pressed="false">臀腿</button>
+                </div>
+
+                <div class="exercise-list" data-exercises></div>
+                <p class="strength-empty" data-ex-empty>还没有动作。加一个动作，组数和容量会自动合计。</p>
+
+                <button type="button" class="btn btn--ghost btn--block strength-add" data-add-exercise><span data-icon="plus"></span>加一个动作</button>
+
+                <div class="strength-total" aria-live="polite">
+                  <span>总组数 <b data-strength-sets>0</b> 组</span>
+                  <span>总容量 <b data-strength-volume>0</b> kg</span>
+                  <span class="hint" data-strength-note>只记整体也可以，动作留空不影响记录。</span>
+                </div>
+                <span class="error" id="log-err-strength" data-error-for="strength" hidden></span>
+                <datalist id="log-ex-names" data-ex-names></datalist>
               </div>
 
               <div class="log-grid">
@@ -134,8 +166,6 @@
                 <span class="error" id="log-err-note" data-error-for="note" hidden></span>
               </label>
 
-              <p class="log-next"><span data-icon="dumbbell"></span><span>力量细节（部位 / 动作 / 组次）会在下一步加入；这一版先记整体。</span></p>
-
               <p class="log-form__status" data-log-status role="alert" hidden></p>
 
               <div class="log-actions">
@@ -150,11 +180,11 @@
               <div class="log-tip__art" data-art="letter" data-size="md" aria-hidden="true"></div>
               <p class="log-tip__eyebrow">记录小贴士</p>
               <h2 class="log-tip__title">今天练点什么？</h2>
-              <p class="hint">先记整体，细节可以以后再补。</p>
+              <p class="hint">先选部位，再把动作一组组加上；只记整体也可以。</p>
               <ul class="log-tip__list">
                 <li><span data-icon="calendar"></span><span><b>日期默认今天</b>，也能补记以前</span></li>
                 <li><span data-icon="star"></span><span><b>表现按体感选</b>，不用纠结精确</span></li>
-                <li><span data-icon="edit"></span><span><b>保存后回看板</b>，日历和最近记录都会亮</span></li>
+                <li><span data-icon="edit"></span><span><b>组数容量实时算</b>，0 kg 自重组不计容量</span></li>
               </ul>
             </section>
           </aside>

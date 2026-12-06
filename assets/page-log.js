@@ -1,9 +1,9 @@
 /* ==========================================================================
    星练 Starlog · 记录页
-   负责：新建 / 编辑一条记录；URL 参数、通用字段、力量类型 chip、校验、保存与回跳
+   负责：新建 / 编辑一条记录；URL 参数、通用字段、力量编辑、校验、保存与回跳
    被谁用：log.html
-   说明：Phase 9 只开放力量类型。类型分支、力量细节编辑器分别留给 Phase 10–12；
-         本文件把表单读写拆成 readForm / fillForm，校验拆成 validate，方便自测。
+   说明：Phase 10 开放力量编辑（部位 / 动作 / 组次）；读写拆成 readForm / fillForm，
+         校验拆成 validate，力量细节另有 readStrength / strengthTotals / validateStrength。
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,9 +11,20 @@
   const SL = (window.SL = window.SL || {});
 
   const PERF_WORDS = ['', '差', '一般', '还行', '很好', '爆棚'];
-  const FIELD_ORDER = ['type', 'date', 'startTime', 'durationMin', 'calories', 'avgHr', 'maxHr', 'performance', 'note'];
+  const FIELD_ORDER = ['type', 'date', 'startTime', 'durationMin', 'calories', 'strength', 'avgHr', 'maxHr', 'performance', 'note'];
   const KNOWN_TYPES = ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
   const SUPPORTED_TYPES = ['strength'];
+  const PART_KEYS = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
+  const PART_LABELS = {
+    back: '背部',
+    chest: '胸部',
+    shoulders: '肩部',
+    arms: '手臂',
+    core: '腹部',
+    legs: '臀腿',
+  };
+  /* 记录卡公仔只认四个有专属图的部位；手臂 / 腹部回退到力量公仔 */
+  const PART_ART = { chest: 'chest', legs: 'legs', back: 'back', shoulders: 'shoulders' };
   const REF_PATTERN = /^(?:index|sport|day)\.html(?:[?#][^"'\s\\]*)?$/;
 
   let pageState = null;
@@ -62,7 +73,415 @@
     return checked ? Number(checked.getAttribute('data-perf')) || 0 : 0;
   }
 
-  /* ---------- 1. URL 参数 ---------- */
+  /* ---------- 1. 力量细节的纯函数 ---------- */
+  function partArtKey(parts) {
+    const first = Array.isArray(parts) && parts.length ? parts[0] : '';
+    return PART_ART[first] || 'bread';
+  }
+
+  function strengthTotals(detail) {
+    const strength = detail || {};
+    const exercises = strength && Array.isArray(strength.exercises) ? strength.exercises : [];
+    let sets = 0;
+    let volume = 0;
+    let selfWeight = false;
+    exercises.forEach(function (exercise) {
+      const rows = exercise && Array.isArray(exercise.sets) ? exercise.sets : [];
+      rows.forEach(function (set) {
+        sets += 1;
+        const weightRaw = set && set.weight;
+        const weight = Number(weightRaw);
+        const reps = Number(set && set.reps);
+        if ((weightRaw === 0 || weightRaw === '0') && reps > 0) selfWeight = true;
+        if (isFinite(weight) && isFinite(reps) && weight > 0 && reps > 0) {
+          volume += weight * reps;
+        }
+      });
+    });
+    return { sets: sets, volume: Math.round(volume * 10) / 10, selfWeight: selfWeight };
+  }
+
+  /* 历史动作名：按出现次数降序，次数相同按名称；同一次记录里同名只算一次 */
+  function collectExerciseNames(sessions) {
+    const seen = {};
+    const order = [];
+    (Array.isArray(sessions) ? sessions : []).forEach(function (session) {
+      const strength = session && session.detail;
+      const exercises = strength && Array.isArray(strength.exercises) ? strength.exercises : [];
+      const inSession = {};
+      exercises.forEach(function (exercise) {
+        const name = String((exercise && exercise.name) || '').trim();
+        if (!name || inSession[name]) return;
+        inSession[name] = true;
+        if (!seen[name]) {
+          seen[name] = 0;
+          order.push(name);
+        }
+        seen[name] += 1;
+      });
+    });
+    return order.sort(function (a, b) {
+      if (seen[b] !== seen[a]) return seen[b] - seen[a];
+      return a.localeCompare(b, 'zh-CN');
+    });
+  }
+
+  function validateStrength(detail) {
+    const exercises = detail && Array.isArray(detail.exercises) ? detail.exercises : [];
+    for (let i = 0; i < exercises.length; i += 1) {
+      const exercise = exercises[i] || {};
+      const name = String(exercise.name == null ? '' : exercise.name).trim();
+      const rows = Array.isArray(exercise.sets) ? exercise.sets : [];
+      const label = name ? '「' + name + '」' : '第 ' + (i + 1) + ' 个动作';
+      if (!name) return '第 ' + (i + 1) + ' 个动作还没填名称';
+      if (name.length > 40) return '动作名最多 40 字';
+      if (!rows.length) return '给' + label + '加一组';
+
+      for (let j = 0; j < rows.length; j += 1) {
+        const set = rows[j] || {};
+        const weight = set.weight;
+        const reps = set.reps;
+        const where = label + '第 ' + (j + 1) + ' 组';
+        if (weight == null || weight === '' || !isFinite(Number(weight))) {
+          return where + '缺重量（自重用 0）';
+        }
+        if (Number(weight) < 0) return where + '重量不能为负';
+        if (reps == null || reps === '' || !isFinite(Number(reps))) {
+          return where + '补上次数';
+        }
+        const n = Number(reps);
+        if (!Number.isInteger(n) || n < 1 || n > 999) return where + '次数要是 1–999 的整数';
+      }
+    }
+    return '';
+  }
+
+  function readStrength(form) {
+    const selected = Array.isArray(form.__strengthParts)
+      ? form.__strengthParts.slice()
+      : qa('[data-part][aria-pressed="true"]', form).map(function (button) {
+          return button.getAttribute('data-part');
+        });
+    const parts = selected.filter(function (key, index) {
+      return PART_KEYS.indexOf(key) >= 0 && selected.indexOf(key) === index;
+    });
+
+    const exercises = [];
+    qa('[data-exercise]', form).forEach(function (node) {
+      const nameInput = q('[data-ex-name]', node);
+      const name = nameInput ? nameInput.value.trim() : '';
+      const sets = [];
+      let touched = false;
+      qa('[data-set]', node).forEach(function (row) {
+        const weightInput = q('[data-set-weight]', row);
+        const repsInput = q('[data-set-reps]', row);
+        const weightRaw = weightInput ? String(weightInput.value).trim() : '';
+        const repsRaw = repsInput ? String(repsInput.value).trim() : '';
+        if (!weightRaw && !repsRaw) return;
+        touched = true;
+        sets.push({
+          weight: weightRaw === '' ? null : Number(weightRaw),
+          reps: repsRaw === '' ? null : Number(repsRaw),
+        });
+      });
+      if (name || touched) exercises.push({ name: name, sets: sets });
+    });
+
+    return { parts: parts, exercises: exercises };
+  }
+
+  /* ---------- 2. 力量编辑器 DOM ---------- */
+  function textEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function iconButton(name, label, attr) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-btn set__tool';
+    button.setAttribute(attr, '');
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.innerHTML = SL.UI && SL.UI.icon ? SL.UI.icon(name) : name.slice(0, 1);
+    return button;
+  }
+
+  function setBox(unit, placeholder, value, options) {
+    const opts = options || {};
+    const box = document.createElement('label');
+    box.className = 'set__box';
+    const input = document.createElement('input');
+    input.className = 'set__input';
+    input.type = 'number';
+    input.inputMode = opts.decimal ? 'decimal' : 'numeric';
+    input.min = '0';
+    input.max = opts.max || '999';
+    input.step = opts.step || '1';
+    input.placeholder = placeholder;
+    input.setAttribute(opts.attr, '');
+    input.setAttribute('aria-label', opts.label || unit);
+    if (value !== null && value !== undefined && value !== '') input.value = String(value);
+    box.appendChild(input);
+    box.appendChild(textEl('span', 'set__unit', unit));
+    return { box: box, input: input };
+  }
+
+  function createSetRow(values, index) {
+    const row = textEl('div', 'set', null);
+    row.setAttribute('data-set', '');
+    const no = textEl('span', 'set__no', String(index || 1));
+    no.setAttribute('aria-hidden', 'true');
+    row.appendChild(no);
+
+    const weight = setBox('kg', '0', values && values.weight, {
+      attr: 'data-set-weight',
+      decimal: true,
+      step: '0.5',
+      max: '9999',
+      label: '第 ' + (index || 1) + ' 组重量，公斤',
+    });
+    const reps = setBox('次', '0', values && values.reps, {
+      attr: 'data-set-reps',
+      step: '1',
+      max: '999',
+      label: '第 ' + (index || 1) + ' 组次数',
+    });
+    row.appendChild(weight.box);
+    row.appendChild(textEl('span', 'set__times', '×'));
+    row.appendChild(reps.box);
+
+    const tools = textEl('span', 'set__tools', null);
+    tools.appendChild(iconButton('copy', '复制这一组', 'data-copy-set'));
+    tools.appendChild(iconButton('trash', '删除这一组', 'data-remove-set'));
+    row.appendChild(tools);
+    return row;
+  }
+
+  function createExercise(exercise) {
+    const source = exercise || {};
+    const node = textEl('div', 'exercise', null);
+    node.setAttribute('data-exercise', '');
+
+    const head = textEl('div', 'exercise__head', null);
+    const nameField = document.createElement('label');
+    nameField.className = 'exercise__name';
+    nameField.appendChild(textEl('span', 'exercise__label', '动作'));
+    const input = document.createElement('input');
+    input.className = 'input exercise__input';
+    input.type = 'text';
+    input.maxLength = 40;
+    input.placeholder = '例如：高位下拉';
+    input.autocomplete = 'off';
+    input.setAttribute('list', 'log-ex-names');
+    input.setAttribute('data-ex-name', '');
+    input.setAttribute('aria-label', '动作名称');
+    if (source.name) input.value = source.name;
+    nameField.appendChild(input);
+    head.appendChild(nameField);
+    head.appendChild(iconButton('trash', '删除这个动作', 'data-remove-exercise'));
+    node.appendChild(head);
+
+    const sets = textEl('div', 'sets', null);
+    sets.setAttribute('data-sets', '');
+    const rows = Array.isArray(source.sets) ? source.sets : [];
+    rows.forEach(function (set, index) {
+      sets.appendChild(createSetRow(set, index + 1));
+    });
+    node.appendChild(sets);
+
+    const foot = textEl('div', 'exercise__foot', null);
+    const addSet = document.createElement('button');
+    addSet.type = 'button';
+    addSet.className = 'link exercise__add';
+    addSet.setAttribute('data-add-set', '');
+    addSet.textContent = '+ 加一组';
+    foot.appendChild(addSet);
+    const stat = textEl('span', 'exercise__stat', '还没加组');
+    stat.setAttribute('data-ex-stat', '');
+    foot.appendChild(stat);
+    node.appendChild(foot);
+    return node;
+  }
+
+  function syncPartButtons(form) {
+    const order = Array.isArray(form.__strengthParts) ? form.__strengthParts : [];
+    qa('[data-part]', form).forEach(function (button) {
+      const key = button.getAttribute('data-part');
+      const index = order.indexOf(key);
+      const on = index >= 0;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on) button.setAttribute('data-order', String(index + 1));
+      else button.removeAttribute('data-order');
+    });
+  }
+
+  function setPart(form, key, on) {
+    if (PART_KEYS.indexOf(key) < 0) return;
+    let order = Array.isArray(form.__strengthParts)
+      ? form.__strengthParts.slice()
+      : qa('[data-part][aria-pressed="true"]', form).map(function (button) {
+          return button.getAttribute('data-part');
+        });
+    order = order.filter(function (part) {
+      return part !== key;
+    });
+    if (on) order.push(key);
+    form.__strengthParts = order.filter(function (part, index) {
+      return PART_KEYS.indexOf(part) >= 0 && order.indexOf(part) === index;
+    });
+    syncPartButtons(form);
+    syncStrengthTotals(form);
+  }
+
+  function updatePartArt(form) {
+    const host = q('[data-strength-art]', form);
+    if (!host) return;
+    const key = partArtKey(form.__strengthParts);
+    if (host.getAttribute('data-art-key') === key) return;
+    host.setAttribute('data-art-key', key);
+    host.innerHTML = SL.UI && SL.UI.art ? SL.UI.art(key, { size: 'sm' }) : '';
+    if (SL.UI && SL.UI.hydrateArt) SL.UI.hydrateArt(host);
+  }
+
+  function formatVolume(value) {
+    const n = Math.round(Number(value) * 10) / 10;
+    if (!isFinite(n)) return '0';
+    return Number.isInteger(n) ? n.toLocaleString('zh-CN') : n.toFixed(1);
+  }
+
+  function exerciseTotals(node) {
+    const totals = { sets: 0, volume: 0, selfWeight: false };
+    qa('[data-set]', node).forEach(function (row) {
+      const weightInput = q('[data-set-weight]', row);
+      const repsInput = q('[data-set-reps]', row);
+      const weightRaw = weightInput ? String(weightInput.value).trim() : '';
+      const repsRaw = repsInput ? String(repsInput.value).trim() : '';
+      if (!weightRaw && !repsRaw) return;
+      const weight = Number(weightRaw);
+      const reps = Number(repsRaw);
+      totals.sets += 1;
+      if (weightRaw !== '' && weight === 0 && reps > 0) totals.selfWeight = true;
+      if (isFinite(weight) && isFinite(reps) && weight > 0 && reps > 0) totals.volume += weight * reps;
+    });
+    totals.volume = Math.round(totals.volume * 10) / 10;
+    return totals;
+  }
+
+  function syncExercise(node) {
+    const rows = qa('[data-set]', node);
+    rows.forEach(function (row, index) {
+      const no = q('.set__no', row);
+      if (no) no.textContent = String(index + 1);
+      const weight = q('[data-set-weight]', row);
+      const reps = q('[data-set-reps]', row);
+      if (weight) weight.setAttribute('aria-label', '第 ' + (index + 1) + ' 组重量，公斤');
+      if (reps) reps.setAttribute('aria-label', '第 ' + (index + 1) + ' 组次数');
+      const copy = q('[data-copy-set]', row);
+      const remove = q('[data-remove-set]', row);
+      if (copy) copy.setAttribute('aria-label', '复制第 ' + (index + 1) + ' 组');
+      if (remove) remove.setAttribute('aria-label', '删除第 ' + (index + 1) + ' 组');
+    });
+    const stat = q('[data-ex-stat]', node);
+    if (stat) {
+      const totals = exerciseTotals(node);
+      stat.textContent = totals.sets
+        ? totals.sets + ' 组 · ' + formatVolume(totals.volume) + ' kg'
+        : rows.length ? '填重量和次数' : '还没加组';
+      stat.setAttribute('data-self-weight', totals.selfWeight ? 'true' : 'false');
+    }
+  }
+
+  function syncStrengthTotals(form) {
+    const detail = readStrength(form);
+    const totals = strengthTotals(detail);
+    const sets = q('[data-strength-sets]', form);
+    const volume = q('[data-strength-volume]', form);
+    const note = q('[data-strength-note]', form);
+    if (sets) sets.textContent = String(totals.sets);
+    if (volume) volume.textContent = formatVolume(totals.volume);
+    if (note) {
+      note.setAttribute('data-self-weight', totals.selfWeight ? 'true' : 'false');
+      if (totals.selfWeight) note.textContent = '0 kg 自重组只计组数，不计容量。';
+      else if (detail.exercises.length) note.textContent = '按每组的 重量 × 次数 实时合计。';
+      else note.textContent = '只记整体也可以，动作留空不影响记录。';
+    }
+    qa('[data-exercise]', form).forEach(syncExercise);
+    const empty = q('[data-ex-empty]', form);
+    if (empty) empty.hidden = qa('[data-exercise]', form).length > 0;
+    updatePartArt(form);
+  }
+
+  function addExercise(form, focus) {
+    const host = q('[data-exercises]', form);
+    if (!host) return null;
+    const node = createExercise({
+      name: '',
+      sets: [{ weight: null, reps: null }],
+    });
+    host.appendChild(node);
+    syncStrengthTotals(form);
+    if (focus) {
+      const input = q('[data-ex-name]', node);
+      if (input) input.focus();
+    }
+    return node;
+  }
+
+  function addSet(node, values, afterRow, focus) {
+    const form = node.closest('form') || document;
+    const rows = qa('[data-set]', node);
+    const row = createSetRow(values, rows.length + 1);
+    const host = q('[data-sets]', node);
+    if (host) {
+      if (afterRow && afterRow.nextSibling) host.insertBefore(row, afterRow.nextSibling);
+      else host.appendChild(row);
+    }
+    syncExercise(node);
+    syncStrengthTotals(form);
+    if (focus) {
+      const input = q('[data-set-weight]', row);
+      if (input) input.focus();
+    }
+    return row;
+  }
+
+  function fillStrength(form, detail) {
+    const host = q('[data-exercises]', form);
+    if (!host) return;
+    const source = detail || {};
+    const parts = Array.isArray(source.parts) ? source.parts : [];
+    form.__strengthParts = [];
+    parts.forEach(function (key) {
+      if (PART_KEYS.indexOf(key) >= 0 && form.__strengthParts.indexOf(key) < 0) {
+        form.__strengthParts.push(key);
+      }
+    });
+    host.innerHTML = '';
+    const exercises = Array.isArray(source.exercises) ? source.exercises : [];
+    exercises.forEach(function (exercise) {
+      host.appendChild(createExercise(exercise));
+    });
+    syncPartButtons(form);
+    syncStrengthTotals(form);
+  }
+
+  function fillExerciseNames(form) {
+    const list = q('[data-ex-names]', form);
+    if (!list || !SL.Store || typeof SL.Store.read !== 'function') return;
+    const names = collectExerciseNames(SL.Store.read().sessions);
+    list.innerHTML = '';
+    names.forEach(function (name) {
+      const option = document.createElement('option');
+      option.value = name;
+      list.appendChild(option);
+    });
+  }
+
+  /* ---------- 3. URL 参数 ---------- */
   /* 只认同站三个回跳目标；query / hash 可以带，协议、外站、反斜杠一律不认 */
   function safeRef(value) {
     const raw = String(value == null ? '' : value).trim();
@@ -110,6 +529,7 @@
       maxHr: numberOf(form, 'maxHr'),
       performance: perfValue(form),
       note: valueOf(form, 'note'),
+      detail: readStrength(form),
     };
   }
 
@@ -171,6 +591,7 @@
     setInput(form, 'maxHr', source.maxHr);
     setInput(form, 'note', source.note || '');
     setPerformance(form, source.performance == null ? 3 : source.performance);
+    fillStrength(form, source.detail);
     clearErrors(form);
   }
 
@@ -182,6 +603,11 @@
 
     if (SUPPORTED_TYPES.indexOf(values.type) < 0) {
       errors.type = '这个类型还没开放';
+    }
+
+    if (values.type === 'strength' && values.detail) {
+      const strengthError = validateStrength(values.detail);
+      if (strengthError) errors.strength = strengthError;
     }
 
     if (!values.date) {
@@ -247,6 +673,9 @@
       performance: values.performance,
       note: values.note,
     };
+    if (values.type === 'strength' && values.detail) {
+      patch.detail = values.detail;
+    }
     if (id) {
       const updated = SL.Store.updateSession(id, patch);
       if (!updated) throw new Error('这条记录不在了');
@@ -284,6 +713,8 @@
       let focusTarget = input;
       if (first === 'performance') {
         focusTarget = q('.perf-btn[aria-checked="true"]', input) || q('.perf-btn', input);
+      } else if (first === 'strength') {
+        focusTarget = q('[data-ex-name]', input) || input;
       }
       if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
     }
@@ -396,6 +827,11 @@
     });
 
     form.addEventListener('input', function (event) {
+      if (event.target.closest && event.target.closest('[data-field="strength"]')) {
+        syncStrengthTotals(form);
+        clearFieldError(form, 'strength');
+        return;
+      }
       const field = event.target && event.target.getAttribute ? event.target.getAttribute('data-field') : '';
       if (!field) return;
       clearFieldError(form, field);
@@ -406,18 +842,88 @@
     });
 
     form.addEventListener('change', function (event) {
+      if (event.target.closest && event.target.closest('[data-field="strength"]')) {
+        syncStrengthTotals(form);
+        clearFieldError(form, 'strength');
+        return;
+      }
       const field = event.target && event.target.getAttribute ? event.target.getAttribute('data-field') : '';
       if (field) clearFieldError(form, field);
     });
 
     form.addEventListener('click', function (event) {
-      const star = event.target.closest ? event.target.closest('[data-perf]') : null;
+      const closest = event.target.closest ? event.target.closest.bind(event.target) : function () { return null; };
+      const part = closest('[data-part]');
+      if (part && form.contains(part)) {
+        setPart(form, part.getAttribute('data-part'), part.getAttribute('aria-pressed') !== 'true');
+        clearFieldError(form, 'strength');
+        return;
+      }
+
+      const addAction = closest('[data-add-exercise]');
+      if (addAction && form.contains(addAction)) {
+        event.preventDefault();
+        addExercise(form, true);
+        clearFieldError(form, 'strength');
+        return;
+      }
+
+      const removeExercise = closest('[data-remove-exercise]');
+      if (removeExercise && form.contains(removeExercise)) {
+        event.preventDefault();
+        const exercise = removeExercise.closest('[data-exercise]');
+        if (exercise) exercise.remove();
+        syncStrengthTotals(form);
+        return;
+      }
+
+      const addSetButton = closest('[data-add-set]');
+      if (addSetButton && form.contains(addSetButton)) {
+        event.preventDefault();
+        const exercise = addSetButton.closest('[data-exercise]');
+        if (exercise) addSet(exercise, null, null, true);
+        return;
+      }
+
+      const copySet = closest('[data-copy-set]');
+      if (copySet && form.contains(copySet)) {
+        event.preventDefault();
+        const row = copySet.closest('[data-set]');
+        const exercise = copySet.closest('[data-exercise]');
+        if (row && exercise) {
+          const weightInput = q('[data-set-weight]', row);
+          const repsInput = q('[data-set-reps]', row);
+          addSet(
+            exercise,
+            {
+              weight: weightInput && weightInput.value !== '' ? Number(weightInput.value) : null,
+              reps: repsInput && repsInput.value !== '' ? Number(repsInput.value) : null,
+            },
+            row,
+            true
+          );
+        }
+        return;
+      }
+
+      const removeSet = closest('[data-remove-set]');
+      if (removeSet && form.contains(removeSet)) {
+        event.preventDefault();
+        const row = removeSet.closest('[data-set]');
+        const exercise = removeSet.closest('[data-exercise]');
+        if (row) row.remove();
+        if (exercise) syncExercise(exercise);
+        syncStrengthTotals(form);
+        return;
+      }
+
+      const star = closest('[data-perf]');
       if (star && form.contains(star)) {
         setPerformance(form, star.getAttribute('data-perf'));
         clearFieldError(form, 'performance');
         return;
       }
-      const chip = event.target.closest ? event.target.closest('.chip[data-type]') : null;
+      const chip = closest('.chip[data-type]');
       if (chip && form.contains(chip) && !chip.disabled) {
         setType(form, chip.getAttribute('data-type'));
       }
@@ -481,9 +987,11 @@
       type: 'strength',
       date: params.date || today,
       startTime: nowTime(),
+      durationMin: 45,
       performance: 3,
     };
     fillForm(form, values);
+    fillExerciseNames(form);
     const dateInput = q('[data-field="date"]', form);
     if (dateInput) dateInput.max = today;
     setMode(!!session);
@@ -508,11 +1016,21 @@
   }
 
   SL.Log = {
-    version: '0.1.0',
+    version: '0.3.0',
     readParams: readParams,
     safeRef: safeRef,
     readForm: readForm,
     fillForm: fillForm,
+    readStrength: readStrength,
+    fillStrength: fillStrength,
+    strengthTotals: strengthTotals,
+    validateStrength: validateStrength,
+    collectExerciseNames: collectExerciseNames,
+    partArtKey: partArtKey,
+    addExercise: addExercise,
+    addSet: addSet,
+    syncStrengthTotals: syncStrengthTotals,
+    fillExerciseNames: fillExerciseNames,
     validate: validate,
     save: save,
     setPerformance: setPerformance,

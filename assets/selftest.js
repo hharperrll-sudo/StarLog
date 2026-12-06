@@ -509,6 +509,32 @@
     return form;
   }
 
+  function strengthFormHost() {
+    const form = logFormHost();
+    const wrap = document.createElement('div');
+    wrap.setAttribute('data-field', 'strength');
+    wrap.setAttribute('tabindex', '-1');
+    wrap.innerHTML = [
+      '<button type="button" class="chip part-chip" data-part="back" aria-pressed="false">背部</button>',
+      '<button type="button" class="chip part-chip" data-part="chest" aria-pressed="false">胸部</button>',
+      '<button type="button" class="chip part-chip" data-part="shoulders" aria-pressed="false">肩部</button>',
+      '<button type="button" class="chip part-chip" data-part="arms" aria-pressed="false">手臂</button>',
+      '<button type="button" class="chip part-chip" data-part="core" aria-pressed="false">腹部</button>',
+      '<button type="button" class="chip part-chip" data-part="legs" aria-pressed="false">臀腿</button>',
+      '<div data-exercises></div>',
+      '<p data-ex-empty></p>',
+      '<div class="strength-total">',
+      '<span>总组数 <b data-strength-sets>0</b> 组</span>',
+      '<span>总容量 <b data-strength-volume>0</b> kg</span>',
+      '<span data-strength-note></span>',
+      '</div>',
+      '<span data-error-for="strength" hidden></span>',
+      '<datalist data-ex-names></datalist>',
+    ].join('');
+    form.appendChild(wrap);
+    return form;
+  }
+
   function waitFor(predicate, timeout) {
     const limit = Date.now() + (timeout || 1000);
     return new Promise(function (resolve) {
@@ -3051,6 +3077,141 @@
           throws(function () {
             SL.Log.save(values, 's_missing');
           }, 'Error', '编辑不存在的 id 抛错');
+        });
+      });
+    });
+
+    group('D11 · 力量编辑器：部位、组次合计、回填与历史联想', function () {
+      test('2 个动作 5 组的总组数 / 总容量精确，部位顺序与公仔图跟随', function () {
+        const form = strengthFormHost();
+        try {
+          const detail = {
+            parts: ['chest', 'back'],
+            exercises: [
+              { name: '高位下拉', sets: [{ weight: 50, reps: 12 }, { weight: 55, reps: 10 }] },
+              { name: '坐姿划船', sets: [{ weight: 40, reps: 12 }, { weight: 30, reps: 15 }, { weight: 20, reps: 10 }] },
+            ],
+          };
+          SL.Log.fillStrength(form, detail);
+          const values = SL.Log.readForm(form).detail;
+          deepEq(values, detail, '力量细节回读一致');
+          const totals = SL.Log.strengthTotals(values);
+          eq(totals.sets, 5, '两组动作共 5 组');
+          eq(totals.volume, 2280, '总容量 = 600+550+480+450+200');
+          eq(SL.Log.strengthTotals({ exercises: [{ sets: [{ weight: null, reps: 10 }] }] }).selfWeight, false, '缺重量不当作自重');
+          eq(form.querySelector('[data-strength-sets]').textContent, '5', '总组数写进 DOM');
+          eq(form.querySelector('[data-strength-volume]').textContent, '2,280', '总容量写进 DOM');
+          eq(form.querySelector('[data-strength-note]').getAttribute('data-self-weight'), 'false', '默认没有自重组');
+          eq(SL.Log.partArtKey(values.parts), 'chest', '第一个勾选的胸部决定公仔');
+          eq(form.querySelector('[data-part="chest"]').getAttribute('data-order'), '1', '胸部标第 1 个重点');
+          eq(form.querySelector('[data-part="back"]').getAttribute('data-order'), '2', '背部标第 2 个重点');
+          eq(form.querySelector('[data-part="legs"]').getAttribute('aria-pressed'), 'false', '未选部位不标');
+
+          SL.Log.addExercise(form, false);
+          eq(SL.Log.readForm(form).detail.exercises.length, 2, '空白动作不计入详情');
+        } finally {
+          dropHost(form);
+        }
+      });
+
+      test('自重 0 kg 只计组数；删组后总组数 / 总容量同步', function () {
+        const form = strengthFormHost();
+        try {
+          SL.Log.fillStrength(form, {
+            parts: ['legs'],
+            exercises: [
+              { name: '深蹲', sets: [{ weight: 60, reps: 10 }, { weight: 70, reps: 8 }] },
+              { name: '臀桥', sets: [{ weight: 0, reps: 15 }] },
+            ],
+          });
+          const exercises = form.querySelectorAll('[data-exercise]');
+          SL.Log.addSet(exercises[1], { weight: 0, reps: 12 }, null, false);
+          let totals = SL.Log.strengthTotals(SL.Log.readForm(form).detail);
+          eq(totals.sets, 4, '自重两组也计组数');
+          eq(totals.volume, 1160, '自重不计容量：600+560');
+          eq(totals.selfWeight, true, '标记存在自重组');
+          assert(form.querySelector('[data-strength-note]').textContent.indexOf('不计容量') >= 0, '提示不计容量');
+          eq(exercises[1].querySelector('[data-ex-stat]').getAttribute('data-self-weight'), 'true', '动作行也标自重');
+
+          const rows = exercises[1].querySelectorAll('[data-set]');
+          rows[rows.length - 1].remove();
+          SL.Log.syncStrengthTotals(form);
+          totals = SL.Log.strengthTotals(SL.Log.readForm(form).detail);
+          eq(totals.sets, 3, '删组后组数同步');
+          eq(totals.volume, 1160, '删自重不改变容量');
+          eq(form.querySelector('[data-strength-sets]').textContent, '3', 'DOM 组数同步');
+        } finally {
+          dropHost(form);
+        }
+      });
+
+      test('validateStrength：空动作、缺重量、缺次数、负数与 0 次边界', function () {
+        eq(SL.Log.validateStrength({ exercises: [] }), '', '没有动作不拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '', sets: [{ weight: 10, reps: 5 }] }] }), '第 1 个动作还没填名称', '空名称被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [] }] }), '给「深蹲」加一组', '有动作无组被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: null, reps: 5 }] }] }), '「深蹲」第 1 组缺重量（自重用 0）', '缺重量被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: 10, reps: null }] }] }), '「深蹲」第 1 组补上次数', '缺次数被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: -1, reps: 5 }] }] }), '「深蹲」第 1 组重量不能为负', '负重量被拦');
+        assert(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: 10, reps: 0 }] }] }).indexOf('次数要是') >= 0, '0 次被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: 0, reps: 12 }] }] }), '', '自重 0 kg 合法');
+
+        const base = {
+          type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+          calories: null, avgHr: null, maxHr: null, performance: 4, note: '',
+          detail: { parts: [], exercises: [{ name: '深蹲', sets: [{ weight: null, reps: 10 }] }] },
+        };
+        eq(SL.Log.validate(base, { today: '2026-12-07' }).ok, false, '带非法力量细节的整体校验不通过');
+        eq(SL.Log.validate(base, { today: '2026-12-07' }).first, 'strength', '力量错误会被整体校验识别');
+      });
+
+      test('编辑已存记录完整回填并保存；历史动作名按频次聚合', function () {
+        withStore({}, function () {
+          const form = strengthFormHost();
+          try {
+            const created = SL.Store.addSession({
+              type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45, performance: 4,
+              detail: {
+                parts: ['legs', 'back'],
+                exercises: [
+                  { name: '深蹲', sets: [{ weight: 60, reps: 10 }] },
+                  { name: '硬拉', sets: [{ weight: 80, reps: 5 }] },
+                ],
+              },
+            });
+            SL.Log.fillForm(form, created);
+            const values = SL.Log.readForm(form);
+            deepEq(values.detail, created.detail, '编辑回填完整');
+            eq(form.querySelectorAll('[data-set]').length, 2, '两组都回到 DOM');
+            eq(form.querySelector('[data-ex-name]').value, '深蹲', '动作名回填');
+
+            values.note = '编辑后';
+            values.detail.exercises[0].sets[0].weight = 62.5;
+            const saved = SL.Log.save(values, created.id);
+            eq(saved.id, created.id, '编辑不换 id');
+            eq(saved.detail.exercises[0].sets[0].weight, 62.5, '重量修改落库');
+            eq(SL.Store.read().sessions.length, 1, '编辑不新增记录');
+
+            const sessions = [
+              { detail: { parts: [], exercises: [{ name: 'Squat' }, { name: 'Bench' }] } },
+              { detail: { parts: [], exercises: [{ name: 'Squat' }] } },
+            ];
+            deepEq(SL.Log.collectExerciseNames(sessions), ['Squat', 'Bench'], '按出现次数聚合，同一次不重复');
+
+            SL.Store.addSession({ type: 'strength', date: '2026-12-07', startTime: '10:00', durationMin: 30, performance: 3, detail: { parts: [], exercises: [{ name: 'Squat' }] } });
+            SL.Store.addSession({ type: 'strength', date: '2026-12-07', startTime: '10:30', durationMin: 30, performance: 3, detail: { parts: [], exercises: [{ name: 'Squat' }] } });
+            SL.Store.addSession({ type: 'strength', date: '2026-12-07', startTime: '11:00', durationMin: 30, performance: 3, detail: { parts: [], exercises: [{ name: 'Bench' }] } });
+            const list = strengthFormHost();
+            try {
+              SL.Log.fillExerciseNames(list);
+              const options = Array.prototype.map.call(list.querySelectorAll('[data-ex-names] option'), function (o) { return o.value; });
+              eq(options[0], 'Squat', '出现次数最多的动作排最前');
+              assert(options.indexOf('Bench') >= 0 && options.indexOf('深蹲') >= 0, '历史动作都写进 datalist');
+            } finally {
+              dropHost(list);
+            }
+          } finally {
+            dropHost(form);
+          }
         });
       });
     });
