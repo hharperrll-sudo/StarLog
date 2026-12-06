@@ -9,7 +9,7 @@
 - **角色**：`星星人/星星人原图/` 的实拍图，用户已用修图软件**抠成透明底**放在 `星星人/星星人已抠图/`；选中的 14 张改名落到 `assets/star/`，清单在 `SL.UI.ART`，对应关系在 `assets/star/MAPPING.md`；40px 小头像用照着照片画的 `starFace`。
 - **字体**：标题用站酷快乐体（本地 856KB woff2），正文用系统栈。
 - **数据**：`localStorage` 单文档，版本化 + JSON 导出/导入 + 合并逻辑。
-- **图表**：手写 SVG（折线 / 柱状 / 环形 / 日历 / 方块），无图表库。
+- **图表**：手写 SVG（折线 / 柱状 / 环形）+ 原生 HTML 网格（日历 / 方块），无图表库。
 - **部署**：GitHub Pages，`user.github.io/repo/` 子路径下可直接运行。
 - **兼容**：Chrome / Edge 111+、Safari 16.4+、Firefox 113+；不使用 `oklch`、`color-mix`、`:has`、ES Module。
 
@@ -24,7 +24,7 @@
 | 模块方式 | 经典 `<script defer>` + `window.SL` | `file://` 双击可用；无 CORS 问题 | ES Module（`file://` 下被 CORS 拦） |
 | 样式 | 手写 CSS + 自定义属性 | 完全可控、体积小、无编译 | Tailwind（需要构建）、CSS-in-JS |
 | 数据 | `localStorage` 单文档 | 数据量小、同步 API、易于导出 | IndexedDB（复杂且无必要）、后端 |
-| 图表 | 手写 SVG | 视觉与设计系统一致、可访问、体积小 | Chart.js / ECharts（体积大、风格难统一） |
+| 图表 | 手写 SVG + 原生网格（日历） | 视觉与设计系统一致、可访问、体积小 | Chart.js / ECharts（体积大、风格难统一） |
 | 图标 | 内联 SVG symbol 表（JS 注入） | 离线可用、`file://` 下不裂、换色方便 | 外链 sprite（`file://` 失败）、图标字体 |
 | 标题字体 | 站酷快乐体（本地 856KB woff2） | 用户指定可爱风格；单字重，只给展示层 | 系统字（不够可爱）、外链字体（离线不可用） |
 | 正文字体 | 系统中文栈 | 数据与长文优先可读性 | 全站 webfont（体积与可读性） |
@@ -42,7 +42,7 @@
    ├─ assets/stats.js    SL.Stats   区间 / 聚合 / 连续周 / 容量 / 配速
    ├─ assets/rules.js    SL.Rules   8 条建议规则的触发与排序
    ├─ assets/ui.js       SL.UI      图标、星人、导航、toast、弹窗、格式化、天气
-   ├─ assets/charts.js   SL.Charts  折线 / 柱状 / 环形 / 日历 / 方块
+   ├─ assets/charts.js   SL.Charts  折线 / 柱状 / 环形（SVG）+ 日历（HTML 网格）
    └─ assets/seed.js     SL.Seed    首次访问的示例数据
         │
         └─ page-*.js 读 store → 调 stats/rules → 用 ui/charts 渲染
@@ -111,7 +111,7 @@ fitness-log/
 <script defer src="assets/page-xxx.js"></script>
 ```
 
-开发页（`_selftest.html` / `sgcheck.html`）挂 `store.js` → `stats.js` → `rules.js` → `ui.js` → `seed.js` → `selftest.js`。
+开发页（`_selftest.html` / `sgcheck.html`）挂 `store.js` → `stats.js` → `rules.js` → `ui.js` → `charts.js` → `seed.js` → `selftest.js`。
 自测运行器单独成文件，是因为设计台把下划线开头的 HTML 当片段、拍不到截图，`sgcheck.html`（无下划线）要挂同一套用例才能自动核对；用例本身只写一份。
 
 `defer` 保证按书写顺序执行、且在 DOM 解析完后执行。页面脚本只暴露一个 `init()`，由自身在 `DOMContentLoaded` 后调用。
@@ -348,6 +348,27 @@ merge(a, b) -> {
 - 数值轴：折线可以不从 0 起（数据都挤在高位时从 0 画会把线压成贴底的一条），柱状固定从 0 起；顶部留 8% 余量；刻度含两端 3–5 个；`tabular-nums`。
 - 每个 SVG 带 `role="img"` 和 `aria-label`（例如「近 12 周容量趋势，从 6,200 到 9,300 公斤」）。
 
+**日历（`calendar`）是目前唯一不用 SVG 的图表**：逐日 Tab 焦点、点击进当天页、读屏摘要都靠原生 `<a>`；塞进 SVG 就得自己写 `tabindex` 和键盘事件，反而更容易坏。日历也不注册 `ResizeObserver` —— 7 列是百分比宽度，不需要按像素重画。契约（Phase 7 冻结）：
+
+```js
+SL.Charts.calendar(el, {
+  month: '2026-01',   // 必填 YYYY-MM；非法 → 不画网格、容器置 data-empty="true"
+  today: '2026-01-18', // 金框那天；缺省用本地今天（按本地年月日取，不用 toISOString）
+  days: [             // 只认「某天有哪几种运动」，不认识 session
+    { date: '2026-01-05', items: [{ type: 'strength', label: '力量', color: 'var(--c-strength)' }] }
+  ],
+  maxDots: 3,                            // 每格最多几个色点，超出显示 +N
+  href: function (date) { return 'day.html?date=' + date; }, // 缺省就是这个
+  aria: '2026 年 1 月的训练日历'
+})
+```
+
+- 周一开头固定 7 列；本月**每一天**都是 `<a href="day.html?date=…">`，Tab 能逐日走；相邻月补灰、不是链接、`aria-hidden="true"`。
+- 每格：日号 + 最多 `maxDots` 个运动色点 + `+N`；今天加 `is-today` 与 `aria-current="date"`。
+- 每格 `aria-label` = 日期 + 星期 + 当天运动（「1 月 5 日 周一，力量、跑步」），没记录写「没有记录」；hover 的 tooltip 列出全部运动，不受 `maxDots` 限制。
+- 月份有效但没有记录也照常画网格（「这个月一条都没练」本身就是要看的信息）；`data-empty` 只表示月份非法。
+- `update({ month, days })` 切月 / 换数据；`destroy()` 清空容器并收起 tooltip。
+
 ### 7.2 图表清单
 
 | 函数 | 用途 | 关键点 |
@@ -356,7 +377,7 @@ merge(a, b) -> {
 | `bars` | 部位分布、动作 Top5、单选指标分布 | 横向条 + 标签 + 数值；按值的比例 |
 | `columns` | 每月次数、每月容量 | 纵向柱；0 值也占位 |
 | `donut` | 泳姿分布、自定义类型分布 | 中心显示总数；颜色用类型色 |
-| `calendar` | 月历星图 | 7 列；每天最多 3 个运动色点，超出显示 `+N` |
+| `calendar` | 月历星图 | 7 列（周一开头）；每天最多 3 个运动色点，超出显示 `+N`；每天一个链接，Tab 逐日走；今天金框 |
 | `tiles` | 运动频次方块 | 只负责布局与数字翻转，外观在 CSS 里按 `data-type` 定制 |
 
 ### 7.3 数字格式
@@ -573,13 +594,13 @@ SL.UI.ART = {
 | 统计层 | B 段（用例在 `assets/selftest.js`，固定 fixture 10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01） | 区间条数与时长、跨年周、部位聚合、连续周、边界不出 NaN |
 | 建议层 | C 段（用例在 `assets/selftest.js`，固定「今天」= 2026-01-18） | 8 条规则各一个正例 / 反例、排序与上限 3 张、R8 单独返回、每条 reason 带数字 |
 | 示例数据层 | S 段（用例在 `assets/selftest.js`，固定「今天」= 2026-01-18） | 34 条 / 10 周 / 6 类型 / 两次生成一致 / 首访才灌 / 清除只删 demo / 能喂 B·C 段 |
-| 图表层 | D 段 + `charts.html` 画廊 | 节点数量、单点、空数据、重绘、tooltip、0 值、整圆切片 |
+| 图表层 | D 段 + `charts.html` 画廊 | 节点数量、单点、空数据、重绘、tooltip、0 值、整圆切片；日历的行数 / 补灰 / 今天 / 点击 / Tab / `+N` |
 | 导入导出 | E 段 | 往返一致、合并去重、畸形文件被拒 |
 | 视觉 | `check_design` + `look_design` | 390 / 834 / 1440 三档，5 个页面 + 变体 |
 | 交互 | 手动清单（每个 phase 的验收） | 记录、编辑、删除、切月、切区间、导入导出 |
 
 自测页结果渲染成「PASS / FAIL」大字列表，失败项带断言消息（实际值 / 期望值），用截图核对。
-A–D + S 段截至 Phase 6：131 条用例 / 1312 条断言。因为设计台把 `_` 开头的页面当片段、量不到也截不到图，
+A–D + S 段截至 Phase 7：142 条用例 / 1381 条断言。因为设计台把 `_` 开头的页面当片段、量不到也截不到图，
 `sgcheck.html`（开发入口，无下划线）里挂的是**同一套**用例，改完 `store.js` 先看那页。
 用例统一走 `SL.Store._setStorage()` 换成内存假 storage，绝不碰用户真实记录。
 

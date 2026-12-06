@@ -612,6 +612,11 @@ body::after {
   justify-content: center;
 }
 
+/* 横跨整行（看板的日历卡、侧栏里的宽表） */
+.card--wide {
+  grid-column: 1 / -1;
+}
+
 .card--link {
   transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
@@ -1488,6 +1493,36 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+/* 段索引：结果太长，给几个跳转胶囊（只服务开发页） */
+.selftest__index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-3);
+}
+
+.selftest__index a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+
+.selftest__index a:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.selftest__index a:focus-visible {
+  outline: 2px solid var(--gold-edge);
+  outline-offset: 1px;
+}
+
 .selftest__summary {
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -1508,6 +1543,8 @@ dialog::backdrop {
 
 .selftest__group {
   margin-top: var(--space-5);
+  /* 从段索引跳过来时别被顶栏盖住 */
+  scroll-margin-top: 88px;
 }
 
 .selftest__gtitle {
@@ -1694,7 +1731,117 @@ dialog::backdrop {
   border-radius: 2px;
 }
 
-/* ---------- 23. 减少动效 ---------- */
+/* ---------- 23. 日历星图（charts.js 的 calendar） ---------- */
+/* 7 列按百分比排，不按像素重画；每天一格是 <a>，Tab 能逐日走 */
+.cal {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.cal__head,
+.cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.cal__head {
+  margin-bottom: var(--space-1);
+}
+
+.cal__wd {
+  padding-bottom: 2px;
+  color: var(--faint);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.cal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 54px;
+  padding: 4px 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+/* 练过的日子给一层奶油底，色点之外再多一个「这天有东西」的提示 */
+.cal__day.has-items {
+  background: var(--cream);
+}
+
+a.cal__day:hover {
+  background: var(--surface-3);
+}
+
+a.cal__day:focus-visible {
+  outline: 2px solid var(--gold-edge);
+  outline-offset: 2px;
+}
+
+.cal__day.is-today {
+  box-shadow: inset 0 0 0 2px var(--gold-edge);
+}
+
+.cal__day.is-today .cal__num {
+  font-weight: 600;
+}
+
+/* 相邻月：补灰、不是链接（点了会跳到别的月份，和眼前的图对不上） */
+.cal__day.is-other {
+  background: transparent;
+  color: var(--faint);
+}
+
+.cal__num {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.cal__dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 7px;
+}
+
+.cal__dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+}
+
+/* 宽屏格子大了，点跟着放大一点，不然整屏都是小点 */
+@media (min-width: 720px) {
+  .cal__dots {
+    gap: 3px;
+  }
+
+  .cal__dot {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+.cal__more {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* ---------- 24. 减少动效 ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

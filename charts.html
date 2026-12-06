@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>图表演廊 · 星练 Starlog</title>
-  <meta name="description" content="星练 Starlog 的图表演廊：折线、条形、柱状、环形的正常 / 单点 / 空数据 / 大数值 / 长标签 / 0 值样例，用来核对 Phase 6 的图表基础件。">
+  <meta name="description" content="星练 Starlog 的图表演廊：折线、条形、柱状、环形的正常 / 单点 / 空数据 / 大数值 / 长标签 / 0 值样例，以及日历星图的有记录月与空白月，用来核对 Phase 6 / 7 的图表基础件。">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -36,8 +36,9 @@
           </p>
           <h1 class="page-head__title">图表演廊</h1>
           <p class="page-head__sub">
-            Phase 6 的四个图表基础件：折线 / 条形 / 柱状 / 环形。8 个样例覆盖正常、单点、空数据、大数值、0 值、长标签与整圆切片；
-            鼠标移到点或块上会出 tooltip。不上画布，也不出现在导航里。
+            Phase 6 的四个图表基础件（折线 / 条形 / 柱状 / 环形）与 Phase 7 的日历星图，共 10 个样例：正常、单点、空数据、
+            大数值、0 值、长标签、整圆切片、有记录的月份与一条都没练的月份。鼠标移到点、块或日期上会出 tooltip。
+            日历样例里的「今天」是钉死的 2026-01-18，点任意一天会去当天页。不上画布，也不出现在导航里。
           </p>
         </section>
 
@@ -115,6 +116,26 @@
             </div>
             <div class="chart-slot" id="c-donut-one"></div>
             <p class="card__hint">100% 的整圆：SVG 的弧命令画不出 360°，这里用同一段路径收口。</p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">2026 年 1 月</h2>
+              <span class="badge">日历 · 有记录</span>
+            </div>
+            <div class="chart-slot" id="c-calendar"></div>
+            <p class="card__hint">
+              金框是示例里的「今天」（2026-01-18）。每天最多 3 个运动色点，第 4 种显示 +N；相邻月的日子补灰、点不进去。
+            </p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">2026 年 2 月</h2>
+              <span class="badge">日历 · 空白月</span>
+            </div>
+            <div class="chart-slot" id="c-calendar-empty"></div>
+            <p class="card__hint">一条记录都没有也照常画网格：28 天、周日起始、5 行 ——「这个月没练」本身就是要看的信息。</p>
           </article>
         </div>
 
@@ -221,6 +242,33 @@
         aria: '今年泳姿分布：只有自由泳，共 32 次',
         suffix: ' 次',
         totalLabel: '次'
+      });
+
+      /* 日历：只认「某天有哪几种运动」，不认识 session；label 不给就按 type 取默认中文名 */
+      C.calendar(document.getElementById('c-calendar'), {
+        month: '2026-01',
+        today: '2026-01-18',
+        days: [
+          { date: '2026-01-02', items: [{ type: 'strength' }] },
+          { date: '2026-01-04', items: [{ type: 'run' }, { type: 'swim' }] },
+          { date: '2026-01-06', items: [{ type: 'strength' }] },
+          { date: '2026-01-08', items: [{ type: 'incline' }, { type: 'run' }, { type: 'strength' }] },
+          { date: '2026-01-09', items: [{ type: 'strength' }, { type: 'run' }, { type: 'swim' }, { type: 'incline' }] },
+          { date: '2026-01-12', items: [{ type: 'strength' }] },
+          { date: '2026-01-13', items: [{ type: 'run' }] },
+          { date: '2026-01-15', items: [{ type: 'strength' }, { type: 'incline' }] },
+          { date: '2026-01-16', items: [{ type: 'swim' }, { type: 'run' }] },
+          { date: '2026-01-18', items: [{ type: 'strength' }] }
+        ],
+        aria: '2026 年 1 月的训练日历，10 天有记录'
+      });
+
+      /* 有效月份 + 没有记录：照样画网格（不是空状态） */
+      C.calendar(document.getElementById('c-calendar-empty'), {
+        month: '2026-02',
+        today: '2026-01-18',
+        days: [],
+        aria: '2026 年 2 月的训练日历，还没有记录'
       });
     });
   </script>
