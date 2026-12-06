@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>图表演廊 · 已改名 · 星练 Starlog</title>
+  <meta name="description" content="图表演廊已改名 charts.html：设计台量不到下划线开头的页面，所以开发页改用普通文件名。">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="0; url=charts.html">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-page="dev">
+  <a class="skip" href="#main">跳到内容</a>
+
+  <main id="main" class="main">
+    <section class="card">
+      <h2 class="card__title">图表演廊改用 <code>charts.html</code></h2>
+      <p class="card__hint mt-2">
+        设计台量不到下划线开头的页面（截图与 <code>check_design</code> 都会跳过，`_selftest.html` 也是同样原因才有 `sgcheck.html`），
+        所以画廊的正式文件是 <a class="link" href="charts.html">charts.html</a>。本页只是别名，打开会自动跳过去。
+      </p>
+      <p class="card__hint mt-2"><a class="link" href="sgcheck.html">← 回开发检查页</a></p>
+    </section>
+  </main>
+
+  <script>
+    /* 浏览器禁用 meta refresh 时也能走：最多一秒后跳 */
+    window.setTimeout(function () {
+      if (location.pathname.indexOf('_charts') >= 0) location.replace('charts.html');
+    }, 800);
+  </script>
+</body>
+</html>

@@ -62,7 +62,8 @@ fitness-log/
 ├─ day.html                   当天记录（?date=）
 ├─ settings.html              设置
 ├─ _selftest.html             自测页（不上画布、不发布导航）
-├─ _charts.html               图表画廊（不上画布）
+├─ charts.html                 图表画廊（不上画布；设计台量不到下划线页面，所以用普通文件名）
+├─ _charts.html                图表画廊的别名，跳到 charts.html（保留旧文件名）
 ├─ _styleguide.html           视觉基线检查页（不上画布）
 ├─ sgcheck.html               开发检查页入口（链到上面这些，不上画布）
 ├─ assets/
@@ -326,19 +327,32 @@ merge(a, b) -> {
 
 ### 7.1 公共约定
 
-- 每个图表函数签名：`SL.Charts.xxx(el, options) -> { update(), destroy() }`。
-- 用 `ResizeObserver` 监听容器宽度，宽度变化超过 8px 时以实际像素宽重绘（`viewBox` 与容器同宽，文字不变形）。
+- 每个图表函数签名：`SL.Charts.xxx(el, options) -> { update(dataOrOptions), destroy() }`。
+- `options`：
+  ```js
+  {
+    data: [{ label: '10/12', value: 7400, color: 'var(--gold)' }], // 必填；只认 label + value（图表不认识 session）
+    height: 180,          // px；条形图不给就按条数算（每条 30 + 8）
+    aria: '近 12 周容量趋势，从 6,200 公斤到 9,300 公斤',
+    format: (v) => ...,    // 数值格式化（tooltip / 数值标签 / 图例）；不给就用千分位整数
+    suffix: ' kg',         // 没给 format 时的单位后缀
+    min, max,              // 显式锁死数值轴（柱状默认从 0 起）
+    color: 'var(--gold)',  // 单序列颜色；环形按 PALETTE 轮色
+    totalLabel: '次'       // 环形中心的单位
+  }
+  ```
+- 用 `ResizeObserver` 监听容器宽度，宽度变化超过 8px 时以实际像素宽重绘（`viewBox` 与容器同宽，文字不变形）；重绘放在 `setTimeout(0)` 里，避免 RO 循环报错。
 - 共享一个 tooltip 节点（`#sl-tooltip`，`position: fixed`），`pointermove` 时定位、`pointerleave` 隐藏；触屏用 `pointerdown`。
-- 空数据：不画坐标轴，由页面渲染统一空状态（星人小像 + 一句话 + CTA）。
-- 单点数据：只画点 + 数值标签，不画线（避免 `d` 路径出错）。
-- 数值轴留 8% 顶部余量；整数刻度优先；`tabular-nums`。
-- 每个 SVG 带 `role="img"` 和 `aria-label`（例如「近 12 周容量趋势，从 6200 到 8400 公斤」）。
+- 空数据：不画坐标轴，由页面渲染统一空状态（星人小像 + 一句话 + CTA）；容器置 `data-empty="true"`，`update()` 有数据后自动恢复。
+- 单点数据：只画点 + 数值标签，不画线（避免 `d` 路径出错）；数值轴把 0 也算进定义域，免得出现只有刻度没有内容的空轴。
+- 数值轴：折线可以不从 0 起（数据都挤在高位时从 0 画会把线压成贴底的一条），柱状固定从 0 起；顶部留 8% 余量；刻度含两端 3–5 个；`tabular-nums`。
+- 每个 SVG 带 `role="img"` 和 `aria-label`（例如「近 12 周容量趋势，从 6,200 到 9,300 公斤」）。
 
 ### 7.2 图表清单
 
 | 函数 | 用途 | 关键点 |
 | --- | --- | --- |
-| `line` | 容量 / 距离 / 速度 / 心率 / 表现趋势 | 单序列 + 可选面积渐变；y 轴 3–5 个刻度 |
+| `line` | 容量 / 距离 / 速度 / 心率 / 表现趋势 | 单序列 + 可选面积（平涂，不做渐变彩带）；y 轴 3–5 个刻度 |
 | `bars` | 部位分布、动作 Top5、单选指标分布 | 横向条 + 标签 + 数值；按值的比例 |
 | `columns` | 每月次数、每月容量 | 纵向柱；0 值也占位 |
 | `donut` | 泳姿分布、自定义类型分布 | 中心显示总数；颜色用类型色 |
@@ -559,13 +573,13 @@ SL.UI.ART = {
 | 统计层 | B 段（用例在 `assets/selftest.js`，固定 fixture 10 周 / 32 条 / 跨 2025-12-29 与 2026-01-01） | 区间条数与时长、跨年周、部位聚合、连续周、边界不出 NaN |
 | 建议层 | C 段（用例在 `assets/selftest.js`，固定「今天」= 2026-01-18） | 8 条规则各一个正例 / 反例、排序与上限 3 张、R8 单独返回、每条 reason 带数字 |
 | 示例数据层 | S 段（用例在 `assets/selftest.js`，固定「今天」= 2026-01-18） | 34 条 / 10 周 / 6 类型 / 两次生成一致 / 首访才灌 / 清除只删 demo / 能喂 B·C 段 |
-| 图表层 | D 段 + `_charts.html` 画廊 | 节点数量、单点、空数据、tooltip |
+| 图表层 | D 段 + `charts.html` 画廊 | 节点数量、单点、空数据、重绘、tooltip、0 值、整圆切片 |
 | 导入导出 | E 段 | 往返一致、合并去重、畸形文件被拒 |
 | 视觉 | `check_design` + `look_design` | 390 / 834 / 1440 三档，5 个页面 + 变体 |
 | 交互 | 手动清单（每个 phase 的验收） | 记录、编辑、删除、切月、切区间、导入导出 |
 
 自测页结果渲染成「PASS / FAIL」大字列表，失败项带断言消息（实际值 / 期望值），用截图核对。
-A + B + C + S 段截至 Phase 5：121 条用例 / 1244 条断言。因为设计台把 `_` 开头的页面当片段、量不到也截不到图，
+A–D + S 段截至 Phase 6：131 条用例 / 1312 条断言。因为设计台把 `_` 开头的页面当片段、量不到也截不到图，
 `sgcheck.html`（开发入口，无下划线）里挂的是**同一套**用例，改完 `store.js` 先看那页。
 用例统一走 `SL.Store._setStorage()` 换成内存假 storage，绝不碰用户真实记录。
 
