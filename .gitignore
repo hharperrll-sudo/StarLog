@@ -1,1 +1,10 @@
-�޷���ʼ���豸 PRN
+# ---- 工具本地产物 ----
+.dsh-vision-router/
+.tmpbin/
+.memsearch/
+.workbuddy/
+
+# ---- 系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+*.log
