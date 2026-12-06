@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-05。**Phase 1 已由用户验收通过（done）**；**Phase 2 / 3 / 4 / 5 / 6 已实现并自测通过，等用户确认**。
+> 更新 2026-12-06。**Phase 1 已由用户验收通过（done）**；**Phase 2 / 3 / 4 / 5 / 6 / 7 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 6 完成：`SL.Charts` 四个图表基础件（折线 / 条形 / 柱状 / 环形）+ `charts.html` 画廊 + D 段自测，全站自测合计 **131 条用例 / 1312 条断言全绿**，`check_design` 0 问题。
-下一阶段是 **Phase 7 · 日历星图**（`charts.calendar` + 看板日历），开始前等用户发话。
+Phase 7 完成：`SL.Charts.calendar`（日历星图，HTML 网格）+ `charts.html` 两个日历样例 + D 段扩到 D6–D8，全站自测合计 **142 条用例 / 1381 条断言全绿**，`check_design` 0 问题。
+下一阶段是 **Phase 8 · 首页看板**（接 `seed.js` + `charts.js` + `rules.js` 拼首页），开始前等用户发话。
 
 ## 已完成
 
@@ -16,10 +16,11 @@ Phase 6 完成：`SL.Charts` 四个图表基础件（折线 / 条形 / 柱状 / 
 | 训练建议 `SL.Rules` | `assets/rules.js` | ✅ Phase 4 |
 | 示例数据 `SL.Seed` | `assets/seed.js` | ✅ Phase 5 |
 | 图表基础件 `SL.Charts` | `assets/charts.js` | ✅ Phase 6 |
-| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–6 |
+| 日历星图 `SL.Charts.calendar` | `assets/charts.js` + `assets/app.css` 第 23 节 | ✅ Phase 7 |
+| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–7 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
-| 图表演廊（8 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 |
+| 图表演廊（10 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 / 7 |
 | 浅色设计变量 | `assets/tokens.css` | ✅ Phase 1 |
 | 浅色化 + `.art` 图组件 | `assets/app.css`（含 21.5 自测样式节） | ✅ |
 | `SL.UI.ART` / `art()` / `starFace` | `assets/ui.js` | ✅ Phase 1 |
@@ -66,7 +67,18 @@ Phase 6 完成：`SL.Charts` 四个图表基础件（折线 / 条形 / 柱状 / 
 - 空数组：容器清空并置 `data-empty="true"`，页面自己画空状态；`update()` 有数据后自动恢复。
 - 颜色只用 tokens（`--gold` / `--c-strength` / `--c-swim` / `--c-run` / `--c-incline` / `--c-custom`）；`SL.Charts.colorAt(i)` 轮色。
 - 画廊文件名是 `charts.html`：设计台量不到下划线开头的页面（`_selftest.html` 也是这个原因才有 `sgcheck.html`），`_charts.html` 只保留成跳转别名。
-- 改 `charts.js` 后先看 `charts.html`（8 个样例）与 `sgcheck.html` 的 D 段（10 条用例）。
+- 改 `charts.js` 后先看 `charts.html`（10 个样例）与 `sgcheck.html` 的 D 段（现在 21 条用例）。
+
+## Phase 7 交付细节（Phase 8 看板会直接用）
+
+- 入口：`SL.Charts.calendar(el, options)` → `{ el, options, update, destroy }`；`options = { month: 'YYYY-MM', today?, days: [{ date, items: [{ type, label?, color? }] }], maxDots?, href?, aria? }`。
+- 日历是 HTML 网格而不是 SVG：每天一格是 `<a href="day.html?date=…">`，Tab 能逐日走、点击直接进当天页；相邻月补灰且不是链接；不注册 `ResizeObserver`（7 列按百分比排）。
+- 今天：`today` 那天加 `is-today` + `aria-current="date"`；缺省取本地今天（按本地年月日，不用 `toISOString`）。
+- 每格 `aria-label` = 日期 + 星期 + 当天运动；没记录写「没有记录」；hover 的 tooltip 列全部运动（不受 `maxDots` 限制）。
+- 月份有效但没记录也照常画网格（「这个月没练」本身是信息）；`data-empty` 只表示 `month` 非法（例如 `2026-13`）。
+- 颜色：页面可传 `color`，不传按 `type` 走 tokens（`--c-strength|incline|swim|run|custom`）；`label` 不传按类型默认中文名（力量 / 爬坡 / 游泳 / 跑步 / 自定义）。
+- 画廊里的「今天」钉死在 2026-01-18，只是样例；真实页面从 `SL.UI.todayYmd()` 传。
+- 改 `charts.js` 后先看 `charts.html` 与 `sgcheck.html` 的 D 段（D1–D8）；日历格子的点与 `+N` 在 390 下刚好放得下，别把 `+N` 换回普通字体（全角 `+` 会挤出去）。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
 
@@ -81,8 +93,8 @@ Phase 6 完成：`SL.Charts` 四个图表基础件（折线 / 条形 / 柱状 / 
 
 ## 下一步
 
-1. **等待**：用户确认 Phase 6 后再开 Phase 7（`charts.calendar` + 看板日历）。
-2. Phase 7 要点：月历 7 列、每天最多 3 个运动色点、超出显示 `+N`；5 周 / 6 周月份与跨年都要对；样例加进 `charts.html`，D 段继续扩。
+1. **等待**：用户确认 Phase 7 后再开 Phase 8（首页看板）。
+2. Phase 8 要点：`index.html` 接 `SL.Seed.ensure()` + `SL.Charts`（日历卡 + 折线 + 频次方块）+ `SL.Rules` 建议卡；`?empty=1` 空状态与示例数据提示条；方块复用 `SL.ART`。
 3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务
@@ -95,8 +107,9 @@ Phase 6 完成：`SL.Charts` 四个图表基础件（折线 / 条形 / 柱状 / 
   `Inspected target navigated or closed`、自测偶发少 1 条通过。重新跑一次就好，不是页面问题；量完发现缺项要补跑一遍。
 - `_selftest.html` 因下划线前缀被设计台当片段，**量不到也截不到图**；所以自测运行器抽到 `assets/selftest.js`，
   `sgcheck.html`（无下划线）挂同一套用例，自动核对走这页。`_styleguide.html` 有同样的限制（历史遗留）。
-- 图表演廊同理：正式文件是 `charts.html`（能量、能截），`_charts.html` 只剩一个跳转别名；Phase 7 加日历样例时别加错文件。
+- 图表演廊同理：正式文件是 `charts.html`（能量、能截），`_charts.html` 只剩一个跳转别名；日历样例也加在这一页，别新建带下划线的页面。
 - 图表组件还没接页面：`index.html` 等五页仍只加载 `ui.js`，Phase 8 起才用 `SL.Charts` 画看板；现在只有 `charts.html` 与 D 段在用。
+- 日历格子的 `+N` 用等宽字（`--font-mono`）：390 宽下 3 个 5px 点 + `+N` 刚好放进 43px 的格子。若以后调大点径、字号或 `maxDots`，先回 `charts.html` 390 量一遍再改。
 - `爬坡`（`incline`）2026-12-05 已换成用户重导的单张（936×1024，RGBA，无水印）；旧版留在 `星星人/爬坡-旧版（带水印）.png`，不进部署包。
 - `cheers.png`、`lightup.png` 保留**原道具版**（2026-12-05 决定不改造型），仅作素材存档；对应场景由训练专用 5 张承担。
 - `我的脑子呢？.png`（已抠图带全角问号）与原图 `我的脑子呢.png` 不同名，不影响使用。

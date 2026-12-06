@@ -1,10 +1,10 @@
 /* ==========================================================================
    星练 Starlog · 图表基础件（SL.Charts）
-   负责：折线 / 条形 / 柱状 / 环形四种图，手写 SVG，零依赖。
+   负责：折线 / 条形 / 柱状 / 环形四种 SVG 图 + 日历星图（HTML 网格），手写，零依赖。
    被谁用：page-index.js（Phase 8 看板）、page-sport.js（Phase 14/15 专属页）、
-           _charts.html（画廊）、_selftest.html 与 sgcheck.html 的 D 段自测
+           charts.html（画廊）、_selftest.html 与 sgcheck.html 的 D 段自测
 
-   契约（specs/tech-stack.md 第 7 节，已被 Phase 6 冻结）：
+   契约（specs/tech-stack.md 第 7 节，已被 Phase 6 / 7 冻结）：
    - 每个函数签名：SL.Charts.xxx(el, options) -> { update(data), destroy() }
      options = { data: [{ label, value, color? }], height?, aria?, format?, suffix?, min?, max? }
    - 数据整形在页面脚本里做：图表只认识 { label, value }，不认识 session。
@@ -13,6 +13,7 @@
    - 单点：只画点 + 数值标签，不画线（避免 path 的 d 出 NaN）。
    - 数值轴留 8% 顶部余量，刻度取整数优先；数字用 tabular-nums。
    - 每个 <svg> 带 role="img" 与 aria-label；tooltip 全站共用一个 #sl-tooltip。
+   - 日历（calendar）是唯一例外：HTML 网格 + 每天一个 <a>，详情见第 10 节。
 
    三个实现取舍：
    1. 颜色走 CSS 变量（--gold / --c-swim …），不把十六进制写死进 JS ——
@@ -26,7 +27,7 @@
   const SL = (window.SL = window.SL || {});
   const NS = 'http://www.w3.org/2000/svg';
 
-  const CHART_VERSION = '0.1.0';
+  const CHART_VERSION = '0.2.0';
   const MIN_WIDTH_DELTA = 8; // 宽度变化不超过 8px 不重绘（避免抖动）
   const TOOLTIP_ID = 'sl-tooltip';
 
@@ -648,7 +649,244 @@
     state.el.appendChild(legend);
   }
 
-  /* ---------- 10. 工厂 ---------- */
+  /* ---------- 10. 日历星图（HTML 网格，不用 SVG） ---------- */
+  /* 为什么不是 SVG：每天一格要是 <a>，Tab 才能逐日走、点击才进当天页、读屏才有摘要；
+     这些在 SVG 里都得手写 tabindex 与键盘事件，反而更容易坏。
+     日历也不注册 ResizeObserver：7 列按百分比排，不需要按像素重画。 */
+
+  const WEEK_CN = ['一', '二', '三', '四', '五', '六', '日'];
+  const TYPE_CN = { strength: '力量', incline: '爬坡', swim: '游泳', run: '跑步', custom: '自定义' };
+  const TYPE_COLOR = {
+    strength: 'var(--c-strength)',
+    incline: 'var(--c-incline)',
+    swim: 'var(--c-swim)',
+    run: 'var(--c-run)',
+    custom: 'var(--c-custom)',
+  };
+  const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const MONTH_RE = /^(\d{4})-(\d{2})$/;
+  const CAL_HREF = 'day.html?date=';
+
+  function pad2(value) {
+    return value < 10 ? '0' + value : String(value);
+  }
+
+  function ymdOf(y, m, d) {
+    return y + '-' + pad2(m) + '-' + pad2(d);
+  }
+
+  /* 本地年月日（禁止 toISOString：那是 UTC，跨时区会偏一天） */
+  function todayYmd() {
+    const now = new Date();
+    return ymdOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  }
+
+  function parseMonth(value) {
+    const match = MONTH_RE.exec(String(value == null ? '' : value));
+    if (!match) return null;
+    const y = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    if (!(y >= 1900 && y <= 2999) || m < 1 || m > 12) return null;
+    return { y: y, m: m };
+  }
+
+  /* 某月天数：第 0 天是上个月最后一天，闰年也跟着对 */
+  function daysInMonth(y, m) {
+    return new Date(y, m, 0).getDate();
+  }
+
+  /* 周一 = 0，周日 = 6（Date.getDay() 里周日是 0） */
+  function mondayIndex(y, m, d) {
+    return (new Date(y, m - 1, d).getDay() + 6) % 7;
+  }
+
+  function normalizeCalendarOptions(raw) {
+    const opts = Object.assign({}, raw || {});
+    const month = parseMonth(opts.month);
+    opts.year = month ? month.y : 0;
+    opts.monthNumber = month ? month.m : 0;
+    opts.monthKey = month ? ymdOf(month.y, month.m, 1).slice(0, 7) : '';
+    opts.today = DAY_RE.test(String(opts.today || '')) ? String(opts.today) : todayYmd();
+    opts.maxDots = opts.maxDots > 0 ? Math.min(6, Math.round(opts.maxDots)) : 3;
+    opts.href = typeof opts.href === 'function' ? opts.href : null;
+
+    const byDate = Object.create(null);
+    const order = [];
+    (Array.isArray(opts.days) ? opts.days : []).forEach(function (day) {
+      if (!day || !DAY_RE.test(String(day.date || ''))) return;
+      const date = String(day.date);
+      const items = (Array.isArray(day.items) ? day.items : [])
+        .map(function (item) {
+          if (!item) return null;
+          const type = item.type == null ? 'custom' : String(item.type);
+          return {
+            type: type,
+            label: item.label == null || item.label === '' ? TYPE_CN[type] || '训练' : String(item.label),
+            color: item.color || TYPE_COLOR[type] || PALETTE[5],
+          };
+        })
+        .filter(Boolean);
+      if (!items.length) return;
+      /* 同一天出现多次就合并，别让后一条覆盖前一条 */
+      const bucket = byDate[date] || (byDate[date] = []);
+      items.forEach(function (item) {
+        bucket.push(item);
+      });
+      if (order.indexOf(date) < 0) order.push(date);
+    });
+    opts.days = order.map(function (date) {
+      return { date: date, items: byDate[date] };
+    });
+    opts.byDate = byDate;
+    return opts;
+  }
+
+  function calEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function daySummary(items) {
+    if (!items || !items.length) return '没有记录';
+    return items
+      .map(function (item) {
+        return item.label;
+      })
+      .join('、');
+  }
+
+  function renderCalendar(state) {
+    const el = state.el;
+    const opts = state.options;
+    el.textContent = '';
+    /* 月份非法：不画网格，空状态由页面渲染（月份有效但没记录是另一回事，照画面板） */
+    if (!opts.monthKey) {
+      el.setAttribute('data-empty', 'true');
+      el.removeAttribute('data-chart');
+      el.removeAttribute('aria-label');
+      el.removeAttribute('role');
+      return;
+    }
+    el.removeAttribute('data-empty');
+    el.setAttribute('data-chart', 'calendar');
+    el.setAttribute('role', 'group');
+
+    const y = opts.year;
+    const m = opts.monthNumber;
+    const total = daysInMonth(y, m);
+    const lead = mondayIndex(y, m, 1);
+    const cells = Math.ceil((lead + total) / 7) * 7;
+    const prevTotal = daysInMonth(m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
+    let active = 0;
+
+    const head = calEl('div', 'cal__head');
+    head.setAttribute('aria-hidden', 'true');
+    WEEK_CN.forEach(function (name) {
+      head.appendChild(calEl('span', 'cal__wd', '周' + name));
+    });
+
+    const grid = calEl('div', 'cal__grid');
+    for (let index = 0; index < cells; index += 1) {
+      const dayNumber = index - lead + 1;
+      /* 相邻月：补灰、不是链接（点了会跳到别的月份，和眼前这张图对不上） */
+      if (dayNumber < 1) {
+        const cell = calEl('span', 'cal__day is-other', String(prevTotal + dayNumber));
+        cell.setAttribute('aria-hidden', 'true');
+        grid.appendChild(cell);
+        continue;
+      }
+      if (dayNumber > total) {
+        const cell = calEl('span', 'cal__day is-other', String(dayNumber - total));
+        cell.setAttribute('aria-hidden', 'true');
+        grid.appendChild(cell);
+        continue;
+      }
+
+      const date = ymdOf(y, m, dayNumber);
+      const items = opts.byDate[date] || [];
+      const node = calEl(
+        'a',
+        'cal__day' + (items.length ? ' has-items' : '') + (date === opts.today ? ' is-today' : '')
+      );
+      node.href = opts.href ? String(opts.href(date)) : CAL_HREF + date;
+      node.setAttribute('data-date', date);
+      node.setAttribute(
+        'aria-label',
+        m + ' 月 ' + dayNumber + ' 日 周' + WEEK_CN[index % 7] + '，' + daySummary(items)
+      );
+      if (date === opts.today) node.setAttribute('aria-current', 'date');
+
+      node.appendChild(calEl('span', 'cal__num', String(dayNumber)));
+      const dots = calEl('span', 'cal__dots');
+      items.slice(0, opts.maxDots).forEach(function (item) {
+        const dot = calEl('i', 'cal__dot');
+        dot.style.background = item.color;
+        dots.appendChild(dot);
+      });
+      if (items.length > opts.maxDots) {
+        dots.appendChild(calEl('b', 'cal__more', '+' + (items.length - opts.maxDots)));
+      }
+      node.appendChild(dots);
+
+      if (items.length) {
+        active += 1;
+        bindHover(node, function () {
+          return m + ' 月 ' + dayNumber + ' 日 · ' + daySummary(items);
+        });
+      }
+      grid.appendChild(node);
+    }
+
+    el.setAttribute(
+      'aria-label',
+      opts.aria || y + ' 年 ' + m + ' 月的训练日历' + (active ? '，' + active + ' 天有记录' : '，还没有记录')
+    );
+    el.appendChild(head);
+    el.appendChild(grid);
+  }
+
+  function createCalendar(el, options) {
+    if (!el || typeof el.appendChild !== 'function') {
+      if (window.console) window.console.warn('[starlog] 日历缺少容器，忽略');
+      return noopHandle(el);
+    }
+    el.classList.add('chart', 'cal');
+
+    const state = { el: el, options: normalizeCalendarOptions(options), disposed: false };
+
+    function paint() {
+      if (state.disposed) return;
+      renderCalendar(state);
+    }
+
+    paint();
+
+    return {
+      el: el,
+      get options() {
+        return state.options;
+      },
+      update: function (next) {
+        if (state.disposed || !next) return;
+        state.options = normalizeCalendarOptions(Object.assign({}, state.options, next));
+        paint();
+      },
+      destroy: function () {
+        if (state.disposed) return;
+        state.disposed = true;
+        hideTip();
+        el.textContent = '';
+        el.removeAttribute('data-chart');
+        el.removeAttribute('data-empty');
+        el.removeAttribute('role');
+        el.removeAttribute('aria-label');
+      },
+    };
+  }
+
+  /* ---------- 11. 工厂 ---------- */
   const RENDERERS = { line: renderLine, bars: renderBars, columns: renderColumns, donut: renderDonut };
 
   function noopHandle(el) {
@@ -742,7 +980,7 @@
     };
   }
 
-  /* ---------- 11. 对外接口 ---------- */
+  /* ---------- 12. 对外接口 ---------- */
   SL.Charts = {
     version: CHART_VERSION,
     PALETTE: PALETTE,
@@ -761,6 +999,9 @@
     },
     donut: function (el, options) {
       return createChart(el, 'donut', options);
+    },
+    calendar: function (el, options) {
+      return createCalendar(el, options);
     },
     hideTooltip: hideTip,
   };

@@ -4,7 +4,7 @@
    被谁用：_selftest.html（正式自测页）与 sgcheck.html（开发入口，方便自动截图核对）
 
    A 段 = 存储层（Phase 2）、B 段 = 统计聚合（Phase 3）、C 段 = 训练建议（Phase 4）、
-   D 段 = 图表基础件（Phase 6）、S 段 = 示例数据（Phase 5）；
+   D 段 = 图表基础件 + 日历星图（Phase 6 / 7）、S 段 = 示例数据（Phase 5）；
    E 段随 Phase 17 接入，现在只占一行说明，不写假结果。
    所有用例都在内存里的假 storage 上跑，绝不碰用户真实记录。
    ========================================================================== */
@@ -2510,6 +2510,271 @@
         }
       });
     });
+    /* ===== D 段 · 日历星图（Phase 7） ===== */
+    group('D6 · 日历：月份行数、跨年、闰年', function () {
+      test('2026-02：28 天、周日起始 → 5 行 35 格', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-02', today: '2026-02-10' });
+          const cells = host.querySelectorAll('.cal__day');
+          eq(cells.length, 35, '6 个补灰 + 28 天 = 34，补到 5 行 35 格');
+          eq(host.querySelectorAll('a.cal__day').length, 28, '本月 28 天都是链接');
+          eq(host.querySelectorAll('.cal__day.is-other').length, 7, '补灰 6 个上月 + 1 个下月');
+          const links = host.querySelectorAll('a.cal__day');
+          eq(links[0].getAttribute('data-date'), '2026-02-01', '第一格是 2 月 1 日');
+          eq(links[27].getAttribute('data-date'), '2026-02-28', '最后一格是 2 月 28 日');
+          eq(host.querySelectorAll('.cal__head .cal__wd').length, 7, '表头 7 列');
+          eq(host.querySelector('.cal__head .cal__wd').textContent, '周一', '第一列是周一');
+          eq(host.querySelectorAll('.cal__head .cal__wd')[6].textContent, '周日', '最后一列是周日');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('2026-03：31 天 → 6 行 42 格', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-03', today: '2026-03-10' });
+          eq(host.querySelectorAll('.cal__day').length, 42, '6 个补灰 + 31 天 = 37，补到 6 行 42 格');
+          eq(host.querySelectorAll('a.cal__day').length, 31, '3 月 31 天');
+          const links = host.querySelectorAll('a.cal__day');
+          eq(links[0].getAttribute('data-date'), '2026-03-01', '第一格是 3 月 1 日');
+          eq(links[30].getAttribute('data-date'), '2026-03-31', '最后一格是 3 月 31 日');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('2025-12 → 2026-01 跨年：切月后日期不串', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2025-12', today: '2025-12-20' });
+          eq(host.querySelectorAll('.cal__day').length, 35, '2025-12 从周一开始，31 天 → 5 行 35 格');
+          eq(host.querySelectorAll('.cal__day.is-other').length, 4, '只有结尾 4 个补灰');
+          eq(host.querySelector('a.cal__day').getAttribute('data-date'), '2025-12-01', '第一格是 12 月 1 日（周一）');
+
+          handle.update({ month: '2026-01', today: '2026-01-18' });
+          eq(host.querySelectorAll('.cal__day').length, 35, '2026-01：3 + 31 = 34 → 5 行 35 格');
+          const links = host.querySelectorAll('a.cal__day');
+          eq(links[0].getAttribute('data-date'), '2026-01-01', '切月后第一格是 1 月 1 日');
+          eq(links[links.length - 1].getAttribute('data-date'), '2026-01-31', '最后一格是 1 月 31 日');
+          const others = host.querySelectorAll('.cal__day.is-other');
+          eq(others.length, 4, '开头 3 个（12/29–31）+ 结尾 1 个');
+          eq(others[0].textContent, '29', '补灰从上月 29 日开始');
+          eq(others[2].textContent, '31', '开头补到 31 日');
+          let stale = 0;
+          Array.prototype.forEach.call(links, function (link) {
+            if (link.getAttribute('data-date').indexOf('2025') === 0) stale += 1;
+          });
+          eq(stale, 0, '切到 2026-01 后没有 2025 的链接');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('2024-02 闰年：29 天都在，最后一格是 02-29', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2024-02', today: '2024-02-15' });
+          eq(host.querySelectorAll('.cal__day').length, 35, '3 个补灰 + 29 天 = 32，补到 5 行 35 格');
+          const links = host.querySelectorAll('a.cal__day');
+          eq(links.length, 29, '闰年 2 月 29 天');
+          eq(links[28].getAttribute('data-date'), '2024-02-29', '最后一格是 2 月 29 日');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
+
+    group('D7 · 日历：今天高亮、点击命中、Tab 逐日走', function () {
+      test('今天只高亮一格，且带 aria-current', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-01', today: '2026-01-18' });
+          const today = host.querySelectorAll('.cal__day.is-today');
+          eq(today.length, 1, '只有一格是今天');
+          eq(today[0].getAttribute('data-date'), '2026-01-18', '金框落在 1 月 18 日');
+          eq(today[0].getAttribute('aria-current'), 'date', '今天带 aria-current="date"');
+          eq(host.querySelectorAll('[aria-current]').length, 1, '整张图只有一个 aria-current');
+          assert(today[0].getAttribute('aria-label').indexOf('周日') >= 0, '1 月 18 日是周日');
+          handle.update({ month: '2026-02' });
+          eq(host.querySelectorAll('.cal__day.is-today').length, 0, '换到不含今天的月份就没有金框');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('每天链接都指向当天页，点击命中正确日期', function () {
+        const host = chartHost(320);
+        const seen = [];
+        function onClick(event) {
+          const link = event.target.closest ? event.target.closest('a.cal__day') : null;
+          if (!link) return;
+          event.preventDefault();
+          seen.push(link.getAttribute('data-date'));
+        }
+        host.addEventListener('click', onClick);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-01', today: '2026-01-18' });
+          const links = host.querySelectorAll('a.cal__day');
+          eq(links.length, 31, '1 月 31 天都是链接');
+          let wrong = 0;
+          Array.prototype.forEach.call(links, function (link) {
+            if (link.getAttribute('href') !== 'day.html?date=' + link.getAttribute('data-date')) wrong += 1;
+          });
+          eq(wrong, 0, '31 个 href 都等于 day.html?date=当天');
+          host.querySelector('a.cal__day[data-date="2026-01-07"]').dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true })
+          );
+          eq(seen.length, 1, '点击命中一格');
+          eq(seen[0], '2026-01-07', '命中 1 月 7 日');
+          handle.destroy();
+        } finally {
+          host.removeEventListener('click', onClick);
+          dropHost(host);
+        }
+      });
+
+      test('Tab 能逐日聚焦：本月每天都是可聚焦链接，补灰格子不进 Tab', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-01', today: '2026-01-18' });
+          const links = host.querySelectorAll('a.cal__day');
+          let blocked = 0;
+          Array.prototype.forEach.call(links, function (link) {
+            if (!link.hasAttribute('href') || link.getAttribute('tabindex') === '-1') blocked += 1;
+          });
+          eq(blocked, 0, '31 天都不带 tabindex="-1"，Tab 能走到');
+          const target = host.querySelector('a.cal__day[data-date="2026-01-09"]');
+          target.focus({ preventScroll: true });
+          eq(document.activeElement, target, '聚焦后 activeElement 就是 1 月 9 日那格');
+          let focusableOthers = 0;
+          Array.prototype.forEach.call(host.querySelectorAll('.cal__day.is-other'), function (cell) {
+            if (cell.hasAttribute('href') || cell.hasAttribute('tabindex')) focusableOthers += 1;
+            if (!cell.hasAttribute('aria-hidden')) focusableOthers += 1;
+          });
+          eq(focusableOthers, 0, '补灰格子不可聚焦，且对读屏隐藏');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
+
+    group('D8 · 日历：+N、aria、空白月与销毁', function () {
+      const FOUR = [
+        {
+          date: '2026-01-09',
+          items: [
+            { type: 'strength', label: '力量' },
+            { type: 'run', label: '跑步' },
+            { type: 'swim', label: '游泳' },
+            { type: 'incline', label: '爬坡' },
+          ],
+        },
+      ];
+
+      test('一天 4 种运动 → 3 个色点 + +1，aria 与 tooltip 列全部', function () {
+        const host = chartHost(320);
+        const tip = document.getElementById('sl-tooltip');
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-01', today: '2026-01-18', days: FOUR });
+          const day = host.querySelector('a.cal__day[data-date="2026-01-09"]');
+          eq(day.querySelectorAll('.cal__dot').length, 3, '最多 3 个色点');
+          eq(day.querySelector('.cal__more').textContent, '+1', '第 4 种显示 +1');
+          assert(day.className.indexOf('has-items') >= 0, '有记录的日子带 has-items');
+          ['力量', '跑步', '游泳', '爬坡'].forEach(function (label) {
+            assert(day.getAttribute('aria-label').indexOf(label) >= 0, 'aria-label 含「' + label + '」');
+          });
+          day.dispatchEvent(new Event('pointermove', { bubbles: true }));
+          eq(tip.hidden, false, 'hover 出 tooltip');
+          assert(tip.textContent.indexOf('1 月 9 日') >= 0, 'tooltip 带日期，实际 ' + tip.textContent);
+          assert(tip.textContent.indexOf('爬坡') >= 0, 'tooltip 不受 3 个点限制，列出全部');
+          day.dispatchEvent(new Event('pointerleave', { bubbles: true }));
+          eq(tip.hidden, true, '移开收起 tooltip');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('没记录的日子写「没有记录」，没有色点也没有 +N', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-01', today: '2026-01-18', days: FOUR });
+          const blank = host.querySelector('a.cal__day[data-date="2026-01-10"]');
+          eq(blank.querySelectorAll('.cal__dot').length, 0, '没有记录就没有色点');
+          assert(blank.getAttribute('aria-label').indexOf('没有记录') >= 0, 'aria-label 写没有记录');
+          eq(blank.querySelectorAll('.cal__more').length, 0, '没有 +N');
+          eq(host.querySelectorAll('.cal__day.has-items').length, 1, '只有 1 月 9 日有 has-items');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('空白月照样画网格；月份非法才置 data-empty；destroy 清干净', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, { month: '2026-01', days: [] });
+          eq(host.querySelectorAll('.cal__grid').length, 1, '一条记录都没有也画网格');
+          eq(host.getAttribute('data-empty'), null, '空白月不置 data-empty');
+          eq(host.querySelectorAll('a.cal__day').length, 31, '31 天照样是链接');
+          assert((host.getAttribute('aria-label') || '').indexOf('还没有记录') >= 0, '总标签写还没有记录');
+
+          handle.update({ month: '2026-13' });
+          eq(host.querySelectorAll('.cal__grid').length, 0, '非法月份不画网格');
+          eq(host.getAttribute('data-empty'), 'true', '非法月份置 data-empty');
+
+          handle.update({ month: '2026-03' });
+          eq(host.getAttribute('data-empty'), null, '改回有效月份后移除 data-empty');
+          eq(host.querySelectorAll('a.cal__day').length, 31, '3 月 31 天');
+
+          handle.destroy();
+          eq(host.childElementCount, 0, 'destroy 清空容器');
+          eq(host.hasAttribute('data-chart'), false, 'destroy 摘掉 data-chart');
+          eq(host.hasAttribute('role'), false, 'destroy 摘掉 role');
+          eq(host.hasAttribute('aria-label'), false, 'destroy 摘掉 aria-label');
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('7 列、日期不重复；自定义 href 与 aria 生效', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.calendar(host, {
+            month: '2026-01',
+            href: function (date) {
+              return 'day.html?date=' + date + '&ref=calendar';
+            },
+            aria: '自定义 aria',
+          });
+          const columns = window.getComputedStyle(host.querySelector('.cal__grid')).gridTemplateColumns;
+          eq(columns.split(' ').length, 7, '网格是 7 列，实际 ' + columns);
+          const links = host.querySelectorAll('a.cal__day');
+          const seen = Object.create(null);
+          let dup = 0;
+          Array.prototype.forEach.call(links, function (link) {
+            const date = link.getAttribute('data-date');
+            if (seen[date]) dup += 1;
+            seen[date] = true;
+            if (link.getAttribute('href').indexOf('&ref=calendar') < 0) dup += 1;
+          });
+          eq(dup, 0, '31 个日期都不重复，自定义 href 生效');
+          eq(host.getAttribute('role'), 'group', '容器 role="group"');
+          eq(host.getAttribute('aria-label'), '自定义 aria', 'aria 用页面给的那句');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */
@@ -2539,6 +2804,21 @@
     left.appendChild(
       element('p', 'card__hint', 'A–D + S 段自测，跑在内存 storage 与临时容器里，不碰真实记录。')
     );
+    /* 结果很长（36 组），给一段跳到各段的快捷入口，免得从头滚到尾 */
+    const index = element('nav', 'selftest__index');
+    index.setAttribute('aria-label', '按段跳转');
+    [
+      ['A1', 'A 存储'],
+      ['B1', 'B 统计'],
+      ['C1', 'C 建议'],
+      ['D1', 'D 图表'],
+      ['S1', 'S 示例'],
+    ].forEach(function (pair) {
+      const link = element('a', null, pair[1]);
+      link.href = '#sl-g-' + pair[0];
+      index.appendChild(link);
+    });
+    left.appendChild(index);
     head.appendChild(left);
 
     const right = element('div', 'selftest__side');
@@ -2582,6 +2862,9 @@
 
     suite.groups.forEach(function (g) {
       const section = element('div', 'selftest__group');
+      /* 给每段第一组一个锚点（A1 / B1 / …），头部导航用它跳转 */
+      const code = String(g.title).split(' ')[0];
+      if (/^[A-Z]\d+$/.test(code)) section.id = 'sl-g-' + code;
       section.appendChild(element('h3', 'selftest__gtitle', g.title));
       const list = element('ol', 'selftest__list');
       g.tests.forEach(function (t) {
