@@ -17,55 +17,35 @@
   const DEFAULT_CUSTOM_COLOR = '#E887B0';
   const CUSTOM_ICONS = ['sparkle', 'star', 'bolt', 'heart', 'target', 'wave', 'dumbbell', 'mountain'];
 
-  const BUILTIN = {
-    strength: {
-      label: '力量',
-      icon: 'dumbbell',
-      color: 'var(--c-strength)',
-      art: 'bread',
-      emptyTitle: '还没有力量记录',
-      emptyDesc: '记下第一次力量训练，容量、组数和表现会在这里慢慢长出来。',
-      chart: '容量趋势、部位分布和动作 Top 5 会放在这里。',
-    },
-    incline: {
-      label: '爬坡',
-      icon: 'mountain',
-      color: 'var(--c-incline)',
-      art: 'incline',
-      emptyTitle: '还没有爬坡记录',
-      emptyDesc: '跑步机上的坡度和距离也值得记。先记一次，之后看坡度趋势。',
-      chart: '坡度、速度与距离的趋势会放在这里。',
-    },
-    swim: {
-      label: '游泳',
-      icon: 'wave',
-      color: 'var(--c-swim)',
-      art: 'lightup',
-      emptyTitle: '还没有游泳记录',
-      emptyDesc: '记下第一次下水，SWOLF、泳姿和距离会在这里排开。',
-      chart: 'SWOLF、泳姿占比和距离会放在这里。',
-    },
-    run: {
-      label: '跑步',
-      icon: 'footprint',
-      color: 'var(--c-run)',
-      art: 'run',
-      emptyTitle: '还没有跑步记录',
-      emptyDesc: '记下第一次跑步，距离、配速和累计里程会在这里长出来。',
-      chart: '距离、配速与累计里程会放在这里。',
-    },
-    yoga: {
-      label: '普拉提 · 瑜伽',
-      icon: 'sparkle',
-      color: 'var(--c-custom)',
-      art: 'yoga',
-      emptyTitle: '还没有普拉提 · 瑜伽记录',
-      emptyDesc: '垫上、器械都算。记一次，看看一周能练几次。',
-      chart: '出勤、课程和时长会放在这里。',
-    },
-  };
+  const BUILTIN = (function () {
+    const out = {};
+    if (SL.CATALOG && typeof SL.CATALOG.types === 'function') {
+      SL.CATALOG.types().forEach(function (type) {
+        const sport = SL.CATALOG.byId(type);
+        if (!sport) return;
+        out[type] = {
+          label: sport.label,
+          icon: sport.icon,
+          color: sport.color,
+          art: sport.art,
+          emptyTitle: sport.emptyTitle || '还没有记录',
+          emptyDesc: sport.emptyDesc || '先记一次，这里会慢慢长出趋势。',
+          chart: sport.chartHint || '',
+        };
+      });
+    } else {
+      out.strength = { label: '力量', icon: 'dumbbell', color: 'var(--c-strength)', art: 'chest', emptyTitle: '还没有力量记录', emptyDesc: '先记一次力量训练。', chart: '' };
+      out.run = { label: '跑步', icon: 'footprint', color: 'var(--c-run)', art: 'run', emptyTitle: '还没有跑步记录', emptyDesc: '先记一次跑步。', chart: '' };
+      out.yoga = { label: '瑜伽', icon: 'sparkle', color: 'var(--c-custom)', art: 'yoga', emptyTitle: '还没有瑜伽记录', emptyDesc: '先记一次瑜伽。', chart: '' };
+      out.custom = { label: '自定义', icon: 'star', color: 'var(--c-custom)', art: 'ui-custom', emptyTitle: '还没有记录', emptyDesc: '先记一次。', chart: '' };
+    }
+    return out;
+  })();
 
-  const TYPE_KEYS = ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
+  const TYPE_KEYS = SL.CATALOG && typeof SL.CATALOG.types === 'function'
+    ? SL.CATALOG.types()
+    : ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
+  const ACTIVITY_TYPES = ['hike', 'cycle', 'climb', 'jump', 'basketball', 'tennis', 'badminton', 'stretch'];
   const RANGES = [
     { key: '30d', label: '近 30 天' },
     { key: '12w', label: '近 12 周' },
@@ -307,6 +287,25 @@
     return value === null ? 0 : value;
   }
 
+  function activityValueOf(session, key) {
+    const value = finite(detailOf(session)[key]);
+    return value === null ? 0 : value;
+  }
+
+  function activityFields(type) {
+    return SL.CATALOG && typeof SL.CATALOG.fieldsFor === 'function' ? SL.CATALOG.fieldsFor(type) : [];
+  }
+
+  function activityText(field, value) {
+    if (value == null || value === '') return '—';
+    if (field.type === 'number') {
+      const n = finite(value);
+      if (n === null) return '—';
+      return String(+(n.toFixed(2))) + (field.unit ? ' ' + field.unit : '');
+    }
+    return String(value);
+  }
+
   function keyMetricOf(type, list) {
     if (type === 'strength') {
       const volume = round1(sumBy(list, function (session) {
@@ -317,6 +316,22 @@
         value: list.length ? String(Math.round(volume)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '—',
         unit: list.length ? 'kg' : '',
       };
+    }
+    if (type === 'hike' || type === 'cycle') {
+      const distance = round1(sumBy(list, function (session) { return activityValueOf(session, 'distanceKm'); }));
+      return { label: '总距离', value: list.length ? distance.toFixed(1) : '—', unit: list.length ? 'km' : '' };
+    }
+    if (type === 'jump') {
+      const total = Math.round(sumBy(list, function (session) { return activityValueOf(session, 'count'); }));
+      return { label: '总个数', value: list.length ? String(total) : '—', unit: list.length ? '个' : '' };
+    }
+    if (type === 'climb') {
+      const total = Math.round(sumBy(list, function (session) { return activityValueOf(session, 'routes'); }));
+      return { label: '完成线路', value: list.length ? String(total) : '—', unit: list.length ? '条' : '' };
+    }
+    if (type === 'basketball' || type === 'tennis' || type === 'badminton') {
+      const total = Math.round(sumBy(list, function (session) { return activityValueOf(session, 'rounds'); }));
+      return { label: '总对局', value: list.length ? String(total) : '—', unit: list.length ? '局' : '' };
     }
     if (type === 'incline' || type === 'run' || type === 'swim') {
       const distance = round1(sumBy(list, distanceOf));
@@ -428,6 +443,17 @@
       if (d.style) buttons.push(YOGA_STYLE_LABELS[d.style] || d.style);
       if (d.course) buttons.push(String(d.course));
       if (!buttons.length) buttons.push('普拉提 · 瑜伽');
+    } else if (ACTIVITY_TYPES.indexOf(session.type) >= 0) {
+      activityFields(session.type).forEach(function (field) {
+        if (buttons.length >= 2) return;
+        const value = d[field.key];
+        if (value == null || value === '') return;
+        buttons.push(activityText(field, value));
+      });
+      if (!buttons.length) {
+        const sport = SL.CATALOG && SL.CATALOG.byId(session.type);
+        buttons.push(sport ? sport.short : '运动');
+      }
     } else {
       const metrics = info && info.custom && Array.isArray(info.custom.metrics) ? info.custom.metrics : [];
       metrics.forEach(function (metric) {
@@ -486,6 +512,10 @@
     } else if (session.type === 'yoga') {
       if (d.style) push('方式', YOGA_STYLE_LABELS[d.style] || d.style);
       push('课程', d.course);
+    } else if (ACTIVITY_TYPES.indexOf(session.type) >= 0) {
+      activityFields(session.type).forEach(function (field) {
+        push(field.label, activityText(field, d[field.key]));
+      });
     } else {
       const metrics = info && info.custom && Array.isArray(info.custom.metrics) ? info.custom.metrics : [];
       metrics.forEach(function (metric) {
@@ -496,6 +526,7 @@
     }
 
     push('时长', fmt().dur(session.durationMin));
+    if (session.location) push('地点', session.location);
     if (finite(session.calories) !== null) push('热量', fmt().kcal ? fmt().kcal(session.calories) : Math.round(session.calories) + ' kcal');
     if (finite(session.avgHr) !== null) push('平均心率', fmt().hr ? fmt().hr(session.avgHr) : Math.round(session.avgHr) + ' bpm');
     if (finite(session.maxHr) !== null) push('最大心率', fmt().hr ? fmt().hr(session.maxHr) : Math.round(session.maxHr) + ' bpm');
@@ -581,10 +612,15 @@
       .join('');
     const note = String(session.note || '').trim();
     const editHref = withRef('log.html?id=' + encodeURIComponent(id), info);
+    const artKey = session.art || (SL.CATALOG && SL.CATALOG.defaultArt ? SL.CATALOG.defaultArt(info.type, detailOf(session)) : info.art);
+    const thumb = artKey && SL.UI && typeof SL.UI.art === 'function'
+      ? '<span class="sport-record__art" aria-hidden="true">' + SL.UI.art(artKey, { size: 'sm' }) + '</span>'
+      : '';
     return (
       '<li class="sport-record" data-id="' + esc(id) + '" data-open="' + (open ? 'true' : 'false') + '">' +
       '<button class="sport-record__head" type="button" data-action="sport-toggle" aria-expanded="' +
       (open ? 'true' : 'false') + '" aria-controls="' + esc(detailId) + '">' +
+      thumb +
       '<span class="sport-record__when"><strong>' + esc(dateLabel(session.date, today)) + '</strong>' +
       '<small>' + esc(timeLabel(session)) + ' · ' + esc(fmt().dur(session.durationMin)) + '</small></span>' +
       '<span class="sport-record__summary">' + esc(summary) + '</span>' +
@@ -1121,6 +1157,46 @@
       return balanceSpecs(specs);
     }
 
+    if (ACTIVITY_TYPES.indexOf(info.type) >= 0) {
+      push({
+        key: 'duration',
+        kind: 'line',
+        title: '时长趋势',
+        hint: '每次' + info.label + '的时长。',
+        span: 'full',
+        data: lineData(list, function (session) { return finite(session.durationMin); }),
+        options: { height: 240, color: color, suffix: ' 分', aria: info.label + '时长趋势' },
+      });
+      const numeric = activityFields(info.type).filter(function (field) {
+        return field.type === 'number';
+      });
+      numeric.forEach(function (field) {
+        const hasValue = list.some(function (session) {
+          return finite(detailOf(session)[field.key]) !== null;
+        });
+        if (!hasValue) return;
+        push({
+          key: 'metric-' + field.key,
+          kind: 'line',
+          title: field.label + '趋势',
+          hint: '每次' + info.label + '的' + field.label + '（' + (field.unit || '数值') + '）。',
+          span: 'half',
+          data: lineData(list, function (session) { return finite(detailOf(session)[field.key]); }),
+          options: { height: 190, color: color, suffix: field.unit ? ' ' + field.unit : '', aria: info.label + field.label + '趋势' },
+        });
+      });
+      push({
+        key: 'performance',
+        kind: 'bars',
+        title: '表现分布',
+        hint: '每次结束时的主观表现，1–5 星。',
+        span: 'half',
+        data: performanceData(list),
+        options: { color: color, suffix: ' 次', aria: info.label + '表现分布' },
+      });
+      return balanceSpecs(specs);
+    }
+
     if (info.type === 'custom') {
       const metrics = customMetricsOf(info);
       let numeric = 0;
@@ -1324,7 +1400,12 @@
       const mark = q('[data-sport-mark]', host);
       if (mark) {
         mark.style.setProperty('--dot', view.color);
-        mark.innerHTML = icon(view.missing ? 'sparkle' : view.icon);
+        const artKey = view.missing ? 'magic' : view.art;
+        if (!view.missing && artKey && SL.UI && typeof SL.UI.art === 'function') {
+          mark.innerHTML = SL.UI.art(artKey, { size: 'md' });
+        } else {
+          mark.innerHTML = icon(view.missing ? 'sparkle' : view.icon);
+        }
       }
 
       const log = q('[data-sport-log]', host);

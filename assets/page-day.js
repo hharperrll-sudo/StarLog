@@ -85,7 +85,11 @@
   }
 
   function typeInfo(session, doc) {
-    if (session.type !== 'custom') return TYPE_INFO[session.type] || TYPE_INFO.strength;
+    if (session.type !== 'custom') {
+      const sport = SL.CATALOG && SL.CATALOG.byId ? SL.CATALOG.byId(session.type) : null;
+      if (sport) return { label: sport.label, icon: sport.icon, color: sport.color, art: sport.art };
+      return TYPE_INFO[session.type] || TYPE_INFO.strength;
+    }
     const source = doc || SL.Store.read();
     const custom = (source.customTypes || []).filter(function (type) {
       return type.id === session.customTypeId;
@@ -97,6 +101,16 @@
       color: custom.color || TYPE_INFO.custom.color,
       custom: custom,
     };
+  }
+
+  function activityValue(field, value) {
+    if (value == null || value === '') return '';
+    if (field.type === 'number') {
+      const n = Number(value);
+      if (!isFinite(n)) return '';
+      return String(+(n.toFixed(2))) + (field.unit ? ' ' + field.unit : '');
+    }
+    return String(value);
   }
 
   function summaryChips(session) {
@@ -118,6 +132,12 @@
       if (isNum(d.avgSpeed) && SL.Stats && SL.Stats.paceOf) chips.push(fmt().pace(SL.Stats.paceOf(d.avgSpeed)));
     } else if (session.type === 'yoga') {
       if (d.style) chips.push(YOGA_STYLE_LABELS[d.style] || d.style);
+    } else if (SL.CATALOG && typeof SL.CATALOG.fieldsFor === 'function') {
+      SL.CATALOG.fieldsFor(session.type).forEach(function (field) {
+        if (chips.length >= 3) return;
+        const text = activityValue(field, d[field.key]);
+        if (text) chips.push(text);
+      });
     }
     return chips;
   }
@@ -155,7 +175,13 @@
     } else if (session.type === 'yoga') {
       rows.push(row('形式', YOGA_STYLE_LABELS[d.style] || d.style || '—'));
       if (d.course) rows.push(row('课程', d.course));
-    } else if (session.type === 'custom' && info.custom) {
+    } else if (SL.CATALOG && typeof SL.CATALOG.fieldsFor === 'function') {
+      SL.CATALOG.fieldsFor(session.type).forEach(function (field) {
+        const text = activityValue(field, d[field.key]);
+        if (text) rows.push(row(field.label, text));
+      });
+    }
+    if (session.type === 'custom' && info.custom) {
       const metrics = Array.isArray(info.custom.metrics) ? info.custom.metrics : [];
       const values = d.values && typeof d.values === 'object' ? d.values : {};
       metrics.forEach(function (metric) {
@@ -166,9 +192,10 @@
         rows.push(row(metric.name, text));
       });
     }
+    if (session.location) rows.push(row('地点', session.location));
     if (isNum(session.calories)) rows.push(row('消耗', fmt().kcal(session.calories)));
-    if (isNum(session.avgHeartRate)) rows.push(row('平均心率', fmt().hr(session.avgHeartRate)));
-    if (isNum(session.maxHeartRate)) rows.push(row('最大心率', fmt().hr(session.maxHeartRate)));
+    if (isNum(session.avgHr)) rows.push(row('平均心率', fmt().hr(session.avgHr)));
+    if (isNum(session.maxHr)) rows.push(row('最大心率', fmt().hr(session.maxHr)));
     if (session.weather && session.weather.code) rows.push(row('天气', WEATHER_LABELS[session.weather.code] || session.weather.code));
     return rows.filter(Boolean);
   }
@@ -237,10 +264,14 @@
     const chips = summaryChips(session);
     const editing = state.editingId === session.id;
     const editLink = 'log.html?id=' + encodeURIComponent(session.id) + '&ref=' + encodeURIComponent('day.html?date=' + session.date);
+    const artKey = session.art || (SL.CATALOG && SL.CATALOG.defaultArt ? SL.CATALOG.defaultArt(session.type, session.detail) : info.art);
+    const mark = artKey && SL.UI && typeof SL.UI.art === 'function'
+      ? SL.UI.art(artKey, { size: 'sm' })
+      : icon(info.icon);
     return (
       '<article class="card day-record' + (editing ? ' is-editing' : '') + '" data-day-record="' + esc(session.id) + '">' +
       '<div class="day-record__head">' +
-      '<span class="day-record__mark" style="--type: ' + esc(info.color) + '">' + icon(info.icon) + '</span>' +
+      '<span class="day-record__mark" style="--type: ' + esc(info.color) + '">' + mark + '</span>' +
       '<div class="day-record__title"><h2>' + esc(info.label) + '</h2><p>' + esc([session.startTime || '', chips.join(' · ')].filter(Boolean).join(' · ')) + '</p></div>' +
       '<div class="day-record__actions">' +
       '<button class="btn btn--ghost btn--sm" type="button" data-day-edit="' + esc(session.id) + '">' + (editing ? '编辑中' : '编辑') + '</button>' +

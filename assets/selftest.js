@@ -741,7 +741,7 @@
     group('A2 · normalize：补字段、过滤枚举、去重', function () {
       test('非法 type 的记录被丢弃，合法的留下', function () {
         const doc = S.normalize({
-          sessions: [sampleSession({ id: 'a' }), sampleSession({ id: 'b', type: 'basketball' })],
+          sessions: [sampleSession({ id: 'a' }), sampleSession({ id: 'b', type: 'not-a-sport' })],
         });
         eq(doc.sessions.length, 1, '只留合法的 1 条');
         eq(doc.sessions[0].id, 'a', '留的是合法那条');
@@ -2042,7 +2042,7 @@
         });
       });
 
-      test('覆盖 5 个内置类型 + 自定义，只带 1 个自定义类型定义', function () {
+      test('覆盖 6 个内置类型，羽毛球走内置不再造自定义类型', function () {
         const built = seedBuild();
         const counts = typeCounts(built.sessions);
         eq(counts.strength, 13, '力量 13 条');
@@ -2050,27 +2050,15 @@
         eq(counts.incline, 3, '爬坡 3 条');
         eq(counts.swim, 3, '游泳 3 条');
         eq(counts.yoga, 4, '普拉提·瑜伽 4 条');
-        eq(counts.custom, 3, '自定义 3 条');
+        eq(counts.badminton, 3, '羽毛球 3 条');
+        eq(counts.custom, undefined, '不再有自定义类型');
 
-        eq(built.customTypes.length, 1, '只带 1 个自定义类型');
-        const type = built.customTypes[0];
-        eq(type.id, SL.Seed.CUSTOM_TYPE_ID, '自定义类型 id 固定');
-        eq(type.name, '羽毛球', '自定义类型叫羽毛球');
-        eq(type.demo, true, '示例类型也带 demo 标记');
-        eq(type.metrics.length, 3, '3 个自定义指标');
-
+        eq(built.customTypes.length, 0, '示例不再带自定义类型');
         built.sessions.forEach(function (session) {
-          if (session.type === 'custom') {
-            eq(session.customTypeId, type.id, session.id + ' 的 customTypeId 指向示例类型');
-            assert(session.detail && session.detail.values, session.id + ' 要有 detail.values');
-            type.metrics.forEach(function (metric) {
-              assert(
-                Object.prototype.hasOwnProperty.call(session.detail.values, metric.id),
-                session.id + ' 缺指标 ' + metric.id
-              );
-            });
-          } else {
-            eq(session.customTypeId, null, session.id + ' 不是自定义类型，customTypeId 应为 null');
+          eq(session.customTypeId, null, session.id + ' 的 customTypeId 应为 null');
+          if (session.type === 'badminton') {
+            assert(session.detail && session.detail.rounds >= 1, session.id + ' 要有局数');
+            assert(/^\d+:\d+$/.test(session.detail.score), session.id + ' 要有比分');
           }
         });
       });
@@ -2208,7 +2196,7 @@
           eq(doc.sessions.length, 34, '读回来 34 条');
           eq(SL.Seed.demoCount(doc), 34, '全部是示例数据');
           eq(doc.settings.demoCleared, false, '没清过示例');
-          eq(doc.customTypes.length, 1, '带上示例自定义类型');
+          eq(doc.customTypes.length, 0, '示例不再带自定义类型');
         });
       });
 
@@ -2219,7 +2207,7 @@
           eq(info.seeded, false, '第二次不灌');
           eq(info.reason, 'occupied', '原因是库里已有记录');
           eq(S.read().sessions.length, 34, '条数还是 34');
-          eq(S.read().customTypes.length, 1, '自定义类型也没重复');
+          eq(S.read().customTypes.length, 0, '也没有多出自定义类型');
         });
       });
 
@@ -2257,9 +2245,14 @@
             assert(/^\d{4}-\d{2}-\d{2}$/.test(session.date), session.id + ' 日期格式');
             assert(session.detail && typeof session.detail === 'object', session.id + ' detail 还在');
           });
-          const type = doc.customTypes[0];
-          eq(type.metrics.length, 3, '自定义类型指标还在');
-          eq(type.demo, true, 'demo 标记被 normalize 保留（未知字段不丢）');
+          const badminton = doc.sessions.filter(function (session) {
+            return session.type === 'badminton';
+          });
+          eq(badminton.length, 3, '羽毛球 3 条都在');
+          badminton.forEach(function (session) {
+            assert(session.detail.rounds >= 1, session.id + ' 的局数还在');
+            assert(/^\d+:\d+$/.test(session.detail.score), session.id + ' 的比分还在');
+          });
         });
       });
     });
@@ -2301,31 +2294,18 @@
         });
       });
 
-      test('示例自定义类型跟着清掉；有真实记录在用时保留', function () {
+      test('清除示例不误删用户自己的自定义类型', function () {
         withStore(null, function () {
           SL.Seed.ensure({ today: SEED_TODAY });
-          const info = SL.Seed.clear();
-          eq(info.customTypeRemoved, 1, '没人用的示例类型删掉');
-          eq(S.read().customTypes.length, 0, '类型也清空了');
-        });
-
-        withStore(null, function () {
-          const doc = seedDoc();
-          /* 模拟用户留下了一条自定义记录：这条转成真实记录，类型就不能删了 */
-          let marked = false;
-          doc.sessions.forEach(function (session) {
-            if (session.type === 'custom' && !marked) {
-              session.demo = false;
-              marked = true;
-            }
+          const mine = S.addCustomType({
+            name: '飞盘',
+            metrics: [{ id: 'm_1', name: '局数', unit: '局', type: 'number' }],
           });
-          S.write(doc);
           const info = SL.Seed.clear();
-          eq(info.removed, 33, '删 33 条示例，留 1 条');
-          eq(info.kept, 1, '留下 1 条真实记录');
-          eq(info.customTypeRemoved, 0, '还有记录在用这个类型，不能删');
-          eq(S.read().customTypes.length, 1, '类型保留');
-          eq(S.read().sessions[0].demo, false, '留下的是真实记录');
+          eq(info.removed, 34, '示例记录删干净');
+          eq(info.customTypeRemoved, 0, '用户的类型不能删');
+          eq(S.read().customTypes.length, 1, '类型还在');
+          eq(S.read().customTypes[0].id, mine.id, '留下的是用户那个类型');
         });
       });
 
@@ -2365,9 +2345,8 @@
         eq(types.incline.sessions, 3, '爬坡 3 次');
         eq(types.swim.sessions, 3, '游泳 3 次');
         eq(types.yoga.sessions, 4, '瑜伽 4 次');
-        const customKey = 'custom:' + SL.Seed.CUSTOM_TYPE_ID;
-        assert(types[customKey], '自定义类型用 custom:<id>，实际 ' + Object.keys(types).join(','));
-        eq(types[customKey].sessions, 3, '自定义 3 次');
+        eq(types.badminton.sessions, 3, '羽毛球 3 次');
+        assert(!types['custom:ct_demo_badminton'], '不再出现示例自定义 key');
         const totalMinutes = Object.keys(types).reduce(function (sum, key) {
           return sum + types[key].minutes;
         }, 0);
@@ -3577,7 +3556,7 @@
         const typo = SL.Sport.resolveType('weights', '', {});
         eq(typo.type, 'strength', '未知类型回退力量');
         eq(typo.fallback, true, '未知类型标记 fallback');
-        eq(typo.label, '力量', '回退后标题是力量');
+        eq(typo.label, '力量训练', '回退后标题是力量训练');
 
         const doc = {
           customTypes: [{
@@ -3797,7 +3776,7 @@
         });
         try {
           eq(fallback.state.info.type, 'strength', '未知类型回退力量');
-          eq(fallbackHost.querySelector('[data-sport-title]').textContent, '力量', '回退后标题');
+          eq(fallbackHost.querySelector('[data-sport-title]').textContent, '力量训练', '回退后标题');
           eq(fallbackHost.querySelector('[data-sport-list-empty]').hidden, false, '空状态出现');
           assert(
             fallbackHost.querySelector('[data-sport-list-empty]').textContent.indexOf('还没有力量记录') >= 0,

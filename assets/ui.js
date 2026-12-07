@@ -177,6 +177,20 @@
     droplet:
       '<path d="M12 3.5c3 3.6 5.5 6.4 5.5 9.3A5.5 5.5 0 0 1 6.5 12.8C6.5 9.9 9 7.1 12 3.5Z"/>',
     bolt: '<path d="M13.5 2.5 5 13.5h5.5l-1 8L19 10h-5.5z"/>',
+    bike:
+      '<circle cx="6" cy="17" r="3.2"/><circle cx="18" cy="17" r="3.2"/><path d="M6 17l4-6h5l3 6M10 11l2-3h3M14.5 8H17"/>',
+    jump:
+      '<path d="M8 4v7a4 4 0 0 0 8 0V4"/><path d="M6 4h4M14 4h4"/><path d="M12 15v5"/>',
+    climb:
+      '<path d="M4 20l5-12 4 7 2-4 5 9z"/><path d="M9 8l2-4 2 3"/>',
+    stretch:
+      '<circle cx="12" cy="4.5" r="2"/><path d="M12 7v5M12 12l-4 6M12 12l4 6M7 9l5 1 5-1"/>',
+    basketball:
+      '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5v17M6 6c3.5 3 3.5 9 0 12M18 6c-3.5 3-3.5 9 0 12"/>',
+    tennis:
+      '<circle cx="12" cy="12" r="8.5"/><path d="M5 8c6 0 10 4 10 10M19 16c-6 0-10-4-10-10"/>',
+    badminton:
+      '<path d="M4 4l7 7M8 3l5 8M13 2l3 9"/><path d="M4 4l3 3M8 3l2 4M13 2l1 5"/><circle cx="16.5" cy="16.5" r="3.5"/>',
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
     chart: '<path d="M4 19.5V13M9.3 19.5V8.5M14.7 19.5v-4M20 19.5V5"/>',
   };
@@ -203,28 +217,29 @@
 
   /* ---------- 5. 抠图公仔 ---------- */
   /* 19 张透明底 PNG：14 张角色 + 5 张训练专用。路径集中在这里；页面只写 data-art="magic"。 */
-  const ART = {
-    magic: 'assets/star/magic.png', // 可爱魔法 · 首页主场景
-    sunny: 'assets/star/sunny.png', // 有你就是晴天 · 天气
-    dreamcatcher: 'assets/star/dreamcatcher.png', // 梦境捕手 · 本周目标
-    gift: 'assets/star/gift.png', // 最棒的礼物 · 最近记录空状态
-    letter: 'assets/star/letter.png', // 手写的礼物 · 记录页
-    fortune: 'assets/star/fortune.png', // 幸运饼干 · 训练建议
-    hug: 'assets/star/hug.png', // 大大的拥抱 · 当天页
-    apple: 'assets/star/apple.png', // 小苹果 · 保存成功
-    bread: 'assets/star/bread.png', // 强壮面包 · 力量
-    run: 'assets/star/run.png', // 跑向春天 · 跑步
-    cheers: 'assets/star/cheers.png', // 干杯（杯 → 哑铃）
-    curious: 'assets/star/curious.png', // 保持好奇 · 设置页
-    lightup: 'assets/star/lightup.png', // 点亮（蜡烛 → 绳索、火柴盒 → 瑜伽垫）
-    yoga: 'assets/star/yoga.png', // 敞开心扉 · 普拉提·瑜伽
-    /* 训练专用（按练的部位换人）：记录哪一类力量/有氧，就用对应这张 */
-    chest: 'assets/star/chest.png', // 绳索练胸 · 记录胸部力量
-    legs: 'assets/star/legs.png', // 壶铃练腿 · 记录臀腿
-    back: 'assets/star/back.png', // 绳索练背 · 记录背部
-    shoulders: 'assets/star/shoulders.png', // 哑铃练肩 · 记录肩膀
-    incline: 'assets/star/incline.png', // 爬坡 · 记录爬坡
-  };
+  const ART = SL.CATALOG && SL.CATALOG.artSrc
+    ? SL.CATALOG.artSrc
+    : {
+        magic: 'assets/star/magic.png',
+        sunny: 'assets/star/sunny.png',
+        dreamcatcher: 'assets/star/dreamcatcher.png',
+        gift: 'assets/star/gift.png',
+        letter: 'assets/star/letter.png',
+        fortune: 'assets/star/fortune.png',
+        hug: 'assets/star/hug.png',
+        apple: 'assets/star/apple.png',
+        bread: 'assets/star/bread.png',
+        run: 'assets/star/run.png',
+        cheers: 'assets/star/cheers.png',
+        curious: 'assets/star/curious.png',
+        lightup: 'assets/star/lightup.png',
+        yoga: 'assets/star/yoga.png',
+        chest: 'assets/star/chest.png',
+        legs: 'assets/star/legs.png',
+        back: 'assets/star/back.png',
+        shoulders: 'assets/star/shoulders.png',
+        incline: 'assets/star/incline.png',
+      };
 
   /* 按高度分档：每只公仔胖瘦不同，按宽度统一会变形 */
   const ART_H = { sm: 88, md: 132, lg: 188 };
@@ -244,7 +259,7 @@
     if (MISSING[key]) return pending(key, size);
     return (
       `<img class="art art--${size}" src="${ART[key]}" alt="" aria-hidden="true"` +
-      ` height="${ART_H[size]}" loading="lazy" decoding="async" data-art="${esc(key)}">`
+      ` height="${ART_H[size]}" loading="${opts.eager ? 'eager' : 'lazy'}" decoding="async" data-art="${esc(key)}">`
     );
   }
 
@@ -560,7 +575,10 @@
       node.innerHTML = icon(node.getAttribute('data-icon'));
     });
     qa('[data-art]').forEach((node) => {
-      node.innerHTML = art(node.getAttribute('data-art'), { size: node.getAttribute('data-size') });
+      node.innerHTML = art(node.getAttribute('data-art'), {
+        size: node.getAttribute('data-size'),
+        eager: node.classList.contains('card__title-art'),
+      });
     });
     qa('[data-face]').forEach((node) => {
       node.innerHTML = starFace(node.getAttribute('data-face'), {

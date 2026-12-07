@@ -23,9 +23,26 @@
   const BROKEN_PREFIX = 'starlog.broken.';
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
   const MAX_NOTE = 2000;
+  const MAX_LOCATION = 60;
 
   /* 枚举的 id 永久稳定（写进存储），中文标签只在渲染层映射（tech-stack 4.6） */
-  const TYPES = ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
+  const CATALOG = SL.CATALOG || null;
+  const TYPES = CATALOG
+    ? CATALOG.types()
+    : ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
+  const ACTIVITY_TYPES = [
+    'hike',
+    'cycle',
+    'jump',
+    'climb',
+    'basketball',
+    'tennis',
+    'badminton',
+    'stretch',
+  ];
+  const ACTIVITY_NUMBERS = ['distanceKm', 'elevationM'];
+  const ACTIVITY_COUNTS = ['routes', 'count', 'rounds'];
+  const ACTIVITY_TEXTS = ['grade', 'score'];
   const PARTS = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
   const STROKES = ['freestyle', 'breaststroke', 'backstroke', 'butterfly', 'medley'];
   const WEATHER_CODES = ['clear', 'partly', 'cloudy', 'overcast', 'rain', 'storm', 'snow', 'fog'];
@@ -86,6 +103,11 @@
   function roundOrNull(value) {
     const n = nonNeg(value);
     return n === null ? null : Math.round(n);
+  }
+
+  function round2OrNull(value) {
+    const n = nonNeg(value);
+    return n === null ? null : Math.round(n * 100) / 100;
   }
 
   function hrOrNull(value) {
@@ -224,6 +246,17 @@
       src.exercises = (Array.isArray(src.exercises) ? src.exercises : [])
         .map(normalizeExercise)
         .filter(Boolean);
+      const equipmentIds = CATALOG
+        ? CATALOG.equipment.map(function (item) { return item.id; })
+        : ['barbell', 'dumbbell', 'kettlebell', 'machine', 'cable', 'band', 'bodyweight', 'other'];
+      const equipment = (Array.isArray(src.equipment) ? src.equipment : [])
+        .map(function (item) { return oneOf(item, equipmentIds, null); })
+        .filter(Boolean);
+      const uniqueEquipment = equipment.filter(function (item, index) {
+        return equipment.indexOf(item) === index;
+      });
+      if (uniqueEquipment.length) src.equipment = uniqueEquipment;
+      else delete src.equipment;
       return src;
     }
 
@@ -252,6 +285,20 @@
     if (type === 'yoga') {
       src.style = oneOf(src.style, YOGA_STYLES, 'mat');
       src.course = str(src.course).slice(0, 60);
+      src.intensity = intIn(src.intensity, 1, 5, 3);
+      return src;
+    }
+
+    if (ACTIVITY_TYPES.indexOf(type) >= 0) {
+      /* 只保留这个运动真正用到的字段：骑行不该在库里挂一串 round 字段的空值 */
+      const allowed = CATALOG && CATALOG.fieldsFor
+        ? CATALOG.fieldsFor(type).map(function (field) { return field.key; })
+        : ACTIVITY_NUMBERS.concat(ACTIVITY_COUNTS, ACTIVITY_TEXTS);
+      allowed.forEach(function (key) {
+        if (ACTIVITY_NUMBERS.indexOf(key) >= 0) src[key] = round2OrNull(src[key]);
+        else if (ACTIVITY_COUNTS.indexOf(key) >= 0) src[key] = roundOrNull(src[key]);
+        else if (ACTIVITY_TEXTS.indexOf(key) >= 0) src[key] = str(src[key]).trim().slice(0, 20);
+      });
       return src;
     }
 
@@ -297,12 +344,22 @@
     out.performance = intIn(raw.performance, 1, 5, 3);
     out.weather = normalizeWeather(raw.weather);
     out.note = str(raw.note).slice(0, MAX_NOTE);
+    out.location = str(raw.location).replace(/\s+/g, ' ').trim().slice(0, MAX_LOCATION);
     out.demo = bool(raw.demo, false);
     out.createdAt = num(raw.createdAt, NaN);
     if (!isFinite(out.createdAt)) out.createdAt = Date.now();
     out.updatedAt = num(raw.updatedAt, NaN);
     if (!isFinite(out.updatedAt)) out.updatedAt = out.createdAt;
     out.detail = normalizeDetail(type, raw.detail);
+    /* 主图只认这一项运动允许的 key；旧记录 / 坏数据自动回落到默认图 */
+    const allowed = CATALOG
+      ? CATALOG.artsFor(type, out.detail)
+      : [CATALOG && CATALOG.defaultArt ? CATALOG.defaultArt(type, out.detail) : 'magic'];
+    out.art = allowed.indexOf(str(raw.art)) >= 0
+      ? str(raw.art)
+      : CATALOG
+        ? CATALOG.defaultArt(type, out.detail)
+        : 'magic';
     return out;
   }
 
@@ -338,6 +395,14 @@
       : DEFAULT_TYPE_COLOR;
     out.icon = str(raw.icon).trim() || 'sparkle';
     out.archived = bool(raw.archived, false);
+    /* 旧版示例里的「羽毛球」自定义类型，现在已经是内置运动；自动归档，避免运动库里出现两张同名卡 */
+    if (!out.archived && out.demo === true && CATALOG) {
+      const clash = CATALOG.types().some(function (id) {
+        const sport = CATALOG.byId(id);
+        return sport && sport.label === out.name;
+      });
+      if (clash) out.archived = true;
+    }
     out.metrics = (Array.isArray(raw.metrics) ? raw.metrics : [])
       .map(normalizeMetric)
       .filter(Boolean)
@@ -1039,6 +1104,7 @@
     KEY: KEY,
     SCHEMA: SCHEMA,
     MAX_IMPORT_BYTES: MAX_IMPORT_BYTES,
+    MAX_LOCATION: MAX_LOCATION,
     TYPES: TYPES,
     PARTS: PARTS,
     STROKES: STROKES,

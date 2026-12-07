@@ -126,6 +126,18 @@
         href: 'sport.html?type=custom' + (custom ? '&id=' + encodeURIComponent(custom.id) : ''),
       };
     }
+    const sport = SL.CATALOG && SL.CATALOG.byId ? SL.CATALOG.byId(type) : null;
+    if (sport) {
+      return {
+        key: type,
+        label: sport.short || sport.label,
+        color: sport.color || 'var(--c-custom)',
+        icon: sport.icon || 'star',
+        art: sport.art || '',
+        logo: sport.logo || '',
+        href: 'sport.html?type=' + type,
+      };
+    }
     return BUILTIN[type] || BUILTIN.custom;
   }
 
@@ -475,10 +487,14 @@
       return session.date >= from && session.date <= model.today;
     });
     const byType = SL.Stats.byType(periodSessions);
+    const allTime = SL.Stats.byType(model.sessions);
     const data = [];
 
-    BUILTIN_ORDER.forEach(function (type) {
-      const def = BUILTIN[type];
+    const order = SL.CATALOG && SL.CATALOG.types
+      ? SL.CATALOG.types().filter(function (type) { return type !== 'custom'; })
+      : BUILTIN_ORDER;
+    order.forEach(function (type) {
+      const def = typeInfo(type);
       const entry = byType[type] || { sessions: 0, minutes: 0 };
       data.push({
         key: type,
@@ -488,16 +504,17 @@
         minutes: entry.minutes,
         href: safeHref(def.href),
         color: def.color,
-        art: def.art,
+        art: def.logo || def.art,
         icon: def.icon,
+        order: data.length,
       });
     });
 
     const seen = Object.create(null);
     (appState.customTypes || []).forEach(function (type) {
+      if (type.archived) return;
       const key = 'custom:' + type.id;
-      const entry = byType[key];
-      if (!entry || !entry.sessions) return;
+      const entry = byType[key] || { sessions: 0, minutes: 0 };
       seen[key] = true;
       data.push({
         key: key,
@@ -507,8 +524,9 @@
         minutes: entry.minutes,
         href: safeHref('sport.html?type=custom&id=' + encodeURIComponent(type.id)),
         color: safeColor(type.color, 'var(--c-custom)'),
-        art: '',
+        art: 'ui-custom',
         icon: iconName(type.icon, 'star'),
+        order: data.length,
       });
     });
 
@@ -524,8 +542,21 @@
         color: 'var(--c-custom)',
         art: '',
         icon: 'star',
+        order: data.length,
       });
     }
+
+    /* 运动库按当前区间的运动次数排序；次数相同看历史总次数，再按原有顺序兜底。
+       这样新运动第一次记录后会自动往前排，久不练的慢慢沉到底部。 */
+    data.sort(function (a, b) {
+      const countDiff = (b.count || 0) - (a.count || 0);
+      if (countDiff) return countDiff;
+      const aAll = allTime[a.key] || { sessions: 0 };
+      const bAll = allTime[b.key] || { sessions: 0 };
+      const allDiff = (bAll.sessions || 0) - (aAll.sessions || 0);
+      if (allDiff) return allDiff;
+      return (a.order || 0) - (b.order || 0);
+    });
 
     return data;
   }
@@ -537,16 +568,6 @@
     if (appState.tiles) {
       appState.tiles.destroy();
       appState.tiles = null;
-    }
-
-    if (!model.sessions.length) {
-      host.innerHTML = emptyState({
-        title: '还没有运动频次',
-        desc: '第一颗星，从今天开始。记一次，这里就有一块。',
-        action: { label: '记录一次', href: 'log.html' },
-        small: true,
-      });
-      return;
     }
 
     const periodLabel = appState.period === 'year' ? '今年' : '本月';
@@ -666,9 +687,15 @@
       const rated = isFinite(perf) && perf >= 1 && perf <= 5;
       const perfText = rated ? SL.UI.fmt.stars(perf) : '—';
       const perfLabel = rated ? '表现 ' + perf + ' 星' : '未评分';
+      const artKey = session.art || (SL.CATALOG && SL.CATALOG.defaultArt
+        ? SL.CATALOG.defaultArt(session.type, session.detail)
+        : info.art);
+      const mark = artKey && SL.UI && SL.UI.art
+        ? SL.UI.art(artKey, { size: 'sm' })
+        : icon(info.icon);
       return '<li><a class="recent__item" href="day.html?date=' + encodeURIComponent(session.date) + '">' +
         '<span class="recent__mark" style="--dot:' + safeColor(info.color, 'var(--c-custom)') + '" aria-hidden="true">' +
-          icon(info.icon) + '</span>' +
+          mark + '</span>' +
         '<span class="recent__body">' +
           '<span class="recent__type">' + esc(recentTitle(session, info)) + '</span>' +
           '<span class="recent__when">' + esc(when) + '</span>' +

@@ -12,16 +12,26 @@
   const SL = (window.SL = window.SL || {});
 
   const PERF_WORDS = ['', '差', '一般', '还行', '很好', '爆棚'];
+  const CATALOG = SL.CATALOG || null;
   const FIELD_ORDER = [
-    'type', 'date', 'startTime', 'durationMin', 'calories',
-    'strength', 'incline', 'swim', 'run', 'custom',
+    'type', 'date', 'endTime', 'durationMin', 'calories', 'location',
+    'strength', 'incline', 'swim', 'run', 'yoga', 'activity', 'custom',
     'avgHr', 'maxHr', 'performance', 'note',
   ];
-  const KNOWN_TYPES = ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
+  const KNOWN_TYPES = CATALOG
+    ? CATALOG.types()
+    : ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
   const CARDIO_TYPES = ['incline', 'swim', 'run'];
-  const SUPPORTED_TYPES = ['strength', 'custom'].concat(CARDIO_TYPES);
+  const ACTIVITY_TYPES = ['hike', 'cycle', 'jump', 'climb', 'basketball', 'tennis', 'badminton', 'stretch'];
+  const SUPPORTED_TYPES = CATALOG
+    ? CATALOG.types()
+    : ['strength', 'custom'].concat(CARDIO_TYPES, ACTIVITY_TYPES, ['yoga']);
   const STROKES = ['freestyle', 'breaststroke', 'backstroke', 'butterfly', 'medley'];
-  const TYPE_LABELS = { strength: '力量', incline: '爬坡', swim: '游泳', run: '跑步' };
+  const TYPE_LABELS = KNOWN_TYPES.reduce(function (out, id) {
+    const sport = CATALOG && CATALOG.byId(id);
+    out[id] = sport ? sport.short : id;
+    return out;
+  }, {});
   const PART_KEYS = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
   const PART_LABELS = {
     back: '背部',
@@ -31,8 +41,7 @@
     core: '腹部',
     legs: '臀腿',
   };
-  /* 记录卡公仔只认四个有专属图的部位；手臂 / 腹部回退到力量公仔 */
-  const PART_ART = { chest: 'chest', legs: 'legs', back: 'back', shoulders: 'shoulders' };
+  /* 记录卡公仔：优先按已选部位挑，没有就用力量的默认图 */
   const REF_PATTERN = /^(?:index|sport|day)\.html(?:[?#][^"'\s\\]*)?$/;
 
   let pageState = null;
@@ -89,8 +98,44 @@
 
   /* ---------- 1. 力量细节的纯函数 ---------- */
   function partArtKey(parts) {
+    if (CATALOG) return CATALOG.defaultArt('strength', { parts: parts || [] });
     const first = Array.isArray(parts) && parts.length ? parts[0] : '';
-    return PART_ART[first] || 'bread';
+    return first === 'chest' || first === 'legs' || first === 'back' || first === 'shoulders' ? first : 'bread';
+  }
+
+  /* 24 小时制时间 → 分钟；无效返回 null */
+  function timeToMin(value) {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value == null ? '' : value).trim());
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+
+  function minToTime(total) {
+    if (!isFinite(total)) return '';
+    const mins = ((Math.round(total) % 1440) + 1440) % 1440;
+    return pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60);
+  }
+
+  function syncStartPreview(form) {
+    const node = q('[data-start-preview]', form);
+    if (!node) return;
+    const start = startTimeFrom(valueOf(form, 'endTime'), numberOf(form, 'durationMin'));
+    node.textContent = start || '—';
+  }
+
+  /* 结束时间 − 时长 = 开始时间；跨午夜自动回绕 */
+  function startTimeFrom(endTime, durationMin) {
+    const end = timeToMin(endTime);
+    const duration = Number(durationMin);
+    if (end == null || !isFinite(duration) || duration <= 0) return '';
+    return minToTime(end - duration);
+  }
+
+  /* 开始时间 + 时长 = 结束时间；用于编辑旧记录时回填 */
+  function endTimeFrom(startTime, durationMin) {
+    const start = timeToMin(startTime);
+    const duration = Number(durationMin);
+    if (start == null || !isFinite(duration) || duration <= 0) return startTime || '';
+    return minToTime(start + duration);
   }
 
   function strengthTotals(detail) {
@@ -201,7 +246,15 @@
       if (name || touched) exercises.push({ name: name, sets: sets });
     });
 
-    return { parts: parts, exercises: exercises };
+    const equipment = qa('[data-equip][aria-pressed="true"]', form).map(function (button) {
+      return button.getAttribute('data-equip');
+    }).filter(function (key, index, list) {
+      return key && list.indexOf(key) === index;
+    });
+
+    const detail = { parts: parts, exercises: exercises };
+    if (equipment.length) detail.equipment = equipment;
+    return detail;
   }
 
   /* ---------- 2. 力量编辑器 DOM ---------- */
@@ -349,12 +402,98 @@
     });
     syncPartButtons(form);
     syncStrengthTotals(form);
+    renderArtPicker(form);
+  }
+
+  /* ---------- 1.5 主图 ---------- */
+  function activeFormType(form) {
+    const chip = q('.chip.is-active[data-type]', form);
+    return chip ? chip.getAttribute('data-type') : 'strength';
+  }
+
+  function artDetail(form) {
+    const type = activeFormType(form);
+    if (type === 'strength') return { parts: Array.isArray(form.__strengthParts) ? form.__strengthParts : [] };
+    if (type === 'swim') return { stroke: activeStroke(form) };
+    return {};
+  }
+
+  function artCandidates(form) {
+    if (!CATALOG) return ['magic'];
+    const type = activeFormType(form);
+    return CATALOG.artsFor(type, artDetail(form));
+  }
+
+  function ensureArt(form) {
+    const keys = artCandidates(form);
+    let key = form.__artKey;
+    if (!key || keys.indexOf(key) < 0) key = keys[0] || (CATALOG ? CATALOG.defaultArt(activeFormType(form), artDetail(form)) : 'magic');
+    form.__artKey = key;
+    return { keys: keys, key: key };
+  }
+
+  function artLabel(key) {
+    const item = CATALOG && CATALOG.arts[key];
+    return item ? item.label : '';
+  }
+
+  function setArt(form, key) {
+    if (!key) return;
+    const keys = artCandidates(form);
+    if (keys.indexOf(key) < 0) return;
+    form.__artKey = key;
+    renderArtPicker(form);
+  }
+
+  function syncArtPreview(form, key) {
+    const picker = q('[data-art-picker]', form);
+    const host = picker ? q('[data-art-preview]', picker) : null;
+    if (host && host.getAttribute('data-art-key') !== key) {
+      host.setAttribute('data-art-key', key);
+      host.innerHTML = SL.UI && SL.UI.art ? SL.UI.art(key, { size: 'sm' }) : '';
+      if (SL.UI && SL.UI.hydrateArt) SL.UI.hydrateArt(host);
+    }
+  }
+
+  function renderArtPicker(form) {
+    const picker = q('[data-art-picker]', form);
+    if (!picker) return;
+    const info = ensureArt(form);
+    syncArtPreview(form, info.key);
+    if (activeFormType(form) === 'strength') updatePartArt(form);
+    const hint = q('[data-art-hint]', picker);
+    if (hint) {
+      hint.textContent = activeFormType(form) === 'strength' && !(form.__strengthParts || []).length
+        ? '先勾部位会缩小范围；也可以直接挑一张。'
+        : '同一部位有多张图时，可以自己挑一张。';
+    }
+    if (info.keys.length < 2) {
+      picker.hidden = true;
+      return;
+    }
+    picker.hidden = false;
+    const options = q('[data-art-options]', picker);
+    if (!options) return;
+    options.innerHTML = '';
+    info.keys.forEach(function (key) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'art-option' + (key === info.key ? ' is-active' : '');
+      button.setAttribute('data-art-key', key);
+      button.setAttribute('aria-pressed', key === info.key ? 'true' : 'false');
+      button.setAttribute('aria-label', '主图：' + artLabel(key));
+      button.innerHTML = '<span class="art-option__img">' + (SL.UI && SL.UI.art ? SL.UI.art(key, { size: 'sm' }) : '') + '</span>' +
+        '<span class="art-option__label">' + escText(artLabel(key)) + '</span>';
+      options.appendChild(button);
+    });
+    if (SL.UI && SL.UI.hydrateArt) SL.UI.hydrateArt(options);
   }
 
   function updatePartArt(form) {
     const host = q('[data-strength-art]', form);
     if (!host) return;
-    const key = partArtKey(form.__strengthParts);
+    const info = ensureArt(form);
+    const key = info.key;
     if (host.getAttribute('data-art-key') === key) return;
     host.setAttribute('data-art-key', key);
     host.innerHTML = SL.UI && SL.UI.art ? SL.UI.art(key, { size: 'sm' }) : '';
@@ -479,8 +618,32 @@
     exercises.forEach(function (exercise) {
       host.appendChild(createExercise(exercise));
     });
+    const equipment = Array.isArray(source.equipment) ? source.equipment : [];
+    qa('[data-equip]', form).forEach(function (button) {
+      const on = equipment.indexOf(button.getAttribute('data-equip')) >= 0;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     syncPartButtons(form);
     syncStrengthTotals(form);
+  }
+
+  function renderEquipment(form) {
+    const host = q('[data-equipment]', form);
+    if (!host || !CATALOG) return;
+    host.innerHTML = '';
+    CATALOG.equipment.forEach(function (item) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip equip-chip';
+      button.setAttribute('data-equip', item.id);
+      button.setAttribute('aria-pressed', 'false');
+      const art = item.art && SL.UI && SL.UI.art ? SL.UI.art(item.art, { size: 'sm' }) : '';
+      button.innerHTML = (art ? '<span class="equip-chip__art" aria-hidden="true">' + art + '</span>' : '') +
+        '<span>' + escText(item.label) + '</span>';
+      host.appendChild(button);
+    });
+    if (SL.UI && SL.UI.hydrateArt) SL.UI.hydrateArt(host);
   }
 
   function fillExerciseNames(form) {
@@ -623,6 +786,7 @@
       button.classList.toggle('is-active', on);
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    if (activeFormType(form) === 'swim') renderArtPicker(form);
   }
 
   function syncRunPace(form, force) {
@@ -691,6 +855,197 @@
       return '';
     }
     return '';
+  }
+
+  /* ---------- 2.6 瑜伽 ---------- */
+  function readYoga(form) {
+    const courseInput = q('[data-yoga-course]', form);
+    const course = courseInput ? String(courseInput.value || '').trim() : '';
+    const active = q('[data-yoga-intensity] [data-intensity].is-active', form);
+    const style = q('[data-yoga-styles] [data-yoga-style].is-active', form);
+    return {
+      course: course,
+      intensity: active ? Number(active.getAttribute('data-intensity')) : 3,
+      style: style ? style.getAttribute('data-yoga-style') : 'mat',
+    };
+  }
+
+  function setYogaIntensity(form, value) {
+    const n = Math.max(1, Math.min(5, Math.round(Number(value) || 3)));
+    qa('[data-yoga-intensity] [data-intensity]', form).forEach(function (button) {
+      const on = Number(button.getAttribute('data-intensity')) === n;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function setYogaStyle(form, value) {
+    const style = value === 'machine' ? 'machine' : 'mat';
+    qa('[data-yoga-styles] [data-yoga-style]', form).forEach(function (button) {
+      const on = button.getAttribute('data-yoga-style') === style;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function fillYoga(form, detail) {
+    const source = detail || {};
+    const course = q('[data-yoga-course]', form);
+    if (course) course.value = source.course || '';
+    setYogaIntensity(form, source.intensity == null ? 3 : source.intensity);
+    setYogaStyle(form, source.style || 'mat');
+  }
+
+  function validateYoga(detail) {
+    const d = detail || {};
+    if (d.course && String(d.course).length > 60) return '课程名最多 60 字';
+    if (d.intensity != null && (!Number.isInteger(d.intensity) || d.intensity < 1 || d.intensity > 5)) {
+      return '强度要在 1–5 之间';
+    }
+    if (d.style && d.style !== 'mat' && d.style !== 'machine') return '练习方式不对';
+    return '';
+  }
+
+  /* ---------- 2.7 通用活动（徒步 / 骑行 / 攀岩 / 跳绳 / 球类 / 拉伸） ---------- */
+  function activitySection(form) {
+    return q('[data-activity-section]', form);
+  }
+
+  function readActivity(form, type) {
+    const detail = {};
+    if (!CATALOG) return detail;
+    CATALOG.fieldsFor(type).forEach(function (field) {
+      const input = q('[data-activity-field="' + field.key + '"]', form);
+      const raw = input ? String(input.value == null ? '' : input.value).trim() : '';
+      if (!raw) return;
+      detail[field.key] = field.type === 'number' ? Number(raw) : raw;
+    });
+    return detail;
+  }
+
+  function renderActivity(form, type, detail) {
+    const section = activitySection(form);
+    if (!section || !CATALOG) return;
+    const sport = CATALOG.byId(type);
+    if (!sport) return;
+    const title = q('[data-activity-title]', section);
+    const hint = q('[data-activity-hint]', section);
+    const art = q('[data-activity-art]', section);
+    if (title) title.innerHTML = escText(sport.short) + '细节 <span class="label__optional">可选</span>';
+    if (hint) hint.textContent = sport.form === 'activity' ? '填你知道的，空着也能保存。' : '';
+    if (art) {
+      const key = sport.art || 'magic';
+      if (art.getAttribute('data-art-key') !== key) {
+        art.setAttribute('data-art-key', key);
+        art.innerHTML = SL.UI && SL.UI.art ? SL.UI.art(key, { size: 'sm' }) : '';
+        if (SL.UI && SL.UI.hydrateArt) SL.UI.hydrateArt(art);
+      }
+    }
+    const host = q('[data-activity-fields]', section);
+    if (!host) return;
+    host.innerHTML = '';
+    const fields = CATALOG.fieldsFor(type);
+    fields.forEach(function (field) {
+      const label = document.createElement('label');
+      label.className = 'field';
+      label.setAttribute('for', 'log-activity-' + field.key);
+      let control = '';
+      if (field.type === 'number') {
+        control = '<span class="unit-input"><input class="input" id="log-activity-' + field.key + '" type="number" inputmode="decimal" min="' + field.min + '" max="' + field.max + '" step="' + field.step + '" placeholder="' + field.placeholder + '" data-activity-field="' + field.key + '">' +
+          (field.unit ? '<span class="unit-input__suffix">' + field.unit + '</span>' : '') + '</span>';
+      } else {
+        control = '<input class="input" id="log-activity-' + field.key + '" type="text" maxlength="' + field.max + '" placeholder="' + field.placeholder + '" data-activity-field="' + field.key + '">';
+      }
+      label.innerHTML = '<span class="label">' + escText(field.label) + ' <span class="label__optional">可选</span></span>' + control;
+      host.appendChild(label);
+    });
+    fillActivity(form, type, detail);
+    syncActivitySummary(form, type);
+  }
+
+  function fillActivity(form, type, detail) {
+    const source = detail || {};
+    if (!CATALOG) return;
+    CATALOG.fieldsFor(type).forEach(function (field) {
+      const input = q('[data-activity-field="' + field.key + '"]', form);
+      if (!input) return;
+      const value = source[field.key];
+      input.value = value == null ? '' : String(value);
+    });
+  }
+
+  function activitySummary(type, detail) {
+    const d = detail || {};
+    if (!CATALOG) return [];
+    return CATALOG.fieldsFor(type).map(function (field) {
+      const value = d[field.key];
+      if (value == null || value === '') return { label: field.label, value: '—' };
+      if (field.type === 'number') {
+        const n = Number(value);
+        const text = Number.isInteger(n) ? n.toLocaleString('zh-CN') : (Math.round(n * 100) / 100).toLocaleString('zh-CN');
+        return { label: field.label, value: text + (field.unit ? ' ' + field.unit : '') };
+      }
+      return { label: field.label, value: String(value) };
+    });
+  }
+
+  function syncActivitySummary(form, type) {
+    const section = activitySection(form);
+    if (!section) return;
+    const host = q('[data-activity-summary]', section);
+    if (!host) return;
+    const items = activitySummary(type, readActivity(form, type));
+    if (!items.length) {
+      host.innerHTML = '';
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    host.innerHTML = items.map(function (item) {
+      return '<div class="cardio-stat"><span class="cardio-stat__label">' + escText(item.label) + '</span><b>' + escText(item.value) + '</b></div>';
+    }).join('');
+  }
+
+  function validateActivity(type, detail) {
+    const d = detail || {};
+    if (!CATALOG) return '';
+    const fields = CATALOG.fieldsFor(type);
+    for (let i = 0; i < fields.length; i += 1) {
+      const field = fields[i];
+      const value = d[field.key];
+      if (value == null || value === '') continue;
+      if (field.type === 'number') {
+        const n = Number(value);
+        if (!isFinite(n) || n < field.min || n > field.max) return field.label + '要在 ' + field.min + '–' + field.max + ' 之间';
+        if (field.step === '1' && !Number.isInteger(n)) return field.label + '要是整数';
+      } else if (String(value).length > field.max) {
+        return field.label + '最多 ' + field.max + ' 字';
+      }
+    }
+    return '';
+  }
+
+  /* ---------- 2.8 地点 ---------- */
+  function recentPlaces(form) {
+    const list = q('[data-place-list]', form);
+    const wrap = q('[data-place-chips]', form);
+    if (!list || !wrap || !SL.Store || typeof SL.Store.read !== 'function') return;
+    const seen = [];
+    SL.Store.read().sessions.forEach(function (session) {
+      const place = String((session && session.location) || '').trim();
+      if (place && seen.indexOf(place) < 0) seen.push(place);
+    });
+    const places = seen.slice(0, 4);
+    wrap.hidden = !places.length;
+    list.innerHTML = '';
+    places.forEach(function (place) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip chip--place';
+      button.setAttribute('data-place', place);
+      button.textContent = place;
+      list.appendChild(button);
+    });
   }
 
   function fmtOne(value) {
@@ -897,8 +1252,10 @@
   }
 
   function typeHint(type) {
-    if (type === 'strength') return '带 * 的必填；填完时长再往下加部位和动作。';
+    if (type === 'strength') return '带 * 的必填；填完时长再往下加部位、器械和动作。';
     if (type === 'custom') return '按你定的指标填，空着也行。';
+    if (type === 'yoga') return '垫上或器械都算；课程和强度可以留空。';
+    if (ACTIVITY_TYPES.indexOf(type) >= 0) return '带 * 的必填；细节能填多少填多少。';
     return '带 * 的必填；有氧指标可留空，填多少算多少。';
   }
 
@@ -1057,23 +1414,35 @@
   }
 
   function readForm(form) {
-    const active = q('.chip.is-active[data-type]', form);
-    const type = active ? active.getAttribute('data-type') : 'strength';
+    const type = activeFormType(form);
+    const endTime = valueOf(form, 'endTime');
+    const startInput = valueOf(form, 'startTime');
+    const durationMin = numberOf(form, 'durationMin');
+    /* 新表单只有「结束时间 + 时长」；旧测试宿主/外部调用可能仍传 startTime，两种都接 */
+    const startTime = endTime ? startTimeFrom(endTime, durationMin) : startInput;
+    let detail;
+    if (type === 'strength') detail = readStrength(form);
+    else if (type === 'custom') detail = readCustom(form).detail;
+    else if (type === 'yoga') detail = readYoga(form);
+    else if (ACTIVITY_TYPES.indexOf(type) >= 0) detail = readActivity(form, type);
+    else detail = readCardio(form, type);
+
     return {
       type: type,
       date: valueOf(form, 'date'),
-      startTime: valueOf(form, 'startTime'),
-      durationMin: numberOf(form, 'durationMin'),
+      endTime: endTime || (startTime ? endTimeFrom(startTime, durationMin) : ''),
+      startTime: startTime,
+      durationMin: durationMin,
       calories: numberOf(form, 'calories'),
+      location: valueOf(form, 'location'),
       avgHr: numberOf(form, 'avgHr'),
       maxHr: numberOf(form, 'maxHr'),
       performance: perfValue(form),
       note: valueOf(form, 'note'),
       weather: readWeather(form),
+      art: form.__artKey || '',
       customTypeId: type === 'custom' ? (activeCustomType(form) ? activeCustomType(form).id : null) : null,
-      detail: type === 'strength'
-        ? readStrength(form)
-        : (type === 'custom' ? readCustom(form).detail : readCardio(form, type)),
+      detail: detail,
     };
   }
 
@@ -1125,6 +1494,11 @@
     });
     const strength = q('[data-field="strength"]', form);
     if (strength) strength.hidden = wanted !== 'strength';
+    const yoga = q('[data-yoga-section]', form);
+    if (yoga) yoga.hidden = wanted !== 'yoga';
+    const activity = activitySection(form);
+    if (activity) activity.hidden = ACTIVITY_TYPES.indexOf(wanted) < 0;
+    if (ACTIVITY_TYPES.indexOf(wanted) >= 0) renderActivity(form, wanted, form.__activityDetail || {});
     const custom = q('[data-custom-section]', form);
     if (custom) {
       custom.hidden = wanted !== 'custom' || !customId;
@@ -1134,6 +1508,7 @@
     const hint = q('[data-type-hint]', form);
     if (hint) hint.textContent = typeHint(wanted);
     syncCardioSummary(form);
+    renderArtPicker(form);
   }
 
   function setInput(form, name, value) {
@@ -1160,11 +1535,18 @@
   function fillForm(form, obj) {
     const source = obj || {};
     const type = source.type || 'strength';
+    form.__artKey = source.art || '';
+    form.__activityDetail = source.detail || {};
     setType(form, type, source.customTypeId);
     setInput(form, 'date', source.date || '');
-    setInput(form, 'startTime', source.startTime || '');
     setInput(form, 'durationMin', source.durationMin);
+    if (q('[data-field="endTime"]', form)) {
+      setInput(form, 'endTime', source.endTime || endTimeFrom(source.startTime, source.durationMin));
+    } else {
+      setInput(form, 'startTime', source.startTime || startTimeFrom(source.endTime, source.durationMin));
+    }
     setInput(form, 'calories', source.calories);
+    setInput(form, 'location', source.location || '');
     setInput(form, 'avgHr', source.avgHr);
     setInput(form, 'maxHr', source.maxHr);
     setInput(form, 'note', source.note || '');
@@ -1173,9 +1555,17 @@
       fillStrength(form, source.detail);
     } else if (type === 'custom') {
       fillCustom(form, source.customTypeId, source.detail);
+    } else if (type === 'yoga') {
+      fillYoga(form, source.detail);
+    } else if (ACTIVITY_TYPES.indexOf(type) >= 0) {
+      fillActivity(form, type, source.detail);
+      syncActivitySummary(form, type);
     } else {
       fillCardio(form, type, source.detail);
     }
+    syncStartPreview(form);
+    syncPartButtons(form);
+    renderArtPicker(form);
     setWeather(form, source.weather || null);
     clearErrors(form);
   }
@@ -1199,6 +1589,12 @@
     } else if (values.type === 'custom') {
       const customError = validateCustom(values);
       if (customError) errors.custom = customError;
+    } else if (values.type === 'yoga') {
+      const yogaError = validateYoga(values.detail);
+      if (yogaError) errors.yoga = yogaError;
+    } else if (ACTIVITY_TYPES.indexOf(values.type) >= 0) {
+      const activityError = validateActivity(values.type, values.detail);
+      if (activityError) errors.activity = activityError;
     }
 
     if (!values.date) {
@@ -1209,10 +1605,14 @@
       errors.date = '日期不能晚于今天';
     }
 
-    if (!values.startTime) {
+    /* 新表单用结束时间；旧调用只给 startTime 也接受，避免把已有记录判成非法 */
+    if (values.endTime) {
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(values.endTime)) errors.endTime = '时间格式不对';
+    } else if (values.startTime) {
+      if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(values.startTime)) errors.startTime = '时间格式不对';
+    } else {
+      errors.endTime = '补上结束时间';
       errors.startTime = '补上开始时间';
-    } else if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(values.startTime)) {
-      errors.startTime = '时间格式不对';
     }
 
     if (values.durationMin == null || Number.isNaN(values.durationMin)) {
@@ -1223,6 +1623,11 @@
 
     if (values.calories != null && (!Number.isInteger(values.calories) || values.calories < 0)) {
       errors.calories = '热量要是 0 以上的整数';
+    }
+
+    const location = String(values.location == null ? '' : values.location).trim();
+    if (location.length > 60) {
+      errors.location = '地点最多 60 字';
     }
 
     if (values.avgHr != null && (!Number.isInteger(values.avgHr) || values.avgHr < 30 || values.avgHr > 250)) {
@@ -1259,6 +1664,8 @@
       startTime: values.startTime,
       durationMin: values.durationMin,
       calories: values.calories,
+      location: values.location || '',
+      art: values.art || '',
       avgHr: values.avgHr,
       maxHr: values.maxHr,
       performance: values.performance,
@@ -1268,7 +1675,7 @@
     if (values.type === 'custom') {
       patch.customTypeId = values.customTypeId || null;
       patch.detail = values.detail || { values: {} };
-    } else if (values.detail && (values.type === 'strength' || CARDIO_TYPES.indexOf(values.type) >= 0)) {
+    } else if (values.detail) {
       patch.detail = values.detail;
     }
     if (id) {
@@ -1314,6 +1721,8 @@
         focusTarget = q('[data-cardio-field]', input) || input;
       } else if (first === 'custom') {
         focusTarget = q('[data-custom-metric]', input) || input;
+      } else if (first === 'yoga' || first === 'activity') {
+        focusTarget = q('input:not([type="hidden"]), button', input) || input;
       }
       if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
     }
@@ -1467,7 +1876,22 @@
     });
 
     form.addEventListener('input', function (event) {
-      if (event.target.closest && event.target.closest('[data-field="strength"]')) {
+      const target = event.target;
+      if (target.closest && target.closest('[data-field="endTime"], [data-field="durationMin"]')) {
+        syncStartPreview(form);
+        clearFieldError(form, 'endTime');
+        clearFieldError(form, 'durationMin');
+      }
+      if (target.closest && target.closest('[data-activity-section]')) {
+        syncActivitySummary(form, activeFormType(form));
+        clearFieldError(form, 'activity');
+        return;
+      }
+      if (target.closest && target.closest('[data-yoga-section]')) {
+        clearFieldError(form, 'yoga');
+        return;
+      }
+      if (target.closest && target.closest('[data-field="strength"]')) {
         syncStrengthTotals(form);
         clearFieldError(form, 'strength');
         return;
@@ -1513,6 +1937,45 @@
       if (part && form.contains(part)) {
         setPart(form, part.getAttribute('data-part'), part.getAttribute('aria-pressed') !== 'true');
         clearFieldError(form, 'strength');
+        return;
+      }
+
+      const equip = closest('[data-equip]');
+      if (equip && form.contains(equip)) {
+        const on = equip.getAttribute('aria-pressed') !== 'true';
+        equip.classList.toggle('is-active', on);
+        equip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        return;
+      }
+
+      const artOption = closest('[data-art-key]');
+      if (artOption && form.contains(artOption) && artOption.closest('[data-art-options]')) {
+        event.preventDefault();
+        setArt(form, artOption.getAttribute('data-art-key'));
+        return;
+      }
+
+      const intensity = closest('[data-intensity]');
+      if (intensity && form.contains(intensity)) {
+        event.preventDefault();
+        setYogaIntensity(form, intensity.getAttribute('data-intensity'));
+        clearFieldError(form, 'yoga');
+        return;
+      }
+
+      const yogaStyle = closest('[data-yoga-style]');
+      if (yogaStyle && form.contains(yogaStyle)) {
+        event.preventDefault();
+        setYogaStyle(form, yogaStyle.getAttribute('data-yoga-style'));
+        clearFieldError(form, 'yoga');
+        return;
+      }
+
+      const place = closest('[data-place]');
+      if (place && form.contains(place)) {
+        event.preventDefault();
+        setInput(form, 'location', place.getAttribute('data-place'));
+        clearFieldError(form, 'location');
         return;
       }
 
@@ -1684,11 +2147,13 @@
       type: initialType,
       customTypeId: initialType === 'custom' ? initialCustomId : null,
       date: params.date || today,
-      startTime: nowTime(),
+      endTime: nowTime(),
       durationMin: 45,
       performance: 3,
     };
+    renderEquipment(form);
     fillForm(form, values);
+    recentPlaces(form);
     fillExerciseNames(form);
     bindWeather(form);
     if (SL.Store.onExternalChange) {

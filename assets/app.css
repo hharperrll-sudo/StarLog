@@ -502,6 +502,13 @@ body::after {
   margin-top: var(--space-4);
 }
 
+.hero__actions .btn {
+  min-height: 36px;
+  padding: 0 13px;
+  gap: 6px;
+  font-size: var(--text-xs);
+}
+
 .hero__art {
   position: relative;
   display: grid;
@@ -650,9 +657,34 @@ body::after {
   color: var(--faint);
 }
 
+.card__title-art {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+}
+
+.card__title-art img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+/* 杠铃是横图，给标题图标多一点宽度才看得清 */
+.card__title-art--barbell {
+  width: 34px;
+  height: 24px;
+}
+
+.card__title-art--barbell img {
+  width: 34px;
+  height: 34px;
+  margin-top: -5px;
+}
+
 .card__hint {
   margin-top: 4px;
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--text-xs);
 }
 
@@ -684,6 +716,21 @@ body::after {
 .btn .icon {
   width: 18px;
   height: 18px;
+}
+
+/* 按钮里的小插图：只占 22px，图片自身带留白也不会把按钮撑大 */
+.btn__art {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.btn__art .art {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
 }
 
 .btn:hover {
@@ -1387,7 +1434,8 @@ dialog::backdrop {
 }
 
 .face:not(.is-done) {
-  opacity: .72;
+  /* 未点亮更透，点亮保持实色，让本周进度一眼分得开 */
+  opacity: .5;
 }
 
 /* ---------- 20. 图标 ---------- */
@@ -2256,7 +2304,7 @@ a.cal__day:focus-visible {
 
 .tile__unit {
   margin-top: 8px;
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 500;
 }
@@ -2483,6 +2531,12 @@ a.cal__day:focus-visible {
 .recent__mark .icon {
   width: 17px;
   height: 17px;
+}
+
+.recent__mark .art {
+  width: 27px;
+  height: 27px;
+  object-fit: contain;
 }
 
 .recent__body {
@@ -3172,39 +3226,9 @@ a.cal__day:focus-visible {
   }
 }
 
-@media (min-width: 560px) and (max-width: 959.98px) {
-  .log-tip {
-    display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
-    column-gap: var(--space-4);
-    align-items: center;
-  }
-
-  .log-tip__art {
-    grid-row: 1 / 5;
-    margin: 0;
-  }
-
-  .log-tip__eyebrow,
-  .log-tip__title,
-  .log-tip > .hint,
-  .log-tip__list {
-    grid-column: 2;
-  }
-
-  .log-tip__list {
-    margin-top: var(--space-3);
-  }
-}
-
 @media (min-width: 960px) {
   .log-layout {
     grid-template-columns: minmax(0, 1.55fr) minmax(260px, .65fr);
-  }
-
-  .log-tip {
-    position: sticky;
-    top: 84px;
   }
 }
 
@@ -3244,11 +3268,6 @@ a.cal__day:focus-visible {
 
 .log-type__manage {
   margin-top: 6px;
-  font-size: var(--text-xs);
-}
-
-.log-type__manage .link {
-  min-height: 24px;
   font-size: var(--text-xs);
 }
 
@@ -3650,6 +3669,11 @@ a.cal__day:focus-visible {
   height: 26px;
 }
 
+.sport-head__mark .art {
+  width: auto;
+  height: 44px;
+}
+
 .sport-head .page-head__sub {
   margin-top: var(--space-2);
 }
@@ -3839,7 +3863,7 @@ a.cal__day:focus-visible {
 
 .sport-record__head {
   display: grid;
-  grid-template-columns: 138px minmax(0, 1fr) auto 22px;
+  grid-template-columns: 40px 138px minmax(0, 1fr) auto 22px;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
@@ -3859,6 +3883,19 @@ a.cal__day:focus-visible {
 .sport-record__head:focus-visible {
   outline: 2px solid var(--gold-edge);
   outline-offset: -2px;
+}
+
+.sport-record__art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+
+.sport-record__art .art {
+  height: 38px;
+  width: auto;
 }
 
 .sport-record__when {
@@ -4133,10 +4170,21 @@ a.cal__day:focus-visible {
   }
 
   .sport-record__head {
-    grid-template-columns: minmax(0, 1fr) 20px;
+    grid-template-columns: 34px minmax(0, 1fr) 20px;
     grid-template-rows: auto auto;
-    gap: 5px var(--space-2);
+    gap: 2px var(--space-2);
     padding: var(--space-3);
+  }
+
+  .sport-record__art {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: 34px;
+    height: 34px;
+  }
+
+  .sport-record__art .art {
+    height: 32px;
   }
 
   .sport-record__perf {
@@ -4144,7 +4192,7 @@ a.cal__day:focus-visible {
   }
 
   .sport-record__when {
-    grid-column: 1;
+    grid-column: 2;
     grid-row: 1;
     flex-direction: row;
     align-items: baseline;
@@ -4161,13 +4209,13 @@ a.cal__day:focus-visible {
   }
 
   .sport-record__summary {
-    grid-column: 1;
+    grid-column: 2;
     grid-row: 2;
     font-size: var(--text-xs);
   }
 
   .sport-record__chev {
-    grid-column: 2;
+    grid-column: 3;
     grid-row: 1 / span 2;
   }
 
@@ -4635,6 +4683,11 @@ a.cal__day:focus-visible {
   height: 19px;
 }
 
+.day-record__mark .art {
+  width: auto;
+  height: 34px;
+}
+
 .day-record__title {
   min-width: 0;
   flex: 1;
@@ -5006,5 +5059,425 @@ a.cal__day:focus-visible {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+}
+
+/* ---------- 记录页：主图 / 地点 / 器械 / 瑜伽 / 通用活动 ---------- */
+.log-art {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--gold-soft) 36%, var(--surface));
+}
+
+.log-art__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.log-art__title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.log-art__preview {
+  display: grid;
+  flex: 0 0 56px;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.log-art__preview img {
+  width: 52px;
+  height: auto;
+}
+
+.log-art__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.art-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  transition: border-color .16s var(--ease), background .16s var(--ease), transform .16s var(--ease);
+}
+
+.art-option:hover {
+  border-color: var(--gold-line);
+  transform: translateY(-1px);
+}
+
+.art-option.is-active {
+  border-color: var(--gold-edge);
+  background: var(--gold-soft);
+  color: var(--text);
+  box-shadow: 0 0 0 2px var(--gold-soft);
+}
+
+.art-option__img {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+
+.art-option__img img {
+  width: 46px;
+  height: auto;
+}
+
+.art-option__label {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-computed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.log-computed b {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.log-computed .hint {
+  display: block;
+  margin: 1px 0 0;
+  color: var(--muted);
+}
+
+.log-computed__art {
+  display: grid;
+  flex: 0 0 38px;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+}
+
+.log-computed__art img {
+  width: 36px;
+  height: auto;
+}
+
+.log-location__pin {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  vertical-align: -6px;
+  place-items: center;
+}
+
+.log-location__pin img {
+  width: 22px;
+  height: auto;
+}
+
+.log-location__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip--place {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-equipment {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.log-equip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.equip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+}
+
+.equip-chip__art {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+}
+
+.equip-chip__art img {
+  width: 22px;
+  height: auto;
+}
+
+.log-yoga,
+.log-activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--line-strong);
+}
+
+.log-intensity .chip {
+  min-width: 40px;
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .log-art__options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .art-option__img {
+    width: 40px;
+    height: 40px;
+  }
+
+  .art-option__img img {
+    width: 38px;
+  }
+
+  .log-computed {
+    align-items: flex-start;
+  }
+}
+
+
+/* ---------- 记录页：贴士卡上移成横幅 ---------- */
+.log-layout {
+  display: block;
+  max-width: 900px;
+  margin-inline: 0 auto;
+}
+
+.log-tip--top {
+  position: static;
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  column-gap: 24px;
+  row-gap: 0;
+  align-items: center;
+  max-width: 900px;
+  margin: 0 0 var(--space-4);
+  padding: 22px 26px;
+  background: linear-gradient(135deg, #FFFFFF 0%, var(--surface-2) 100%);
+}
+
+.log-tip--top .log-tip__art {
+  grid-row: 1;
+  margin: 0;
+}
+
+.log-tip--top .log-tip__art img {
+  width: 104px;
+}
+
+.log-tip__body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.log-tip__head {
+  display: grid;
+  gap: 2px;
+}
+
+.log-tip__lead {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.log-tip--top .log-tip__title {
+  font-size: clamp(20px, 2vw, 24px);
+}
+
+.log-tip--top .log-tip__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0;
+}
+
+.log-tip--top .log-tip__list li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .68);
+}
+
+.log-tip--top .log-tip__list .icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 0;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  color: var(--gold-deep);
+}
+
+.log-tip__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.log-tip__copy b {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.log-tip__copy > span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* 备注旁的来信插画 */
+.log-note-field {
+  display: grid;
+  gap: 6px;
+}
+
+.log-note-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  gap: 16px;
+  align-items: end;
+}
+
+.log-note-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.log-note-art {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-bottom: 2px;
+}
+
+.log-note-art .art {
+  width: 94px;
+  height: auto;
+}
+
+.log-note-art__caption {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+@media (max-width: 639.98px) {
+  .log-tip--top {
+    grid-template-columns: 66px minmax(0, 1fr);
+    column-gap: 11px;
+    padding: 14px;
+  }
+
+  .log-tip--top .log-tip__art img {
+    width: 60px;
+  }
+
+  .log-tip__body {
+    gap: 10px;
+  }
+
+  .log-tip__lead {
+    display: none;
+  }
+
+  .log-tip--top .log-tip__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .log-tip--top .log-tip__list li {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 7px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .log-tip__copy {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 5px;
+  }
+
+  .log-note-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .log-note-art {
+    justify-items: center;
+    gap: 2px;
+    padding: 0;
+  }
+
+  .log-note-art .art {
+    width: 54px;
+  }
+
+  .log-note-art__caption {
+    max-width: none;
+    font-size: 12px;
+    text-align: center;
   }
 }
