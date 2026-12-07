@@ -98,6 +98,43 @@
                 </label>
               </div>
 
+              <div class="log-weather" data-weather-block>
+                <div class="log-weather__head">
+                  <div>
+                    <p class="log-weather__title">天气 <span class="label__optional">可选</span></p>
+                    <p class="hint">自动获取只把四舍五入到 2 位的坐标发给 Open-Meteo；拒绝定位、超时或离线都不影响保存。</p>
+                  </div>
+                  <button class="btn btn--ghost btn--sm" type="button" data-weather-auto>
+                    <span data-icon="cloud-sun"></span><span data-weather-auto-label>自动获取</span>
+                  </button>
+                </div>
+                <div class="log-grid log-weather__grid">
+                  <label class="field" for="log-weather-code">
+                    <span class="label">天气状况</span>
+                    <select class="input" id="log-weather-code" data-weather-code>
+                      <option value="">不填</option>
+                      <option value="clear">晴</option>
+                      <option value="partly">多云</option>
+                      <option value="cloudy">阴</option>
+                      <option value="overcast">闷 / 霾</option>
+                      <option value="rain">雨</option>
+                      <option value="storm">雷雨</option>
+                      <option value="snow">雪</option>
+                      <option value="fog">雾</option>
+                    </select>
+                  </label>
+                  <label class="field" for="log-weather-temp">
+                    <span class="label">气温</span>
+                    <span class="unit-input">
+                      <input class="input" id="log-weather-temp" type="number" inputmode="decimal" min="-80" max="60" step="0.1" placeholder="18" data-weather-temp>
+                      <span class="unit-input__suffix">°C</span>
+                    </span>
+                    <span class="hint">自动获取成功时会填上。</span>
+                  </label>
+                </div>
+                <p class="hint log-weather__status" data-weather-status aria-live="polite"></p>
+              </div>
+
               <div class="log-strength" data-field="strength" tabindex="-1" aria-describedby="log-err-strength">
                 <div class="strength-head">
                   <div>

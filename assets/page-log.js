@@ -943,7 +943,119 @@
     return out;
   }
 
-  /* ---------- 2. 表单读写 ---------- */
+  /* ---------- 1.9 天气（Phase 18） ---------- */
+  const WEATHER_FALLBACK = ['clear', 'partly', 'cloudy', 'overcast', 'rain', 'storm', 'snow', 'fog'];
+
+  function weatherCodes() {
+    return SL.UI && Array.isArray(SL.UI.WEATHER_CODES) ? SL.UI.WEATHER_CODES : WEATHER_FALLBACK;
+  }
+
+  function weatherText(code) {
+    if (SL.UI && typeof SL.UI.weatherLabel === 'function') return SL.UI.weatherLabel(code);
+    return code || '';
+  }
+
+  function readWeather(form) {
+    const select = q('[data-weather-code]', form);
+    const tempInput = q('[data-weather-temp]', form);
+    const code = select ? String(select.value || '') : '';
+    if (!code || weatherCodes().indexOf(code) < 0) return null;
+    const raw = tempInput ? String(tempInput.value || '').trim() : '';
+    const temp = raw === '' ? NaN : Number(raw.replace(',', '.'));
+    return {
+      code: code,
+      tempC: isFinite(temp) ? Math.round(temp * 10) / 10 : null,
+      auto: form.getAttribute('data-weather-source') === 'true',
+    };
+  }
+
+  function setWeather(form, weather) {
+    const select = q('[data-weather-code]', form);
+    const tempInput = q('[data-weather-temp]', form);
+    const data = weather || {};
+    const code = weatherCodes().indexOf(data.code) >= 0 ? data.code : '';
+    if (select && select.value !== code) select.value = code;
+    if (tempInput) tempInput.value = isFinite(Number(data.tempC)) && data.tempC !== null && data.tempC !== '' ? String(data.tempC) : '';
+    form.setAttribute('data-weather-source', data.auto === true ? 'true' : 'false');
+  }
+
+  function weatherMessage(error) {
+    const reason = error && error.reason;
+    if (reason === 'off') return '设置里关闭了自动天气，手动选择即可。';
+    if (reason === 'unsupported') return '这台设备不支持定位，手动选择即可。';
+    if (reason === 'denied') return '没有拿到定位权限，手动选择即可。';
+    if (reason === 'timeout') return '定位或天气服务没有响应，手动选择即可。';
+    return '天气服务暂时不可用，手动选择即可。';
+  }
+
+  function bumpWeatherRequest(form) {
+    const next = String((Number(form.getAttribute('data-weather-req')) || 0) + 1);
+    form.setAttribute('data-weather-req', next);
+    return next;
+  }
+
+  function syncWeatherAuto(form) {
+    const button = q('[data-weather-auto]', form);
+    const status = q('[data-weather-status]', form);
+    let on = true;
+    try {
+      if (SL.Store) on = SL.Store.read().settings.autoWeather === true;
+    } catch (err) { on = true; }
+    if (button) {
+      button.hidden = !on;
+      button.disabled = false;
+    }
+    if (!on && status) status.textContent = '自动获取已在设置里关闭；手动选择始终可用。';
+  }
+
+  function bindWeather(form) {
+    const block = q('[data-weather-block]', form);
+    if (!block) return;
+    const button = q('[data-weather-auto]', form);
+    const status = q('[data-weather-status]', form);
+    syncWeatherAuto(form);
+
+    function markManual() {
+      form.setAttribute('data-weather-source', 'false');
+      bumpWeatherRequest(form);
+      if (status) status.textContent = '手动填写天气。';
+    }
+
+    if (button) {
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        if (!SL.UI || typeof SL.UI.fetchWeather !== 'function') return;
+        const token = bumpWeatherRequest(form);
+        button.disabled = true;
+        const label = q('[data-weather-auto-label]', button);
+        if (label) label.textContent = '获取中…';
+        if (status) status.textContent = '正在获取天气…';
+        SL.UI.fetchWeather().then(function (weather) {
+          if (form.getAttribute('data-weather-req') !== token) return;
+          setWeather(form, weather);
+          if (status) {
+            const temp = weather && weather.tempC != null ? ' ' + weather.tempC + '°C' : '';
+            status.textContent = '已自动获取：' + weatherText(weather && weather.code) + temp;
+          }
+        }).catch(function (error) {
+          if (form.getAttribute('data-weather-req') !== token) return;
+          if (status) status.textContent = weatherMessage(error);
+        }).then(function () {
+          /* 手动改过也要把按钮恢复，不然会一直停在「获取中…」 */
+          button.disabled = false;
+          if (label) label.textContent = '自动获取';
+        });
+      });
+    }
+
+    form.addEventListener('change', function (event) {
+      if (event.target.closest && event.target.closest('[data-weather-block]')) markManual();
+    });
+    form.addEventListener('input', function (event) {
+      if (event.target.matches && event.target.matches('[data-weather-temp]')) markManual();
+    });
+  }
+
   function readForm(form) {
     const active = q('.chip.is-active[data-type]', form);
     const type = active ? active.getAttribute('data-type') : 'strength';
@@ -957,6 +1069,7 @@
       maxHr: numberOf(form, 'maxHr'),
       performance: perfValue(form),
       note: valueOf(form, 'note'),
+      weather: readWeather(form),
       customTypeId: type === 'custom' ? (activeCustomType(form) ? activeCustomType(form).id : null) : null,
       detail: type === 'strength'
         ? readStrength(form)
@@ -1063,6 +1176,7 @@
     } else {
       fillCardio(form, type, source.detail);
     }
+    setWeather(form, source.weather || null);
     clearErrors(form);
   }
 
@@ -1149,6 +1263,7 @@
       maxHr: values.maxHr,
       performance: values.performance,
       note: values.note,
+      weather: values.weather || null,
     };
     if (values.type === 'custom') {
       patch.customTypeId = values.customTypeId || null;
@@ -1341,7 +1456,7 @@
         }
         window.setTimeout(function () {
           window.location.assign(target);
-        }, 480);
+        }, 900);
       } catch (err) {
         pageState.submitting = false;
         if (submit) submit.disabled = false;
@@ -1575,6 +1690,12 @@
     };
     fillForm(form, values);
     fillExerciseNames(form);
+    bindWeather(form);
+    if (SL.Store.onExternalChange) {
+      SL.Store.onExternalChange(function () {
+        if (SL.UI) SL.UI.toast('另一个标签页更新了数据，保存前请核对');
+      });
+    }
     const dateInput = q('[data-field="date"]', form);
     if (dateInput) dateInput.max = today;
     setMode(!!session);
@@ -1604,6 +1725,9 @@
     safeRef: safeRef,
     readForm: readForm,
     fillForm: fillForm,
+    readWeather: readWeather,
+    setWeather: setWeather,
+    weatherMessage: weatherMessage,
     readCardio: readCardio,
     fillCardio: fillCardio,
     readCustom: readCustom,

@@ -512,6 +512,17 @@
     if (raw && raw !== initial) toast('日期参数不对，先看今天');
     bind();
     render();
+    if (SL.Store.onExternalChange) {
+      SL.Store.onExternalChange(function () {
+        if (!pageState) return;
+        if (pageState.editingId) {
+          if (SL.UI) SL.UI.toast('另一个标签页更新了数据；当前修改还保留着，保存前请核对');
+          return;
+        }
+        render();
+        if (SL.UI) SL.UI.toast('另一个标签页更新了数据');
+      });
+    }
     if (window.history && window.history.replaceState) {
       window.history.replaceState({ date: initial }, '', 'day.html?date=' + initial);
     }

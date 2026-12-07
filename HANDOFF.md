@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–17 已实现并自测通过，等用户确认**。
+> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–20 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 17 完成：Phase 14 / 15 已把六种运动的趋势图接进 `SL.Charts`（力量 5 类 6 图、有氧与自定义分型）；Phase 16 交付当天页（日期导航 / 汇总 / 完整明细 / 编辑删除 / 补记回链 / 非法日期回落）；Phase 17 交付目标（次数 / 分钟 / 周起始）、导出、导入预览与替换 / 合并、清空示例 / 清空全部、备份提醒，并在清空 / 替换前自动留一份 pre-clear 备份。全站自测 **172 条用例 / 1778 条断言全绿**。
-下一阶段是 **Phase 18 · 天气自动获取**，开始前等用户发话。
+Phase 20 完成：Phase 18 接入 Open-Meteo 自动天气（默认关闭、手动覆盖优先、定位 / 超时 / 离线都不阻断保存）；Phase 19 补齐移动端 44px 触控区、跨标签页提示、reduced-motion、键盘流程与 500 条记录性能验证；Phase 20 交付 README、`.nojekyll`、`.gitignore` 与发布前检查。全站自测 **175 条用例 / 1794 条断言全绿**。
+Phase 2–20 均已落盘，等待用户验收 / 提交。
 
 ## 已完成
 
@@ -173,6 +173,14 @@ Phase 17 完成：Phase 14 / 15 已把六种运动的趋势图接进 `SL.Charts`
 - 验证：`sgcheck.html` **172 / 172 通过（1778 条断言）**；D15–D17 覆盖图表聚合与空数据、当天页跨月 / 非法日期 / 汇总 / 编辑删除 / 补记入口回链、目标与周起始、导入数据与合并统计、清空确认；`check_design` sport / day / settings × 390/834/1440 **0 问题**；无头浏览器功能测试 29 / 29（导出 / 合并 / 清空 / 当天编辑删除）。
 - 已知边界：`yoga` 记录编辑器仍是空态（Phase 15 只做图表）；导入 / 清空的下载在无头测试环境只验证流程，不校验真实文件落盘；天气仍为手填，Phase 18 接自动获取。
 
+## Phase 18–20 交付细节
+
+- 天气（Phase 18）：`SL.UI.WEATHER_LABELS` / `WEATHER_CODES` / `mapWmo(code)` / `weatherLabel(code)` / `fetchWeather()`；最近坐标存 `sessionStorage` 键 `starlog.weather.geo.v1`（只保留四舍五入到 2 位小数）；请求 `https://api.open-meteo.com/v1/forecast?latitude=…&longitude=…&current=temperature_2m,weather_code&timezone=auto`，定位 / 请求各 2.5s 超时。`settings.autoWeather` 默认 `false`；关闭时记录页不显示「自动获取」，手动天气照常；手动改动会让进行中的自动请求失效，失败静默，不阻断保存。
+- 跨标签（Phase 19）：`Store.onExternalChange` 已在首页 / 记录 / 运动 / 当天 / 设置页注册；当天页编辑中、设置页目标表单有焦点时只提示不重绘，避免吞掉未保存输入；记录页只提示「保存前请核对」。
+- 触控与动效（Phase 19）：`app.css` 末尾 `@media (max-width: 719.98px)` 把 `.btn--sm` / `.chip` / `.seg__btn` / `.perf-btn` / `.icon-btn` / `.cal-nav__btn` / `.ct-item__actions .btn` / `.link` / `.tip__cta` / `.text-btn` / `.demo-bar__clear` / `.log-type__manage .link` 抬到 44px；`@media (prefers-reduced-motion: reduce)` 统一 `transition-duration: 0.01ms` / `animation-duration: 0.01ms` / `scroll-behavior: auto`，`.art` 去掉滤镜与 transform。
+- 发布（Phase 20）：README 的“本地使用”是双击 `index.html`，不是 `npm run dev`；GitHub Pages 用 `main / root` + `.nojekyll`；文件树与 `specs/tech-stack.md` §3 对齐；`星星人/` 标注为可选素材归档（当前工作区已移除，站点只用 `assets/star/` 14 张）。
+- 验证：自测 **175 / 175 通过（1794 条断言）**；功能脚本 `/tmp/check_500.py` 11/11、`/tmp/check_crosstab.py` 6/6、天气 16/16、既有 29/29；`check_design` 五页 × 390/834/1440 = 0；控制台 0 错误；键盘新建 → 保存成功；reduced-motion 生效。
+
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
 
 - 入口：`SL.Seed.build({ today })` → `{ customTypes, sessions }`；`ensure(options)` → `{ seeded, added, reason }`（`reason` = `seeded` / `cleared` / `occupied` / `no-store`）；`clear()` → `{ removed, kept, customTypeRemoved, reason }`；`demoCount(doc)`。
@@ -186,9 +194,9 @@ Phase 17 完成：Phase 14 / 15 已把六种运动的趋势图接进 `SL.Charts`
 
 ## 下一步
 
-1. **等待**：Phase 17 已完成；等用户发话再开 Phase 18（天气自动获取）。
-2. Phase 18 要点：天气仍存在 `detail.weather` 里，页面只读；接自动获取时保持手动覆盖优先，失败回退手填，不阻断保存。
-3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11 / D12 / D13；改 `page-sport.js` 要跑 D14 / D15；改 `page-day.js` 跑 D16；改 `page-settings.js` 跑 D17；不要把示例数据写进自测 fixture。
+1. **等待**：Phase 2–20 已全部完成，等用户验收 / 提交。
+2. 发布：确认 README 的 GitHub Pages 地址、`星星人/` 源图删除是否要随本次提交（当前工作区已删除，站点不依赖）。
+3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10–D13、D18；改 `page-sport.js` 要跑 D14 / D15；改 `page-day.js` 跑 D16；改 `page-settings.js` 跑 D17；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务
 
@@ -202,6 +210,7 @@ Phase 17 完成：Phase 14 / 15 已把六种运动的趋势图接进 `SL.Charts`
   `sgcheck.html`（无下划线）挂同一套用例，自动核对走这页。`_styleguide.html` 有同样的限制（历史遗留）。
 - 图表演廊同理：正式文件是 `charts.html`（能量、能截），`_charts.html` 只剩一个跳转别名；日历样例也加在这一页，别新建带下划线的页面。
 - 图表组件已接首页、运动页、当天页：`index.html` 用 `calendar` / `tiles`，`sport.html` 用 `line` / `bars` / `columns` / `donut`；新增图表页时按需加载 `charts.js`。
+- `星星人/` 原图与已抠图源目录当前不在工作区（git 显示约 200 个删除），页面不依赖；需要留档时从历史提交恢复，不要和发布包一起提交。
 - 日历格子的 `+N` 用等宽字（`--font-mono`）：390 宽下 3 个 5px 点 + `+N` 刚好放进 43px 的格子。若以后调大点径、字号或 `maxDots`，先回 `charts.html` 390 量一遍再改。
 - `爬坡`（`incline`）2026-12-05 已换成用户重导的单张（936×1024，RGBA，无水印）；旧版留在 `星星人/爬坡-旧版（带水印）.png`，不进部署包。
 - `cheers.png`、`lightup.png` 保留**原道具版**（2026-12-05 决定不改造型），仅作素材存档；对应场景由训练专用 5 张承担。

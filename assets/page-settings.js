@@ -549,11 +549,13 @@
     const hint = q('[data-goals-hint]');
     const badge = q('[data-goals-badge]');
     const weekStart = q('[data-goal-week-start]');
+    const autoWeather = q('[data-goal-auto-weather]');
     if (!count || !minutes) return;
     const settings = settingsOf();
     if (document.activeElement !== count) count.value = settings.weeklyGoalCount != null ? settings.weeklyGoalCount : 4;
     if (document.activeElement !== minutes) minutes.value = settings.weeklyGoalMinutes != null ? settings.weeklyGoalMinutes : 180;
     if (weekStart && document.activeElement !== weekStart) weekStart.value = settings.weekStartsOn === 0 ? '0' : '1';
+    if (autoWeather && document.activeElement !== autoWeather) autoWeather.checked = settings.autoWeather !== false;
     if (hint) {
       hint.textContent = '本周目标：' + (settings.weeklyGoalCount || 4) + ' 次 · ' + (settings.weeklyGoalMinutes || 0) + ' 分钟';
     }
@@ -607,6 +609,8 @@
       const minutes = parseInt(q('[data-goal-minutes]').value, 10);
       const weekStartInput = q('[data-goal-week-start]');
       const weekStartsOn = weekStartInput && weekStartInput.value === '0' ? 0 : 1;
+      const autoWeatherInput = q('[data-goal-auto-weather]');
+      const autoWeather = !autoWeatherInput || autoWeatherInput.checked;
       const error = q('[data-goals-error]');
       const fail = function (message) {
         if (error) {
@@ -617,7 +621,12 @@
       if (!isFinite(count) || count < 1 || count > 14) return fail('每周次数要填 1–14 之间的整数。');
       if (!isFinite(minutes) || minutes < 0 || minutes > 10080) return fail('每周分钟要填 0–10080 之间的整数。');
       if (error) error.hidden = true;
-      SL.Store.updateSettings({ weeklyGoalCount: count, weeklyGoalMinutes: minutes, weekStartsOn: weekStartsOn });
+      SL.Store.updateSettings({
+        weeklyGoalCount: count,
+        weeklyGoalMinutes: minutes,
+        weekStartsOn: weekStartsOn,
+        autoWeather: autoWeather,
+      });
       renderSettings();
       toast('目标已保存');
     });
@@ -874,6 +883,18 @@
     bindClear();
     renderManager();
     renderSettings();
+    if (SL.Store.onExternalChange) {
+      SL.Store.onExternalChange(function () {
+        const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-goals-form]');
+        if (editing) {
+          if (SL.UI) SL.UI.toast('另一个标签页更新了数据；当前输入还保留着');
+          return;
+        }
+        renderManager();
+        renderSettings();
+        if (SL.UI) SL.UI.toast('另一个标签页更新了数据');
+      });
+    }
     if (SL.Store.available === false) {
       toast('本地存储不可用，类型只在本次页面里有效', 'danger');
     }

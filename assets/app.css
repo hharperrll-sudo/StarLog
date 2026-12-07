@@ -4834,3 +4834,177 @@ a.cal__day:focus-visible {
     margin-left: 0;
   }
 }
+
+/* ==========================================================================
+   32. 天气块（Phase 18）
+   ========================================================================== */
+.log-weather {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.log-weather__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.log-weather__head > div {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.log-weather__head .hint {
+  margin-top: 4px;
+}
+
+.log-weather__title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.log-weather__grid {
+  margin-top: 0;
+}
+
+.log-weather__status {
+  margin: 0;
+}
+
+.log-weather__status:empty {
+  display: none;
+}
+
+@media (max-width: 719.98px) {
+  .log-weather {
+    padding: var(--space-3);
+  }
+
+  .log-weather__head .btn {
+    margin-left: auto;
+  }
+}
+
+/* ==========================================================================
+   33. 设置开关（Phase 18）
+   ========================================================================== */
+.settings-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  padding: var(--space-3) 0 0;
+  border-top: 1px dashed var(--line);
+  cursor: pointer;
+}
+
+.settings-switch__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.settings-switch__copy .hint {
+  margin: 0;
+}
+
+.settings-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.settings-switch__track {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  transition: background .18s ease, border-color .18s ease;
+}
+
+.settings-switch__track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 1px solid rgba(96, 72, 48, .10);
+  box-shadow: var(--shadow-1);
+  transition: transform .18s ease;
+}
+
+.settings-switch input:checked + .settings-switch__track {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+.settings-switch input:checked + .settings-switch__track::after {
+  transform: translateX(18px);
+  background: var(--surface);
+}
+
+.settings-switch input:focus-visible + .settings-switch__track {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-switch__track,
+  .settings-switch__track::after {
+    transition: none;
+  }
+}
+
+.log-weather .hint,
+.log-weather .label__optional {
+  color: var(--muted);
+}
+
+/* Phase 19：移动端小控件触控区至少 44px（日历格受 7 列宽度限制为 43px） */
+@media (max-width: 719.98px) {
+  .btn--sm,
+  .chip,
+  .seg__btn,
+  .ct-item__actions .btn {
+    min-height: 44px;
+  }
+
+  .perf-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .icon-btn,
+  .cal-nav__btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .link,
+  .tip__cta,
+  .text-btn,
+  .demo-bar__clear,
+  .log-type__manage .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

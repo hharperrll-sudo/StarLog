@@ -378,7 +378,7 @@
           weeklyGoalCount: 4,
           weeklyGoalMinutes: 180,
           weekStartsOn: 1,
-          autoWeather: true,
+          autoWeather: false,
           lastBackupAt: null,
           demoCleared: false,
         },
@@ -504,6 +504,12 @@
       '<span data-error-for="performance" hidden></span>',
       '<span data-error-for="note" hidden></span>',
       '<p data-log-status hidden></p>',
+      '<div data-weather-block>',
+      '<select data-weather-code><option value="">不填</option><option value="clear">晴</option><option value="partly">多云</option><option value="cloudy">阴</option><option value="overcast">闷 / 霾</option><option value="rain">雨</option><option value="storm">雷雨</option><option value="snow">雪</option><option value="fog">雾</option></select>',
+      '<input data-weather-temp type="number">',
+      '<button type="button" data-weather-auto><span data-weather-auto-label>自动获取</span></button>',
+      '<p data-weather-status></p>',
+      '</div>',
     ].join('');
     document.body.appendChild(form);
     return form;
@@ -642,7 +648,7 @@
           eq(doc.settings.weeklyGoalCount, 4, '默认每周 4 次');
           eq(doc.settings.weeklyGoalMinutes, 180, '默认每周 180 分钟');
           eq(doc.settings.weekStartsOn, 1, '默认周一开头');
-          eq(doc.settings.autoWeather, true, '默认自动获取天气');
+          eq(doc.settings.autoWeather, false, '默认关闭自动天气');
           eq(doc.settings.demoCleared, false, '默认没清过示例');
         });
       });
@@ -798,7 +804,7 @@
         eq(doc.settings.weeklyGoalCount, 14, '99 夹到上限 14');
         eq(doc.settings.weeklyGoalMinutes, 0, '负数夹到 0');
         eq(doc.settings.weekStartsOn, 0, '周日起始是合法的 0');
-        eq(doc.settings.autoWeather, true, '非法布尔值回落默认 true');
+        eq(doc.settings.autoWeather, false, '非法布尔值回落默认 false');
         eq(doc.settings.lastBackupAt, null, '不是字符串的备份时间回落 null');
       });
 
@@ -4071,6 +4077,61 @@
           } finally {
             host.remove();
           }
+        });
+      });
+    });
+
+    group('D18 · 天气：WMO 映射、表单读写、关闭时不发请求', function () {
+      test('mapWmo：8 个代表码 + 未知码', function () {
+        eq(SL.UI.mapWmo(0), 'clear', '0 → 晴');
+        eq(SL.UI.mapWmo(1), 'partly', '1 → 多云');
+        eq(SL.UI.mapWmo(2), 'partly', '2 → 多云');
+        eq(SL.UI.mapWmo(3), 'cloudy', '3 → 阴');
+        eq(SL.UI.mapWmo(45), 'fog', '45 → 雾');
+        eq(SL.UI.mapWmo(61), 'rain', '61 → 雨');
+        eq(SL.UI.mapWmo(71), 'snow', '71 → 雪');
+        eq(SL.UI.mapWmo(95), 'storm', '95 → 雷雨');
+        eq(SL.UI.mapWmo(999), null, '未知码回 null');
+        eq(SL.UI.weatherLabel('overcast'), '闷 / 霾', '显示名');
+      });
+
+      test('天气表单：on/off、自动标记与保存往返', function () {
+        withStore({}, function () {
+          const form = logFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+              performance: 3, weather: { code: 'rain', tempC: 18.5, auto: true },
+            });
+            const values = SL.Log.readForm(form);
+            deepEq(values.weather, { code: 'rain', tempC: 18.5, auto: true }, '自动天气读回');
+
+            SL.Log.setWeather(form, { code: 'clear', tempC: 0, auto: false });
+            deepEq(SL.Log.readForm(form).weather, { code: 'clear', tempC: 0, auto: false }, '0 度不被丢掉');
+            eq(form.getAttribute('data-weather-source'), 'false', '手动标记为 false');
+
+            const saved = SL.Log.save(values, '');
+            deepEq(SL.Store.getSession(saved.id).weather, { code: 'rain', tempC: 18.5, auto: true }, '天气落库');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('autoWeather 关闭：fetchWeather 直接拒绝且不调用 fetch', function () {
+        return withStore({}, function () {
+          SL.Store.updateSettings({ autoWeather: false });
+          const oldFetch = window.fetch;
+          let calls = 0;
+          window.fetch = function () { calls += 1; return Promise.reject(new Error('不应发请求')); };
+          return SL.UI.fetchWeather().then(function () {
+            window.fetch = oldFetch;
+            throw new Error('关闭时不应成功');
+          }, function (err) {
+            window.fetch = oldFetch;
+            eq(err && err.reason, 'off', '拒绝原因是 off');
+            eq(calls, 0, 'fetch 调用 0 次');
+          });
         });
       });
     });

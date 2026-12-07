@@ -79,6 +79,14 @@
                   <option value="0">周日</option>
                 </select>
               </label>
+              <label class="settings-switch">
+                <span class="settings-switch__copy">
+                  <span class="label">记录时自动带出天气</span>
+                  <span class="hint">关闭后记录页不显示「自动获取」；手动选择始终可用。</span>
+                </span>
+                <input type="checkbox" data-goal-auto-weather>
+                <span class="settings-switch__track" aria-hidden="true"></span>
+              </label>
               <p class="field__error" data-goals-error role="alert" hidden></p>
               <div class="settings-form__foot">
                 <button class="btn btn--primary btn--sm" type="submit">保存目标</button>

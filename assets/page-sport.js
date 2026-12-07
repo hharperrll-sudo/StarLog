@@ -1638,6 +1638,7 @@
     if (SL.Store.onExternalChange) {
       SL.Store.onExternalChange(function () {
         if (appView) appView.refresh();
+        if (SL.UI) SL.UI.toast('另一个标签页更新了数据');
       });
     }
     return appView;
