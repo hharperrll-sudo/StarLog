@@ -329,8 +329,8 @@
       '</div>' +
       '<ol class="week__stars" aria-label="本周训练 ' + model.trainedDays + ' 天，共 7 天">' + faces.join('') + '</ol>' +
       '<div class="week__foot">' +
-        '<p class="card__hint">' + esc(foot) + '</p>' +
         '<span class="week__art" aria-hidden="true">' + SL.UI.art('dreamcatcher', { size: 'sm' }) + '</span>' +
+        '<p class="week__foot-copy card__hint">' + esc(foot) + '</p>' +
       '</div>';
 
     SL.UI.hydrateArt(card);

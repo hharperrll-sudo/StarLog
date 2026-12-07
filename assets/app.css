@@ -456,6 +456,44 @@ body::after {
   font-size: var(--text-sm);
 }
 
+.page-head--with-art {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-5);
+}
+
+.page-head__copy {
+  min-width: 0;
+}
+
+.page-head__art {
+  display: grid;
+  place-items: center;
+}
+
+.page-head__art .art {
+  height: 132px;
+}
+
+@media (min-width: 720px) {
+  .page-head__art .art {
+    height: 160px;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .page-head--with-art {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    column-gap: var(--space-3);
+    align-items: start;
+  }
+
+  .page-head__art .art {
+    height: 92px;
+  }
+}
+
 .page-head__actions {
   display: flex;
   flex-wrap: wrap;
@@ -527,6 +565,14 @@ body::after {
 .hero__art .art {
   position: relative;
   height: 132px;
+}
+
+.hero__art--flip .art {
+  transform: scaleX(-1);
+}
+
+.hero__art--flip .art--pending {
+  transform: none;
 }
 
 @media (min-width: 480px) {
@@ -668,6 +714,16 @@ body::after {
   width: 20px;
   height: 20px;
   object-fit: contain;
+}
+
+.ct-manager .card__title-art {
+  width: 32px;
+  height: 32px;
+}
+
+.ct-manager .card__title-art img {
+  width: 32px;
+  height: 32px;
 }
 
 /* 杠铃是横图，给标题图标多一点宽度才看得清 */
@@ -1301,7 +1357,7 @@ dialog::backdrop {
 /* 贴纸卡右下角的小公仔：和说明文字并排，不压字 */
 .week__foot {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   margin-top: var(--space-3);
@@ -1313,7 +1369,12 @@ dialog::backdrop {
 
 .week__art {
   flex: none;
-  margin: 0 -2px -6px 0;
+  margin: 0 0 -6px -2px;
+}
+
+.week__foot-copy {
+  margin-left: auto;
+  text-align: right;
 }
 
 /* 卡片右侧的图位：窄屏折到下一行，图缩小一档 */

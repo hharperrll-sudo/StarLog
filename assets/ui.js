@@ -290,16 +290,7 @@
       img.addEventListener('error', () => swapPending(img), { once: true });
       if (MISSING[key] || (img.complete && img.naturalWidth === 0)) {
         swapPending(img);
-        return;
       }
-      const probe = new Image();
-      probe.onerror = () => {
-        MISSING[key] = true;
-        qa(`.art[data-art="${key}"]`).forEach((node) => {
-          if (node instanceof HTMLImageElement) swapPending(node);
-        });
-      };
-      probe.src = ART[key] || '';
     });
   }
 
@@ -577,7 +568,7 @@
     qa('[data-art]').forEach((node) => {
       node.innerHTML = art(node.getAttribute('data-art'), {
         size: node.getAttribute('data-size'),
-        eager: node.classList.contains('card__title-art'),
+        eager: node.classList.contains('card__title-art') || node.classList.contains('hero__art') || node.classList.contains('page-head__art'),
       });
     });
     qa('[data-face]').forEach((node) => {
