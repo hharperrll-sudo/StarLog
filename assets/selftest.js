@@ -474,6 +474,128 @@
     if (stage && !stage.childElementCount) stage.parentNode.removeChild(stage);
   }
 
+  /* 记录页表单的最小 DOM：字段名和 log.html 一致，但不依赖整页 */
+  function logFormHost() {
+    const form = document.createElement('form');
+    form.innerHTML = [
+      '<button type="button" class="chip is-active" data-type="strength" aria-pressed="true">力量</button>',
+      '<button type="button" class="chip" data-type="run" aria-pressed="false">跑步</button>',
+      '<input data-field="date">',
+      '<input data-field="startTime">',
+      '<input data-field="durationMin">',
+      '<input data-field="calories">',
+      '<input data-field="avgHr">',
+      '<input data-field="maxHr">',
+      '<textarea data-field="note"></textarea>',
+      '<div data-field="performance" data-value="3">',
+      '<button type="button" class="perf-btn" data-perf="1" aria-checked="false" tabindex="-1"></button>',
+      '<button type="button" class="perf-btn" data-perf="2" aria-checked="false" tabindex="-1"></button>',
+      '<button type="button" class="perf-btn is-on" data-perf="3" aria-checked="true" tabindex="0"></button>',
+      '<button type="button" class="perf-btn" data-perf="4" aria-checked="false" tabindex="-1"></button>',
+      '<button type="button" class="perf-btn" data-perf="5" aria-checked="false" tabindex="-1"></button>',
+      '<span data-perf-label></span>',
+      '</div>',
+      '<span data-error-for="date" hidden></span>',
+      '<span data-error-for="startTime" hidden></span>',
+      '<span data-error-for="durationMin" hidden></span>',
+      '<span data-error-for="calories" hidden></span>',
+      '<span data-error-for="avgHr" hidden></span>',
+      '<span data-error-for="maxHr" hidden></span>',
+      '<span data-error-for="performance" hidden></span>',
+      '<span data-error-for="note" hidden></span>',
+      '<p data-log-status hidden></p>',
+    ].join('');
+    document.body.appendChild(form);
+    return form;
+  }
+
+  function strengthFormHost() {
+    const form = logFormHost();
+    const wrap = document.createElement('div');
+    wrap.setAttribute('data-field', 'strength');
+    wrap.setAttribute('tabindex', '-1');
+    wrap.innerHTML = [
+      '<button type="button" class="chip part-chip" data-part="back" aria-pressed="false">背部</button>',
+      '<button type="button" class="chip part-chip" data-part="chest" aria-pressed="false">胸部</button>',
+      '<button type="button" class="chip part-chip" data-part="shoulders" aria-pressed="false">肩部</button>',
+      '<button type="button" class="chip part-chip" data-part="arms" aria-pressed="false">手臂</button>',
+      '<button type="button" class="chip part-chip" data-part="core" aria-pressed="false">腹部</button>',
+      '<button type="button" class="chip part-chip" data-part="legs" aria-pressed="false">臀腿</button>',
+      '<div data-exercises></div>',
+      '<p data-ex-empty></p>',
+      '<div class="strength-total">',
+      '<span>总组数 <b data-strength-sets>0</b> 组</span>',
+      '<span>总容量 <b data-strength-volume>0</b> kg</span>',
+      '<span data-strength-note></span>',
+      '</div>',
+      '<span data-error-for="strength" hidden></span>',
+      '<datalist data-ex-names></datalist>',
+    ].join('');
+    form.appendChild(wrap);
+    return form;
+  }
+
+  function customFormHost() {
+    const form = logFormHost();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = [
+      '<span data-custom-types></span>',
+      '<div data-field="custom" data-custom-section hidden>',
+      '<span data-custom-badge></span>',
+      '<p data-custom-hint></p>',
+      '<div data-custom-fields></div>',
+      '<span data-error-for="custom" hidden></span>',
+      '</div>',
+    ].join('');
+    form.appendChild(wrap);
+    return form;
+  }
+
+  function cardioFormHost() {
+    const form = logFormHost();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = [
+      '<button type="button" class="chip" data-type="incline" aria-pressed="false">爬坡</button>',
+      '<button type="button" class="chip" data-type="swim" aria-pressed="false">游泳</button>',
+      '<span data-type-hint></span>',
+      '<div data-field="incline" data-cardio-section="incline" hidden>',
+      '<input data-cardio-field="distance">',
+      '<input data-cardio-field="avgGrade">',
+      '<input data-cardio-field="avgSpeed">',
+      '<span data-summary="incline-distance"></span>',
+      '<span data-summary="incline-grade"></span>',
+      '<span data-summary="incline-climb"></span>',
+      '</div>',
+      '<div data-field="run" data-cardio-section="run" hidden>',
+      '<input data-cardio-field="distance">',
+      '<input data-cardio-field="avgSpeed">',
+      '<input data-cardio-field="pace">',
+      '<span data-summary="run-distance"></span>',
+      '<span data-summary="run-pace"></span>',
+      '<span data-summary="run-speed"></span>',
+      '</div>',
+      '<div data-field="swim" data-cardio-section="swim" hidden>',
+      '<input data-cardio-field="distance">',
+      '<input data-cardio-field="avgSwolf">',
+      '<button type="button" data-pool="25" aria-pressed="true">25 m</button>',
+      '<button type="button" data-pool="50" aria-pressed="false">50 m</button>',
+      '<button type="button" data-pool="custom" aria-pressed="false">自定义</button>',
+      '<label data-pool-custom hidden><input data-cardio-field="poolLength"></label>',
+      '<button type="button" data-stroke="freestyle" aria-pressed="true">自由泳</button>',
+      '<button type="button" data-stroke="breaststroke" aria-pressed="false">蛙泳</button>',
+      '<span data-summary="swim-distance"></span>',
+      '<span data-summary="swim-laps"></span>',
+      '<span data-summary="swim-swolf"></span>',
+      '</div>',
+      '<span data-error-for="incline" hidden></span>',
+      '<span data-error-for="run" hidden></span>',
+      '<span data-error-for="swim" hidden></span>',
+      '<p data-log-status hidden></p>',
+    ].join('');
+    form.appendChild(wrap);
+    return form;
+  }
+
   function waitFor(predicate, timeout) {
     const limit = Date.now() + (timeout || 1000);
     return new Promise(function (resolve) {
@@ -2772,6 +2894,932 @@
           handle.destroy();
         } finally {
           dropHost(host);
+        }
+      });
+    });
+
+    group('D9 · 频次方块：类型卡、0 次、空态与销毁', function () {
+      test('按类型出卡：次数 / 时长 / href / 色值 / aria 都对', function () {
+        const host = chartHost(360);
+        try {
+          const handle = SL.Charts.tiles(host, {
+            periodLabel: '本月',
+            data: [
+              { key: 'strength', type: 'strength', label: '力量', count: 3, minutes: 125, href: 'sport.html?type=strength' },
+              { key: 'run', type: 'run', label: '跑步', count: 0, minutes: 0, href: 'sport.html?type=run' },
+              { key: 'gym', type: 'custom:gym', label: '健身房', count: 0, minutes: 0, href: 'sport.html?type=custom%3Agym', color: '#123456' },
+            ],
+          });
+
+          eq(host.getAttribute('data-chart'), 'tiles', '容器标记 data-chart="tiles"');
+          eq(host.getAttribute('role'), 'group', '容器 role="group"');
+          eq(host.querySelectorAll('.tiles__item').length, 3, '3 种运动 3 张卡');
+          eq(host.querySelectorAll('a.tile').length, 3, '每张卡都是链接');
+
+          const strength = host.querySelector('a.tile[data-type="strength"]');
+          eq(strength.getAttribute('href'), 'sport.html?type=strength', '链接指向专属页');
+          eq(strength.querySelector('.tile__face--count .tile__num').textContent, '3', '正面写次数');
+          eq(strength.querySelector('.tile__face--time .tile__num').textContent, '2.1', '125 分钟折成 2.1h');
+          eq(strength.querySelector('.tile__face--time .tile__unit').textContent, 'h', '超过 1 小时用小时');
+          assert(strength.style.getPropertyValue('--tile-color').indexOf('--c-strength') >= 0, '力量用力量色');
+          const aria = strength.getAttribute('aria-label');
+          assert(aria.indexOf('本月') >= 0, 'aria 带区间：' + aria);
+          assert(aria.indexOf('3 次') >= 0, 'aria 带次数：' + aria);
+          assert(aria.indexOf('2 小时 5 分钟') >= 0, 'aria 带完整时长：' + aria);
+          assert(aria.indexOf('打开力量专属页') >= 0, 'aria 说明打开哪里：' + aria);
+
+          const run = host.querySelector('a.tile[data-type="run"]');
+          eq(run.querySelector('.tile__face--count .tile__num').textContent, '0', '0 次也保留卡片');
+          eq(run.querySelector('.tile__face--time .tile__num').textContent, '0', '0 分钟写 0，不写 NaN');
+          eq(run.querySelector('.tile__face--time .tile__unit').textContent, '分', '不足 1 小时用分');
+
+          const gym = host.querySelector('a.tile[data-type="custom:gym"]');
+          eq(gym.getAttribute('data-key'), 'gym', 'data-key 保留调用方的 key');
+          eq(gym.style.getPropertyValue('--tile-color'), '#123456', '自定义色原样落到 --tile-color');
+          assert(gym.getAttribute('aria-label').indexOf('健身房') >= 0, '自定义类型 aria 用自定义名');
+          eq(gym.querySelector('.tile__label').textContent, '健身房', '卡片标签用自定义名');
+
+          const rootAria = host.getAttribute('aria-label');
+          assert(rootAria.indexOf('3 种运动') >= 0, '根 aria 说几种运动：' + rootAria);
+          assert(rootAria.indexOf('本月') >= 0, '根 aria 带区间：' + rootAria);
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('自定义名字与 icon / art 兜底，没有空图也没有破图', function () {
+        const host = chartHost(360);
+        try {
+          const handle = SL.Charts.tiles(host, {
+            data: [
+              { type: 'strength', label: '力量', count: 1, minutes: 30, art: 'magic', href: 'sport.html?type=strength' },
+              { type: 'custom:gym', label: '拉伸', count: 1, minutes: 10, icon: 'sparkle', href: 'sport.html?type=custom%3Agym' },
+            ],
+          });
+          const art = host.querySelector('a.tile[data-type="strength"] img.tile__art');
+          assert(art, '有 art 的类型出 <img>');
+          eq(art.getAttribute('data-art'), 'magic', 'img 标了 art 名');
+          eq(art.getAttribute('alt'), '', '装饰图 alt 为空');
+
+          const icon = host.querySelector('a.tile[data-type="custom:gym"] .tile__icon');
+          assert(icon && icon.querySelector('svg'), '有 icon 的类型用 SVG 图标');
+          eq(host.querySelectorAll('img.tile__art').length, 1, '不该多出别的图');
+          eq(host.querySelectorAll('.tile__label').length, 2, '两张卡都有名字');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('空数据是空态：不画 0、不留 role；update 出卡、再清空、destroy 干净', function () {
+        const host = chartHost(360);
+        try {
+          const handle = SL.Charts.tiles(host, { data: [], periodLabel: '今年' });
+          eq(host.getAttribute('data-empty'), 'true', '空数据置 data-empty');
+          eq(host.querySelectorAll('a.tile').length, 0, '空数据不画卡');
+          eq(host.hasAttribute('role'), false, '空态不留 role');
+          eq(host.hasAttribute('data-chart'), false, '空态不标 data-chart');
+
+          handle.update([
+            { type: 'run', label: '跑步', count: 1, minutes: 30, href: 'sport.html?type=run' },
+          ]);
+          eq(host.getAttribute('data-empty'), null, '有数据后摘掉 data-empty');
+          eq(host.getAttribute('data-chart'), 'tiles', '有数据后标 data-chart');
+          eq(host.getAttribute('role'), 'group', '有数据后补 role');
+          eq(host.querySelectorAll('a.tile').length, 1, 'update 出一张卡');
+          assert(host.getAttribute('aria-label').indexOf('今年') >= 0, 'update 保留区间');
+          assert(host.querySelector('a.tile').getAttribute('aria-label').indexOf('30 分钟') >= 0, '30 分钟写完整时长');
+
+          handle.update({ data: [] });
+          eq(host.getAttribute('data-empty'), 'true', '再清空回到空态');
+          eq(host.querySelectorAll('a.tile').length, 0, '再清空不剩卡');
+
+          handle.destroy();
+          eq(host.childElementCount, 0, 'destroy 清空容器');
+          eq(host.hasAttribute('data-chart'), false, 'destroy 摘 data-chart');
+          eq(host.hasAttribute('data-empty'), false, 'destroy 摘 data-empty');
+          eq(host.hasAttribute('role'), false, 'destroy 摘 role');
+          eq(host.hasAttribute('aria-label'), false, 'destroy 摘 aria-label');
+        } finally {
+          dropHost(host);
+        }
+      });
+
+      test('负数 / 脏数据不写 NaN，次数归 0、分钟归 0', function () {
+        const host = chartHost(320);
+        try {
+          const handle = SL.Charts.tiles(host, {
+            data: [
+              { type: 'swim', label: '游泳', count: -2, minutes: -20, href: 'sport.html?type=swim' },
+              { type: 'run', label: '跑步', count: 'x', minutes: 'y', href: 'sport.html?type=run' },
+            ],
+          });
+          const text = host.textContent + ' ' + host.getAttribute('aria-label') + ' ' +
+            Array.prototype.map.call(host.querySelectorAll('a.tile'), function (a) {
+              return a.getAttribute('aria-label');
+            }).join(' ');
+          assert(text.indexOf('NaN') < 0, '不能出现 NaN：' + text);
+          assert(text.indexOf('undefined') < 0, '不能出现 undefined：' + text);
+          eq(host.querySelectorAll('a.tile[data-type="swim"] .tile__num')[0].textContent, '0', '负数次数归 0');
+          eq(host.querySelectorAll('a.tile[data-type="swim"] .tile__num')[1].textContent, '0', '负数分钟归 0');
+          handle.destroy();
+        } finally {
+          dropHost(host);
+        }
+      });
+    });
+
+    /* ===== D 段 · 记录页（Phase 9） ===== */
+    group('D10 · 记录页：参数白名单、校验、表单读写与保存', function () {
+      test('readParams 只认三个回跳目标，非法 ref / date 回落', function () {
+        eq(SL.Log.safeRef('index.html'), 'index.html', 'index.html 合法');
+        eq(SL.Log.safeRef('sport.html?type=run'), 'sport.html?type=run', 'sport + query 合法');
+        eq(SL.Log.safeRef('day.html?date=2026-12-07#top'), 'day.html?date=2026-12-07#top', 'day + hash 合法');
+        eq(SL.Log.safeRef('https://evil.example/'), null, '外站不合法');
+        eq(SL.Log.safeRef('//evil.example/'), null, '协议相对不合法');
+        eq(SL.Log.safeRef('index.html/../../evil'), null, '路径穿越不合法');
+        eq(SL.Log.safeRef('log.html'), null, '记录页自己不在白名单');
+
+        const ok = SL.Log.readParams('?type=run&date=2026-12-03&ref=' + encodeURIComponent('sport.html?type=run'));
+        eq(ok.type, 'run', 'type 原样带回');
+        eq(ok.date, '2026-12-03', '合法 date 保留');
+        eq(ok.ref, 'sport.html?type=run', '合法 ref 保留');
+
+        const bad = SL.Log.readParams('?date=2026-02-30&ref=' + encodeURIComponent('https://evil.example/'));
+        eq(bad.date, '', '不存在的日期丢掉');
+        eq(bad.ref, 'index.html', '非法 ref 回落首页');
+      });
+
+      test('validate：必填、未来日期、时长 / 心率 / 热量 / 表现边界', function () {
+        const base = {
+          type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+          calories: null, avgHr: null, maxHr: null, performance: 4, note: '',
+        };
+        const today = { today: '2026-12-07' };
+        eq(SL.Log.validate(base, today).ok, true, '基准值通过');
+
+        const missing = Object.assign({}, base, { date: '', startTime: '', durationMin: null, performance: 0 });
+        const m = SL.Log.validate(missing, today);
+        eq(m.ok, false, '空必填不通过');
+        assert(!!m.errors.date && !!m.errors.startTime && !!m.errors.durationMin && !!m.errors.performance, '四个必填都报错');
+        eq(m.first, 'date', '第一处错误按字段顺序');
+
+        eq(!!SL.Log.validate(Object.assign({}, base, { date: '2026-12-08' }), today).errors.date, true, '未来日期被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { date: '2026-02-30' }), today).errors.date, true, '不存在的日期被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { startTime: '9:30' }), today).errors.startTime, true, '时间格式被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { durationMin: 0 }), today).errors.durationMin, true, '0 分钟被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { durationMin: 1441 }), today).errors.durationMin, true, '超过 1440 被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { durationMin: 1.5 }), today).errors.durationMin, true, '小数分钟被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { calories: -1 }), today).errors.calories, true, '负热量被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { avgHr: 29 }), today).errors.avgHr, true, '心率下限被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { maxHr: 251 }), today).errors.maxHr, true, '心率上限被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { avgHr: 150, maxHr: 140 }), today).errors.maxHr, true, '心率倒挂被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { performance: 6 }), today).errors.performance, true, '星级上限被拦');
+        eq(!!SL.Log.validate(Object.assign({}, base, { note: '星'.repeat(2001) }), today).errors.note, true, '备注超长被拦');
+      });
+
+      test('fillForm / readForm 往返：类型、数字、可选空值、星级文字', function () {
+        const form = logFormHost();
+        try {
+          SL.Log.fillForm(form, {
+            type: 'strength', date: '2026-12-02', startTime: '19:30', durationMin: 60,
+            calories: 0, avgHr: 120, maxHr: 150, performance: 4, note: '背部状态好',
+          });
+          const values = SL.Log.readForm(form);
+          eq(values.type, 'strength', '类型读回');
+          eq(values.date, '2026-12-02', '日期读回');
+          eq(values.startTime, '19:30', '时间读回');
+          eq(values.durationMin, 60, '时长是数字');
+          eq(values.calories, 0, '0 热量保留，不当作空');
+          eq(values.avgHr, 120, '平均心率读回');
+          eq(values.maxHr, 150, '最高心率读回');
+          eq(values.performance, 4, '星级读回');
+          eq(values.note, '背部状态好', '备注读回');
+          eq(form.querySelector('[data-field="performance"]').getAttribute('data-value'), '4', '星级写入 data-value');
+          eq(form.querySelector('.perf-btn[data-perf="4"]').getAttribute('aria-checked'), 'true', '第 4 颗星选中');
+          eq(form.querySelector('.perf-btn[data-perf="3"]').getAttribute('aria-checked'), 'false', '旧星取消');
+          eq(form.querySelector('[data-perf-label]').textContent, '很好', '星级文字跟着走');
+
+          SL.Log.fillForm(form, { type: 'strength', performance: 3 });
+          const blank = SL.Log.readForm(form);
+          eq(blank.durationMin, null, '空数字读成 null');
+          eq(blank.calories, null, '空热量读成 null');
+          eq(blank.avgHr, null, '空心率读成 null');
+          eq(blank.note, '', '空备注读成空串');
+        } finally {
+          dropHost(form);
+        }
+      });
+
+      test('保存新建 / 编辑：id、updatedAt、createdAt 与空详情', function () {
+        withStore({}, function () {
+          const values = {
+            type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+            calories: null, avgHr: 120, maxHr: 150, performance: 4, note: '第一次',
+          };
+          const created = SL.Log.save(values, '');
+          assert(!!created.id, '新建有 id');
+          eq(created.type, 'strength', '类型写对');
+          eq(created.durationMin, 45, '时长写对');
+          eq(created.performance, 4, '表现写对');
+          eq(created.note, '第一次', '备注写对');
+          deepEq(created.detail, { parts: [], exercises: [] }, '力量详情默认空结构');
+          eq(SL.Store.getSession(created.id).id, created.id, '能从 Store 读回');
+
+          const updated = SL.Log.save(Object.assign({}, values, { durationMin: 50, performance: 5 }, { note: '第二次' }), created.id);
+          eq(updated.id, created.id, '编辑不换 id');
+          eq(updated.createdAt, created.createdAt, 'createdAt 不变');
+          assert(updated.updatedAt >= created.updatedAt, 'updatedAt 不倒退');
+          eq(SL.Store.getSession(created.id).durationMin, 50, 'Store 里是新时长');
+          eq(SL.Store.getSession(created.id).performance, 5, 'Store 里是新表现');
+          eq(SL.Store.read().sessions.length, 1, '编辑不新增记录');
+
+          throws(function () {
+            SL.Log.save(values, 's_missing');
+          }, 'Error', '编辑不存在的 id 抛错');
+        });
+      });
+    });
+
+    group('D11 · 力量编辑器：部位、组次合计、回填与历史联想', function () {
+      test('2 个动作 5 组的总组数 / 总容量精确，部位顺序与公仔图跟随', function () {
+        const form = strengthFormHost();
+        try {
+          const detail = {
+            parts: ['chest', 'back'],
+            exercises: [
+              { name: '高位下拉', sets: [{ weight: 50, reps: 12 }, { weight: 55, reps: 10 }] },
+              { name: '坐姿划船', sets: [{ weight: 40, reps: 12 }, { weight: 30, reps: 15 }, { weight: 20, reps: 10 }] },
+            ],
+          };
+          SL.Log.fillStrength(form, detail);
+          const values = SL.Log.readForm(form).detail;
+          deepEq(values, detail, '力量细节回读一致');
+          const totals = SL.Log.strengthTotals(values);
+          eq(totals.sets, 5, '两组动作共 5 组');
+          eq(totals.volume, 2280, '总容量 = 600+550+480+450+200');
+          eq(SL.Log.strengthTotals({ exercises: [{ sets: [{ weight: null, reps: 10 }] }] }).selfWeight, false, '缺重量不当作自重');
+          eq(form.querySelector('[data-strength-sets]').textContent, '5', '总组数写进 DOM');
+          eq(form.querySelector('[data-strength-volume]').textContent, '2,280', '总容量写进 DOM');
+          eq(form.querySelector('[data-strength-note]').getAttribute('data-self-weight'), 'false', '默认没有自重组');
+          eq(SL.Log.partArtKey(values.parts), 'chest', '第一个勾选的胸部决定公仔');
+          eq(form.querySelector('[data-part="chest"]').getAttribute('data-order'), '1', '胸部标第 1 个重点');
+          eq(form.querySelector('[data-part="back"]').getAttribute('data-order'), '2', '背部标第 2 个重点');
+          eq(form.querySelector('[data-part="legs"]').getAttribute('aria-pressed'), 'false', '未选部位不标');
+
+          SL.Log.addExercise(form, false);
+          eq(SL.Log.readForm(form).detail.exercises.length, 2, '空白动作不计入详情');
+        } finally {
+          dropHost(form);
+        }
+      });
+
+      test('自重 0 kg 只计组数；删组后总组数 / 总容量同步', function () {
+        const form = strengthFormHost();
+        try {
+          SL.Log.fillStrength(form, {
+            parts: ['legs'],
+            exercises: [
+              { name: '深蹲', sets: [{ weight: 60, reps: 10 }, { weight: 70, reps: 8 }] },
+              { name: '臀桥', sets: [{ weight: 0, reps: 15 }] },
+            ],
+          });
+          const exercises = form.querySelectorAll('[data-exercise]');
+          SL.Log.addSet(exercises[1], { weight: 0, reps: 12 }, null, false);
+          let totals = SL.Log.strengthTotals(SL.Log.readForm(form).detail);
+          eq(totals.sets, 4, '自重两组也计组数');
+          eq(totals.volume, 1160, '自重不计容量：600+560');
+          eq(totals.selfWeight, true, '标记存在自重组');
+          assert(form.querySelector('[data-strength-note]').textContent.indexOf('不计容量') >= 0, '提示不计容量');
+          eq(exercises[1].querySelector('[data-ex-stat]').getAttribute('data-self-weight'), 'true', '动作行也标自重');
+
+          const rows = exercises[1].querySelectorAll('[data-set]');
+          rows[rows.length - 1].remove();
+          SL.Log.syncStrengthTotals(form);
+          totals = SL.Log.strengthTotals(SL.Log.readForm(form).detail);
+          eq(totals.sets, 3, '删组后组数同步');
+          eq(totals.volume, 1160, '删自重不改变容量');
+          eq(form.querySelector('[data-strength-sets]').textContent, '3', 'DOM 组数同步');
+        } finally {
+          dropHost(form);
+        }
+      });
+
+      test('validateStrength：空动作、缺重量、缺次数、负数与 0 次边界', function () {
+        eq(SL.Log.validateStrength({ exercises: [] }), '', '没有动作不拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '', sets: [{ weight: 10, reps: 5 }] }] }), '第 1 个动作还没填名称', '空名称被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [] }] }), '给「深蹲」加一组', '有动作无组被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: null, reps: 5 }] }] }), '「深蹲」第 1 组缺重量（自重用 0）', '缺重量被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: 10, reps: null }] }] }), '「深蹲」第 1 组补上次数', '缺次数被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: -1, reps: 5 }] }] }), '「深蹲」第 1 组重量不能为负', '负重量被拦');
+        assert(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: 10, reps: 0 }] }] }).indexOf('次数要是') >= 0, '0 次被拦');
+        eq(SL.Log.validateStrength({ exercises: [{ name: '深蹲', sets: [{ weight: 0, reps: 12 }] }] }), '', '自重 0 kg 合法');
+
+        const base = {
+          type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+          calories: null, avgHr: null, maxHr: null, performance: 4, note: '',
+          detail: { parts: [], exercises: [{ name: '深蹲', sets: [{ weight: null, reps: 10 }] }] },
+        };
+        eq(SL.Log.validate(base, { today: '2026-12-07' }).ok, false, '带非法力量细节的整体校验不通过');
+        eq(SL.Log.validate(base, { today: '2026-12-07' }).first, 'strength', '力量错误会被整体校验识别');
+      });
+
+      test('编辑已存记录完整回填并保存；历史动作名按频次聚合', function () {
+        withStore({}, function () {
+          const form = strengthFormHost();
+          try {
+            const created = SL.Store.addSession({
+              type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45, performance: 4,
+              detail: {
+                parts: ['legs', 'back'],
+                exercises: [
+                  { name: '深蹲', sets: [{ weight: 60, reps: 10 }] },
+                  { name: '硬拉', sets: [{ weight: 80, reps: 5 }] },
+                ],
+              },
+            });
+            SL.Log.fillForm(form, created);
+            const values = SL.Log.readForm(form);
+            deepEq(values.detail, created.detail, '编辑回填完整');
+            eq(form.querySelectorAll('[data-set]').length, 2, '两组都回到 DOM');
+            eq(form.querySelector('[data-ex-name]').value, '深蹲', '动作名回填');
+
+            values.note = '编辑后';
+            values.detail.exercises[0].sets[0].weight = 62.5;
+            const saved = SL.Log.save(values, created.id);
+            eq(saved.id, created.id, '编辑不换 id');
+            eq(saved.detail.exercises[0].sets[0].weight, 62.5, '重量修改落库');
+            eq(SL.Store.read().sessions.length, 1, '编辑不新增记录');
+
+            const sessions = [
+              { detail: { parts: [], exercises: [{ name: 'Squat' }, { name: 'Bench' }] } },
+              { detail: { parts: [], exercises: [{ name: 'Squat' }] } },
+            ];
+            deepEq(SL.Log.collectExerciseNames(sessions), ['Squat', 'Bench'], '按出现次数聚合，同一次不重复');
+
+            SL.Store.addSession({ type: 'strength', date: '2026-12-07', startTime: '10:00', durationMin: 30, performance: 3, detail: { parts: [], exercises: [{ name: 'Squat' }] } });
+            SL.Store.addSession({ type: 'strength', date: '2026-12-07', startTime: '10:30', durationMin: 30, performance: 3, detail: { parts: [], exercises: [{ name: 'Squat' }] } });
+            SL.Store.addSession({ type: 'strength', date: '2026-12-07', startTime: '11:00', durationMin: 30, performance: 3, detail: { parts: [], exercises: [{ name: 'Bench' }] } });
+            const list = strengthFormHost();
+            try {
+              SL.Log.fillExerciseNames(list);
+              const options = Array.prototype.map.call(list.querySelectorAll('[data-ex-names] option'), function (o) { return o.value; });
+              eq(options[0], 'Squat', '出现次数最多的动作排最前');
+              assert(options.indexOf('Bench') >= 0 && options.indexOf('深蹲') >= 0, '历史动作都写进 datalist');
+            } finally {
+              dropHost(list);
+            }
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+    });
+
+    group('D12 · 有氧表单：爬坡/跑步/游泳摘要、回填与保存', function () {
+      test('爬坡累计爬升与跑步配速摘要、保存细节', function () {
+        withStore({}, function () {
+          const form = cardioFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'incline', date: '2026-12-07', startTime: '19:30', durationMin: 45, performance: 4,
+              detail: { distance: 5.1, avgGrade: 8, avgSpeed: 4.2 },
+            });
+            eq(form.querySelector('[data-summary="incline-distance"]').textContent, '5.1 km', '爬坡距离摘要');
+            eq(form.querySelector('[data-summary="incline-grade"]').textContent, '8%', '爬坡坡度摘要');
+            eq(form.querySelector('[data-summary="incline-climb"]').textContent, '408 m', '5.1 km × 8% = 408 m 累计爬升');
+            let values = SL.Log.readForm(form);
+            eq(values.type, 'incline', '读回爬坡类型');
+            eq(values.detail.distance, 5.1, '读回距离');
+            eq(values.detail.avgGrade, 8, '读回坡度');
+            eq(values.detail.avgSpeed, 4.2, '读回速度');
+            const incline = SL.Log.save(values);
+            eq(incline.type, 'incline', '保存爬坡类型');
+            eq(incline.detail.distance, 5.1, '爬坡细节落库');
+            eq(incline.detail.avgGrade, 8, '爬坡坡度落库');
+
+            SL.Log.fillForm(form, {
+              type: 'run', date: '2026-12-07', startTime: '20:00', durationMin: 30, performance: 4,
+              detail: { distance: 6.2, avgSpeed: 9.4 },
+            });
+            eq(form.querySelector('[data-cardio-field="pace"]').value, "6'23\"", '9.4 km/h 自动换算配速');
+            eq(form.querySelector('[data-summary="run-pace"]').textContent, "6'23\"/km", '配速摘要带 /km');
+            eq(form.querySelector('[data-summary="run-speed"]').textContent, '9.4 km/h', '速度摘要');
+            eq(SL.Log.speedToPace(9.4), "6'23\"", '速度转配速');
+            eq(SL.Log.paceToSpeed('6:23').toFixed(1), '9.4', '配速转速度');
+            values = SL.Log.readForm(form);
+            eq(values.type, 'run', '读回跑步类型');
+            eq(values.detail.avgSpeed, 9.4, '读回速度');
+            const run = SL.Log.save(values);
+            eq(run.type, 'run', '保存跑步类型');
+            eq(run.detail.avgSpeed, 9.4, '跑步速度落库');
+            eq(run.detail.distance, 6.2, '跑步距离落库');
+            eq(SL.Store.read().sessions.length, 2, '爬坡与跑步各存一条');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('游泳池长、趟数、泳姿与自定义池长', function () {
+        withStore({}, function () {
+          const form = cardioFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'swim', date: '2026-12-07', startTime: '18:00', durationMin: 40, performance: 3,
+              detail: { distance: 1500, poolLength: 50, avgSwolf: 42, stroke: 'breaststroke' },
+            });
+            eq(form.querySelector('[data-pool="50"]').getAttribute('aria-pressed'), 'true', '50 m 池长选中');
+            eq(form.querySelector('[data-pool-custom]').hidden, true, '50 m 时不显示自定义池长');
+            eq(form.querySelector('[data-summary="swim-laps"]').textContent, '30 趟', '1500 m / 50 m = 30 趟');
+            eq(form.querySelector('[data-summary="swim-swolf"]').textContent, '42', 'SWOLF 摘要');
+            eq(form.querySelector('[data-stroke="breaststroke"]').getAttribute('aria-pressed'), 'true', '蛙泳选中');
+            let values = SL.Log.readForm(form);
+            eq(values.type, 'swim', '读回游泳类型');
+            eq(values.detail.poolLength, 50, '读回池长');
+            eq(values.detail.distance, 1500, '读回距离');
+            eq(values.detail.stroke, 'breaststroke', '读回泳姿');
+            eq(SL.Log.validate(values, { today: '2026-12-07' }).ok, true, '游泳表单可保存');
+
+            SL.Log.setPool(form, 'custom');
+            eq(form.querySelector('[data-pool-custom]').hidden, false, '自定义池长显示');
+            SL.Log.fillForm(form, {
+              type: 'swim', date: '2026-12-07', startTime: '18:00', durationMin: 40, performance: 3,
+              detail: { distance: 1500, poolLength: 33, avgSwolf: 44, stroke: 'freestyle' },
+            });
+            eq(form.querySelector('[data-cardio-field="poolLength"]').value, '33', '自定义池长回填');
+            eq(form.querySelector('[data-summary="swim-laps"]').textContent, '约 45 趟', '1500/33 显示约 45 趟');
+            eq(SL.Log.validateCardio('swim', { distance: 1500, poolLength: 150, stroke: 'freestyle' }), '泳池长度要是 10–100 的整数', '池长越界被拦');
+            const swim = SL.Log.save(SL.Log.readForm(form));
+            eq(swim.type, 'swim', '保存游泳类型');
+            eq(swim.detail.poolLength, 33, '自定义池长落库');
+            eq(swim.detail.stroke, 'freestyle', '泳姿落库');
+            eq(swim.detail.distance, 1500, '游泳距离落库');
+            eq(SL.Log.validateCardio('swim', { distance: 1500, poolLength: 50, stroke: 'nope' }), '选一个泳姿', '非法泳姿被拦');
+            eq(SL.Log.validateCardio('incline', { avgGrade: 101 }), '坡度要在 0–100% 之间', '坡度越界被拦');
+            eq(SL.Log.validateCardio('run', { avgSpeed: 0 }), '平均速度要是正数；配速请填 6:23 这样', '0 速度被拦');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('空有氧值无 NaN、配速可填，整体校验识别有氧字段', function () {
+        withStore({}, function () {
+          const form = cardioFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'run', date: '2026-12-07', startTime: '19:30', durationMin: 45, performance: 4,
+              detail: {},
+            });
+            eq(form.querySelector('[data-summary="run-distance"]').textContent, '—', '空距离显示破折号');
+            eq(form.querySelector('[data-summary="run-pace"]').textContent, '—', '空配速显示破折号');
+            const empty = SL.Log.readForm(form);
+            eq(empty.detail.avgSpeed, null, '空速度不是 NaN');
+            eq(SL.Log.validate(empty, { today: '2026-12-07' }).ok, true, '空有氧指标可留空保存');
+
+            const pace = form.querySelector('[data-cardio-field="pace"]');
+            pace.value = '6:23';
+            form.__runPaceTyping = true;
+            SL.Log.syncCardioSummary(form);
+            eq(form.querySelector('[data-summary="run-pace"]').textContent, "6'23\"/km", '配速填写后摘要同步');
+
+            const base = {
+              type: 'incline', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+              calories: null, avgHr: null, maxHr: null, performance: 4, note: '',
+              detail: { distance: 5.1, avgGrade: 101, avgSpeed: 4.2 },
+            };
+            const bad = SL.Log.validate(base, { today: '2026-12-07' });
+            eq(bad.ok, false, '非法坡度整体校验不通过');
+            eq(bad.first, 'incline', '非法坡度被归到 incline');
+            eq(bad.errors.incline, '坡度要在 0–100% 之间', '非法坡度错误文案');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+    });
+
+    /* ===== D 段 · 自定义运动（Phase 12） ===== */
+    group('D13 · 自定义运动：类型增删改归档、动态字段、保存与占用', function () {
+      test('自定义类型：新建、改名、归档过滤、指标占用与删除拦截', function () {
+        withStore({}, function () {
+          const type = SL.Store.addCustomType({
+            name: '羽毛球',
+            color: SL.Settings.COLORS[0],
+            icon: SL.Settings.ICONS[0],
+            metrics: [
+              { name: '局数', unit: '局', type: 'number' },
+              { name: '手感', type: 'select', options: ['顺', '一般', '差'] },
+              { name: '对手', type: 'text' },
+            ],
+          });
+          assert(!!type.id, '新建后有 id');
+          eq(type.name, '羽毛球', '名称落库');
+          eq(type.metrics.length, 3, '3 个指标落库');
+          eq(type.metrics[1].options.join('/'), '顺/一般/差', 'select 选项落库');
+
+          const renamed = SL.Store.updateCustomType(type.id, { name: '羽球' });
+          eq(renamed.name, '羽球', '改名成功');
+          eq(renamed.metrics.length, 3, '改名不丢指标');
+          eq(SL.Store.metricUsage(type.id, renamed.metrics[0].id), 0, '没有记录时占用为 0');
+
+          SL.Store.addSession({
+            type: 'custom', customTypeId: type.id, date: '2026-12-07', startTime: '19:30',
+            durationMin: 60, performance: 4, detail: { values: { [renamed.metrics[0].id]: 3 } },
+          });
+          eq(SL.Store.metricUsage(type.id, renamed.metrics[0].id), 1, '指标占用统计正确');
+          eq(SL.Store.metricUsage(type.id, renamed.metrics[2].id), 0, '没填的指标占用为 0');
+          eq(SL.Store.removeCustomType(type.id).ok, false, '有记录时删除被拦截');
+          eq(SL.Store.removeCustomType(type.id, { force: true }).ok, true, 'force 才允许删除');
+          eq(SL.Store.getCustomType(type.id), null, '删除后查不到');
+
+          const second = SL.Store.addCustomType({
+            name: '攀岩', color: SL.Settings.COLORS[1], icon: SL.Settings.ICONS[1],
+            metrics: [{ name: '难度', unit: '级', type: 'text' }],
+          });
+          SL.Store.archiveCustomType(second.id, true);
+          eq(SL.Store.getCustomType(second.id).archived, true, '归档标记落库');
+          eq(SL.Store.read().customTypes.filter(function (item) { return !item.archived; }).length, 0, '归档后不在可用列表');
+        });
+      });
+
+      test('自定义记录：动态字段生成、读写、校验与保存', function () {
+        withStore({}, function () {
+          const type = SL.Store.addCustomType({
+            name: '羽毛球', color: SL.Settings.COLORS[0], icon: SL.Settings.ICONS[0],
+            metrics: [
+              { id: 'm_1', name: '局数', unit: '局', type: 'number' },
+              { id: 'm_2', name: '手感', type: 'select', options: ['顺', '一般', '差'] },
+              { id: 'm_3', name: '对手', type: 'text' },
+            ],
+          });
+          const form = customFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'custom', customTypeId: type.id, date: '2026-12-07', startTime: '19:30',
+              durationMin: 60, performance: 4,
+              detail: { values: { m_1: 3, m_2: '顺', m_3: '老王' } },
+            });
+            eq(form.querySelector('.chip[data-custom-type="' + type.id + '"]').getAttribute('aria-pressed'), 'true', '自定义类型选中');
+            eq(form.querySelectorAll('[data-custom-metric]').length, 3, '按指标生成 3 个字段');
+            eq(form.querySelector('[data-custom-metric="m_1"]').value, '3', '数字字段回填');
+            eq(form.querySelector('[data-custom-metric="m_2"]').value, '顺', 'select 字段回填');
+            eq(form.querySelector('[data-custom-metric="m_3"]').value, '老王', '文本字段回填');
+            const values = SL.Log.readForm(form);
+            eq(values.type, 'custom', '读回自定义类型');
+            eq(values.customTypeId, type.id, '读回 customTypeId');
+            eq(values.detail.values.m_1, 3, '读回数字');
+            eq(values.detail.values.m_2, '顺', '读回选项');
+            eq(values.detail.values.m_3, '老王', '读回文本');
+            eq(SL.Log.validate(values, { today: '2026-12-07' }).ok, true, '自定义表单可保存');
+
+            eq(SL.Log.validateCustom({
+              type: 'custom', customTypeId: type.id, detail: { values: { m_1: NaN } },
+            }), '「局数」要填数字', '非法数字被拦');
+            eq(SL.Log.validateCustom({
+              type: 'custom', customTypeId: type.id, detail: { values: { m_2: '不存在' } },
+            }), '「手感」的选项不在列表里', '非法选项被拦');
+
+            const saved = SL.Log.save(values);
+            eq(saved.type, 'custom', '保存自定义类型');
+            eq(saved.customTypeId, type.id, 'customTypeId 落库');
+            eq(saved.detail.values.m_1, 3, '自定义值落库');
+            eq(SL.Store.getSession(saved.id).detail.values.m_3, '老王', '重新读取仍在');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('设置表单：草稿校验与选项拆分', function () {
+        const base = {
+          name: '羽毛球', color: SL.Settings.COLORS[0], icon: SL.Settings.ICONS[0],
+          metrics: [{ id: 'm_1', name: '局数', unit: '局', type: 'number' }],
+        };
+        eq(SL.Settings.validateDraft(base).ok, true, '合法草稿');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, { name: '' })).ok, false, '名称必填');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, { color: '#000000' })).ok, false, '颜色必须在预设里');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, { metrics: [] })).ok, false, '至少要一个指标');
+        eq(SL.Settings.splitOptions('顺 / 一般/差').join('|'), '顺|一般|差', '斜杠拆选项并去空格');
+        eq(SL.Settings.splitOptions('顺，一般，差').join('|'), '顺|一般|差', '中文逗号也能拆');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, {
+          metrics: [{ id: 'm_1', name: '手感', type: 'select', options: '顺' }],
+        })).ok, false, 'select 少于两个选项被拦');
+      });
+    });
+
+    /* ===== D 段 · 运动专属页（Phase 13） ===== */
+    group('D14 · 运动专属页：类型回退、区间数字、分页展开与删除归档', function () {
+      /* 只搭页面真正读到的节点，不整页复制 sport.html；dialog 在 main 外面 */
+      function sportHost() {
+        const host = document.createElement('div');
+        host.innerHTML = [
+          '<span data-sport-kind></span><h1 data-sport-title></h1><p data-sport-sub></p>',
+          '<span data-sport-mark></span>',
+          '<span data-sport-total></span><span data-sport-last></span>',
+          '<a data-sport-log href="#"><span data-sport-log-label></span></a>',
+          '<div data-sport-archived hidden></div>',
+          '<section data-sport-trend>',
+          '<div data-sport-ranges>',
+          '<button type="button" data-action="sport-range" data-range="30d" aria-pressed="true">近 30 天</button>',
+          '<button type="button" data-action="sport-range" data-range="12w" aria-pressed="false">近 12 周</button>',
+          '<button type="button" data-action="sport-range" data-range="ytd" aria-pressed="false">今年</button>',
+          '</div>',
+          '<p data-sport-summary></p><span data-sport-range-badge></span>',
+          '<div data-sport-kpis></div><p data-sport-chart-copy></p>',
+          '</section>',
+          '<section data-sport-history>',
+          '<p data-sport-count></p><ol data-sport-list></ol>',
+          '<div data-sport-more hidden><button type="button" data-action="sport-more">加载更多</button><p data-sport-more-hint></p></div>',
+          '<div data-sport-list-empty hidden></div>',
+          '</section>',
+          '<section data-sport-missing hidden>这个自定义运动不在了</section>',
+        ].join('');
+        const stage = document.getElementById('sl-selftest-stage') || document.body;
+        stage.appendChild(host);
+        return host;
+      }
+
+      function sportDialog() {
+        const dialog = document.createElement('dialog');
+        dialog.innerHTML = [
+          '<p data-sport-delete-desc></p>',
+          '<button type="button" data-action="sport-delete-cancel">取消</button>',
+          '<button type="button" data-action="sport-delete-confirm">删除</button>',
+        ].join('');
+        document.body.appendChild(dialog);
+        return dialog;
+      }
+
+      function records(host) {
+        return Array.prototype.slice.call(host.querySelectorAll('.sport-record'));
+      }
+
+      test('URL 与类型：非法回退力量、自定义缺失走 missing、归档标记', function () {
+        const parsed = SL.Sport.parseQuery('?type=run&range=12w&empty=1');
+        eq(parsed.typeRaw, 'run', '解析 type');
+        eq(parsed.range, '12w', '解析 range');
+        eq(parsed.empty, true, '解析 empty');
+        eq(SL.Sport.parseQuery('?range=bad').range, '30d', '非法 range 回退 30 天');
+        eq(SL.Sport.parseQuery('?type=RUN').typeRaw, 'run', 'type 统一小写');
+
+        const strength = SL.Sport.resolveType('', '', {});
+        eq(strength.type, 'strength', '缺省类型是力量');
+        eq(strength.fallback, false, '缺省不算回退');
+        const typo = SL.Sport.resolveType('weights', '', {});
+        eq(typo.type, 'strength', '未知类型回退力量');
+        eq(typo.fallback, true, '未知类型标记 fallback');
+        eq(typo.label, '力量', '回退后标题是力量');
+
+        const doc = {
+          customTypes: [{
+            id: 'ct_x', name: '攀岩', color: '#86BE6F', icon: 'mountain', archived: true,
+            metrics: [{ id: 'm_1', name: '难度', unit: '级', type: 'text' }],
+          }],
+        };
+        const custom = SL.Sport.resolveType('custom', 'ct_x', doc);
+        eq(custom.label, '攀岩', '自定义名称');
+        eq(custom.archived, true, '归档标记到 info');
+        eq(custom.logHref, 'log.html?type=custom&customTypeId=ct_x', '自定义记录链接');
+        const missing = SL.Sport.resolveType('custom', 'nope', doc);
+        eq(missing.missing, true, '不存在的自定义标记 missing');
+        eq(missing.label, '自定义运动', 'missing 用通用标题');
+      });
+
+      test('区间数字与摘要：力量容量、跑步距离、游泳米数、自定义平均', function () {
+        const doc = {
+          customTypes: [{
+            id: 'ct_test', name: '羽毛球', color: '#E887B0', icon: 'sparkle',
+            metrics: [{ id: 'm_1', name: '局数', unit: '局', type: 'number' }],
+          }],
+        };
+        const all = fixtureSessions();
+        const strengthInfo = SL.Sport.resolveType('strength', '', doc);
+        const strength = SL.Sport.filterSessions(all, strengthInfo, { today: FIXTURE_TODAY });
+        eq(strength.length, 13, '力量 13 条');
+
+        const s30 = SL.Sport.summarize(strength, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'strength',
+        });
+        eq(s30.count, 6, '30 天力量 6 次');
+        eq(s30.minutes, 420, '30 天力量 420 分');
+        eq(s30.perf, 4, '30 天平均表现 4');
+        eq(s30.key.label, '总容量', '力量看容量');
+        eq(s30.key.value, '6,060', '容量 6,060 kg');
+        eq(s30.key.unit, 'kg', '容量单位');
+
+        const ytd = SL.Sport.summarize(strength, 'ytd', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'strength',
+        });
+        eq(ytd.count, 4, '今年力量 4 次');
+        eq(ytd.minutes, 270, '今年力量 270 分');
+        const twelve = SL.Sport.summarize(strength, '12w', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'strength',
+        });
+        eq(twelve.count, 13, '12 周力量 13 次');
+        eq(twelve.minutes, 870, '12 周力量 870 分');
+
+        const runInfo = SL.Sport.resolveType('run', '', doc);
+        const runs = SL.Sport.filterSessions(all, runInfo, { today: FIXTURE_TODAY });
+        const run30 = SL.Sport.summarize(runs, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'run',
+        });
+        eq(run30.count, 3, '30 天跑步 3 次');
+        eq(run30.minutes, 195, '30 天跑步 195 分');
+        eq(run30.key.value, '18.6', '30 天跑步 18.6 km');
+        eq(run30.key.unit, 'km', '跑步单位 km');
+
+        const swimInfo = SL.Sport.resolveType('swim', '', doc);
+        const swims = SL.Sport.filterSessions(all, swimInfo, { today: FIXTURE_TODAY });
+        const swim30 = SL.Sport.summarize(swims, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'swim',
+        });
+        eq(swim30.count, 1, '30 天游泳 1 次');
+        eq(swim30.key.value, '1500', '游泳按米汇总');
+        eq(swim30.key.unit, 'm', '游泳单位 m');
+
+        const customInfo = SL.Sport.resolveType('custom', 'ct_test', doc);
+        const customs = SL.Sport.filterSessions(all, customInfo, { today: FIXTURE_TODAY });
+        eq(customs.length, 2, '自定义 2 条');
+        const custom30 = SL.Sport.summarize(customs, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'custom',
+        });
+        eq(custom30.key.label, '平均每次', '自定义看平均每次');
+        eq(custom30.key.value, '68', '135 分 / 2 次 = 68 分');
+        eq(custom30.key.unit, '分', '平均单位');
+
+        eq(SL.Sport.recordSummary(strength[0], strengthInfo), '胸部 · 2 组 · 940 kg', '力量摘要');
+        eq(SL.Sport.recordSummary(runs[0], runInfo), '6.2 km · 9.4 km/h', '跑步摘要');
+        eq(SL.Sport.recordSummary(swims[0], swimInfo), '1500 m · 自由泳', '游泳摘要');
+        eq(SL.Sport.recordSummary(customs[0], customInfo), '局数 3 局', '自定义摘要');
+
+        const runRows = SL.Sport.detailRows(runs[0], runInfo);
+        assert(runRows.some(function (row) { return row.label === '配速' && row.value === '6\'23"/km'; }), '跑步明细有配速');
+        const swimRows = SL.Sport.detailRows(swims[0], swimInfo);
+        assert(swimRows.some(function (row) { return row.label === '趟数' && row.value === '30 趟'; }), '游泳明细有趟数');
+        const customRows = SL.Sport.detailRows(customs[0], customInfo);
+        assert(customRows.some(function (row) { return row.label === '局数' && row.value === '3 局'; }), '自定义明细有指标');
+
+        const page = SL.Sport.paginate(23, 10);
+        eq(page.shown, 10, '首屏 10 条');
+        eq(page.hasMore, true, '还有更多');
+        eq(page.remaining, 13, '剩余 13 条');
+      });
+
+      test('列表：首屏 10 条、加载更多、展开明细、区间切换', function () {
+        const sessions = [];
+        for (let i = 0; i < 23; i += 1) {
+          sessions.push({
+            id: 'r_' + i,
+            type: 'run',
+            date: SL.Stats.addDays('2026-12-07', -i),
+            startTime: '19:00',
+            durationMin: 40,
+            performance: 4,
+            note: i === 0 ? '清晨的河边' : '',
+            createdAt: 100 - i,
+            detail: { distance: 5, avgSpeed: 10 },
+          });
+        }
+        const host = sportHost();
+        const view = SL.Sport.mount(host, {
+          doc: { settings: { weekStartsOn: 1 }, customTypes: [], sessions: sessions },
+          today: '2026-12-07',
+          search: '?type=run',
+        });
+        try {
+          eq(records(host).length, 10, '首屏渲染 10 条');
+          eq(host.querySelector('.sport-record__summary').textContent, '5.0 km · 10.0 km/h', '列表摘要');
+          eq(host.querySelector('[data-sport-count]').textContent, '共 23 次 · 按时间倒序', '总条数提示');
+          const more = host.querySelector('[data-sport-more]');
+          eq(more.hidden, false, '还有更多按钮');
+          eq(host.querySelector('[data-sport-more-hint]').textContent, '已显示 10 / 23 次', '首屏分页提示');
+
+          more.querySelector('[data-action="sport-more"]').click();
+          eq(records(host).length, 20, '加载到 20 条');
+          eq(host.querySelector('[data-sport-more-hint]').textContent, '已显示 20 / 23 次', '第二次分页提示');
+          host.querySelector('[data-action="sport-more"]').click();
+          eq(records(host).length, 23, '加载到 23 条');
+          eq(host.querySelector('[data-sport-more]').hidden, true, '全部加载后按钮隐藏');
+
+          const first = host.querySelector('.sport-record__head');
+          const detail = first.parentNode.querySelector('.sport-record__detail');
+          eq(detail.hidden, true, '默认收起');
+          first.click();
+          eq(detail.hidden, false, '点击展开');
+          eq(first.getAttribute('aria-expanded'), 'true', 'aria 同步展开');
+          assert(detail.textContent.indexOf('清晨的河边') >= 0, '备注出现在明细');
+          first.click();
+          eq(detail.hidden, true, '再点收起');
+
+          host.querySelector('[data-range="12w"]').click();
+          eq(host.querySelector('[data-range="12w"]').getAttribute('aria-pressed'), 'true', '区间按钮选中');
+          eq(host.querySelector('[data-range="30d"]').getAttribute('aria-pressed'), 'false', '旧区间取消选中');
+          eq(
+            host.querySelector('[data-sport-summary]').textContent,
+            '近 12 周练了 23 次，一共 15 小时 20 分，平均表现 4.0。',
+            '区间摘要跟着切换'
+          );
+        } finally {
+          view.destroy();
+          dropHost(host);
+        }
+      });
+
+      test('删除：确认框删除后列表和统计同步，归档/删除类型切到 missing', function () {
+        withStore({}, function () {
+          const type = SL.Store.addCustomType({
+            name: '羽毛球',
+            color: SL.Settings.COLORS[0],
+            icon: SL.Settings.ICONS[0],
+            metrics: [{ id: 'm_1', name: '局数', unit: '局', type: 'number' }],
+          });
+          SL.Store.addSession({
+            type: 'custom', customTypeId: type.id, date: '2026-12-06', startTime: '19:00',
+            durationMin: 60, performance: 4, detail: { values: { m_1: 3 } },
+          });
+          SL.Store.addSession({
+            type: 'custom', customTypeId: type.id, date: '2026-12-07', startTime: '19:00',
+            durationMin: 90, performance: 5, detail: { values: { m_1: 4 } },
+          });
+
+          const dialog = sportDialog();
+          const host = sportHost();
+          const view = SL.Sport.mount(host, {
+            doc: SL.Store.read(),
+            today: '2026-12-07',
+            search: '?type=custom&id=' + type.id,
+            dialog: dialog,
+          });
+          try {
+            eq(records(host).length, 2, '自定义 2 条记录');
+            host.querySelector('.sport-delete').click();
+            eq(dialog.open, true, '删除确认框打开');
+            assert(dialog.querySelector('[data-sport-delete-desc]').textContent.indexOf('局数 4 局') >= 0, '确认框带记录摘要');
+            dialog.querySelector('[data-action="sport-delete-confirm"]').click();
+            eq(SL.Store.read().sessions.length, 1, '删除后剩 1 条');
+            eq(records(host).length, 1, '列表同步剩 1 条');
+            eq(dialog.open, false, '删除后关闭确认框');
+            eq(view.state.pendingDelete, null, '待删 id 清空');
+
+            eq(host.querySelector('[data-sport-archived]').hidden, true, '未归档不显示横幅');
+            SL.Store.archiveCustomType(type.id, true);
+            view.refresh();
+            eq(host.querySelector('[data-sport-archived]').hidden, false, '归档后显示横幅');
+
+            SL.Store.removeCustomType(type.id, { force: true });
+            view.refresh();
+            eq(host.querySelector('[data-sport-missing]').hidden, false, '类型删除后显示 missing');
+            eq(host.querySelector('[data-sport-trend]').hidden, true, 'missing 隐藏趋势');
+            eq(host.querySelector('[data-sport-history]').hidden, true, 'missing 隐藏历史');
+          } finally {
+            view.destroy();
+            dropHost(host);
+            dialog.remove();
+          }
+        });
+      });
+
+      test('空状态：未知类型回退力量、empty=1 不落种子也显示引导', function () {
+        const fallbackHost = sportHost();
+        const fallback = SL.Sport.mount(fallbackHost, {
+          doc: { settings: {}, customTypes: [], sessions: [] },
+          today: '2026-12-07',
+          search: '?type=weights',
+        });
+        try {
+          eq(fallback.state.info.type, 'strength', '未知类型回退力量');
+          eq(fallbackHost.querySelector('[data-sport-title]').textContent, '力量', '回退后标题');
+          eq(fallbackHost.querySelector('[data-sport-list-empty]').hidden, false, '空状态出现');
+          assert(
+            fallbackHost.querySelector('[data-sport-list-empty]').textContent.indexOf('还没有力量记录') >= 0,
+            '空状态文案匹配类型'
+          );
+        } finally {
+          fallback.destroy();
+          dropHost(fallbackHost);
+        }
+
+        const emptyHost = sportHost();
+        const empty = SL.Sport.mount(emptyHost, {
+          doc: {
+            settings: {},
+            customTypes: [],
+            sessions: fixtureSessions(),
+          },
+          today: '2026-12-07',
+          search: '?type=strength&empty=1',
+        });
+        try {
+          eq(records(emptyHost).length, 0, 'empty=1 不渲染记录');
+          eq(emptyHost.querySelector('[data-sport-trend]').hidden, true, '没有记录时隐藏空趋势');
+          eq(emptyHost.querySelector('[data-sport-list-empty]').hidden, false, 'empty=1 显示引导');
+          eq(emptyHost.querySelector('[data-sport-count]').textContent, '按时间倒序', '空列表提示');
+        } finally {
+          empty.destroy();
+          dropHost(emptyHost);
         }
       });
     });

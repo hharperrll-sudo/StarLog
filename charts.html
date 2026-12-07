@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>图表演廊 · 星练 Starlog</title>
-  <meta name="description" content="星练 Starlog 的图表演廊：折线、条形、柱状、环形的正常 / 单点 / 空数据 / 大数值 / 长标签 / 0 值样例，以及日历星图的有记录月与空白月，用来核对 Phase 6 / 7 的图表基础件。">
+  <meta name="description" content="星练 Starlog 的图表演廊：折线、条形、柱状、环形的正常 / 单点 / 空数据 / 大数值 / 长标签 / 0 值样例，以及日历星图的有记录月与空白月、频次方块的 0 次与自定义类型，用来核对 Phase 6 / 7 / 8 的图表基础件。">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -36,8 +36,8 @@
           </p>
           <h1 class="page-head__title">图表演廊</h1>
           <p class="page-head__sub">
-            Phase 6 的四个图表基础件（折线 / 条形 / 柱状 / 环形）与 Phase 7 的日历星图，共 10 个样例：正常、单点、空数据、
-            大数值、0 值、长标签、整圆切片、有记录的月份与一条都没练的月份。鼠标移到点、块或日期上会出 tooltip。
+            Phase 6 的四个图表基础件（折线 / 条形 / 柱状 / 环形）、Phase 7 的日历星图与 Phase 8 的频次方块，共 11 个样例：正常、单点、空数据、
+            大数值、0 值、长标签、整圆切片、有记录的月份、一条都没练的月份，以及含 0 次的频次方块。鼠标移到点、块或日期上会出 tooltip。
             日历样例里的「今天」是钉死的 2026-01-18，点任意一天会去当天页。不上画布，也不出现在导航里。
           </p>
         </section>
@@ -126,6 +126,17 @@
             <div class="chart-slot" id="c-calendar"></div>
             <p class="card__hint">
               金框是示例里的「今天」（2026-01-18）。每天最多 3 个运动色点，第 4 种显示 +N；相邻月的日子补灰、点不进去。
+            </p>
+          </article>
+
+          <article class="card chart-card">
+            <div class="card__head">
+              <h2 class="card__title">本月的运动频次</h2>
+              <span class="badge">频次方块 · 含 0 次</span>
+            </div>
+            <div class="chart-slot" id="c-tiles"></div>
+            <p class="card__hint">
+              表里的运动即使 0 次也留卡；最后一张是自定义类型「健身房」。点任意一张会去专属页，悬停或触屏时翻到时长面。
             </p>
           </article>
 
@@ -261,6 +272,19 @@
           { date: '2026-01-18', items: [{ type: 'strength' }] }
         ],
         aria: '2026 年 1 月的训练日历，10 天有记录'
+      });
+
+      /* 频次方块：数据由页面先按类型聚好；0 次的类型也传进来，才会留卡 */
+      C.tiles(document.getElementById('c-tiles'), {
+        periodLabel: '本月',
+        data: [
+          { key: 'strength', type: 'strength', label: '力量', count: 3, minutes: 125, color: 'var(--c-strength)', icon: 'dumbbell', art: 'bread', href: 'sport.html?type=strength' },
+          { key: 'run', type: 'run', label: '跑步', count: 5, minutes: 210, color: 'var(--c-run)', icon: 'footprint', art: 'run', href: 'sport.html?type=run' },
+          { key: 'incline', type: 'incline', label: '爬坡', count: 1, minutes: 40, color: 'var(--c-incline)', icon: 'mountain', art: 'incline', href: 'sport.html?type=incline' },
+          { key: 'swim', type: 'swim', label: '游泳', count: 0, minutes: 0, color: 'var(--c-swim)', icon: 'wave', href: 'sport.html?type=swim' },
+          { key: 'yoga', type: 'yoga', label: '瑜伽', count: 2, minutes: 90, color: 'var(--c-custom)', icon: 'heart', art: 'yoga', href: 'sport.html?type=yoga' },
+          { key: 'gym', type: 'custom:gym', label: '健身房', count: 1, minutes: 50, icon: 'dumbbell', color: 'var(--c-custom)', href: 'sport.html?type=custom%3Agym' }
+        ]
       });
 
       /* 有效月份 + 没有记录：照样画网格（不是空状态） */

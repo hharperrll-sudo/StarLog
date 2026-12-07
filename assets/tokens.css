@@ -26,6 +26,7 @@
   --cream-line: rgba(74, 52, 24, .18);
   --cream-line-strong: rgba(74, 52, 24, .30);
   --gold-deep: #C97C2E;
+  --gold-strong: #8A5A1D;
 
   /* ---------- 字 ---------- */
   --text: #3C2C1F;
@@ -58,6 +59,7 @@
   --warn: #E8A03C;
   --warn-soft: rgba(232, 160, 60, .16);
   --danger: #E06868;
+  --danger-strong: #A8433F;
   --danger-soft: rgba(224, 104, 104, .16);
 
   /* ---------- 字号阶梯 1.25 ---------- */
