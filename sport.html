@@ -26,8 +26,8 @@
             <span class="eyebrow-dot">·</span>
             <span>运动</span>
           </p>
-          <h1 class="page-head__title">一种运动，一面墙</h1>
-          <p class="page-head__sub">上面是趋势，下面是每一次记录。从看板的运动方块点进来，看到的就是这一项运动的全部。</p>
+          <h1 class="page-head__title" data-sport-title>一种运动，一面墙</h1>
+          <p class="page-head__sub" data-sport-sub>上面是趋势，下面是每一次记录。从看板的运动方块点进来，看到的就是这一项运动的全部。</p>
         </section>
 
         <section class="card">
@@ -37,9 +37,9 @@
           </div>
           <div class="empty">
             <div class="empty__art" data-art="bread" data-size="md"></div>
-            <p class="empty__title">从看板的方块进来</p>
-            <p class="empty__desc">力量、爬坡、游泳、跑步和自定义运动，每个都有自己的趋势图、分布图和记录列表。</p>
-            <p class="empty__action"><a class="btn btn--ghost btn--sm" href="index.html">回看板</a></p>
+            <p class="empty__title" data-sport-empty-title>从看板的方块进来</p>
+            <p class="empty__desc" data-sport-empty-desc>力量、爬坡、游泳、跑步和自定义运动，每个都有自己的趋势图、分布图和记录列表。</p>
+            <p class="empty__action"><a class="btn btn--ghost btn--sm" data-sport-action href="index.html">回看板</a></p>
           </div>
         </section>
       </main>
@@ -50,6 +50,8 @@
   <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
+  <script defer src="assets/store.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/page-sport.js"></script>
 </body>
 </html>

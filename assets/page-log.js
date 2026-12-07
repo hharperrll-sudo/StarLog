@@ -14,12 +14,12 @@
   const PERF_WORDS = ['', '差', '一般', '还行', '很好', '爆棚'];
   const FIELD_ORDER = [
     'type', 'date', 'startTime', 'durationMin', 'calories',
-    'strength', 'incline', 'swim', 'run',
+    'strength', 'incline', 'swim', 'run', 'custom',
     'avgHr', 'maxHr', 'performance', 'note',
   ];
   const KNOWN_TYPES = ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
   const CARDIO_TYPES = ['incline', 'swim', 'run'];
-  const SUPPORTED_TYPES = ['strength'].concat(CARDIO_TYPES);
+  const SUPPORTED_TYPES = ['strength', 'custom'].concat(CARDIO_TYPES);
   const STROKES = ['freestyle', 'breaststroke', 'backstroke', 'butterfly', 'medley'];
   const TYPE_LABELS = { strength: '力量', incline: '爬坡', swim: '游泳', run: '跑步' };
   const PART_KEYS = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
@@ -49,6 +49,12 @@
 
   function qa(sel, root) {
     return Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  }
+
+  function escText(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
   }
 
   function pad2(n) {
@@ -743,10 +749,157 @@
     });
   }
 
+  /* ---------- 2b. 自定义类型的动态字段 ---------- */
+  function customTypeOf(id) {
+    if (!id || !SL.Store || typeof SL.Store.getCustomType !== 'function') return null;
+    return SL.Store.getCustomType(id);
+  }
+
+  function activeCustomType(form) {
+    const chip = q('.chip.is-active[data-type="custom"][data-custom-type]', form);
+    return chip ? customTypeOf(chip.getAttribute('data-custom-type')) : null;
+  }
+
+  function renderCustomChips(form, selectedId) {
+    const wrap = q('[data-custom-types]', form);
+    if (!wrap) return;
+    const all = SL.Store && SL.Store.read ? SL.Store.read().customTypes : [];
+    const activeChip = q('.chip.is-active[data-type="custom"]', form);
+    const current = selectedId != null
+      ? selectedId
+      : (activeChip ? activeChip.getAttribute('data-custom-type') || '' : '');
+    const visible = (all || []).filter(function (type) {
+      return !type.archived || type.id === current;
+    });
+    wrap.innerHTML = visible
+      .map(function (type) {
+        const on = type.id === current;
+        return (
+          '<button type="button" class="chip' + (on ? ' is-active' : '') + '" data-type="custom" data-custom-type="' +
+            escText(type.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+            (SL.UI && SL.UI.icon ? SL.UI.icon(type.icon || 'sparkle') || SL.UI.icon('sparkle') : '') +
+            escText(type.name) +
+            (type.archived ? '<span class="chip__soon">已归档</span>' : '') +
+          '</button>'
+        );
+      })
+      .join('');
+  }
+
+  function customFieldId(metric, index) {
+    return 'log-custom-' + String(metric.id || index).replace(/[^A-Za-z0-9_-]/g, '_');
+  }
+
+  function renderCustomFields(form, typeId) {
+    const type = customTypeOf(typeId);
+    const fields = q('[data-custom-fields]', form);
+    const section = q('[data-custom-section]', form);
+    const hint = q('[data-custom-hint]', form);
+    const badge = q('[data-custom-badge]', form);
+    if (!type || !fields) {
+      if (fields) fields.innerHTML = '';
+      return;
+    }
+    if (section) section.style.setProperty('--ct-color', type.color || 'var(--c-custom)');
+    if (hint) hint.textContent = '这是「' + type.name + '」的字段，按你定的指标填，空着也行。';
+    if (badge) badge.innerHTML = SL.UI && SL.UI.icon ? SL.UI.icon(type.icon || 'sparkle') : '';
+    fields.innerHTML = (type.metrics || [])
+      .map(function (metric, index) {
+        const id = customFieldId(metric, index);
+        const name = escText(metric.name || '指标');
+        const unit = metric.unit ? '<span class="unit-input__suffix">' + escText(metric.unit) + '</span>' : '';
+        let control = '';
+        if (metric.type === 'select') {
+          control =
+            '<select class="input" id="' + id + '" data-custom-metric="' + escText(metric.id) + '">' +
+              '<option value="">请选择</option>' +
+              (metric.options || []).map(function (option) {
+                return '<option value="' + escText(option) + '">' + escText(option) + '</option>';
+              }).join('') +
+            '</select>';
+        } else if (metric.type === 'text') {
+          control = metric.unit
+            ? '<span class="unit-input"><input class="input" id="' + id + '" type="text" maxlength="100" autocomplete="off" data-custom-metric="' + escText(metric.id) + '">' + unit + '</span>'
+            : '<input class="input" id="' + id + '" type="text" maxlength="100" autocomplete="off" data-custom-metric="' + escText(metric.id) + '">';
+        } else {
+          control = metric.unit
+            ? '<span class="unit-input"><input class="input" id="' + id + '" type="number" inputmode="decimal" step="any" data-custom-metric="' + escText(metric.id) + '">' + unit + '</span>'
+            : '<input class="input" id="' + id + '" type="number" inputmode="decimal" step="any" data-custom-metric="' + escText(metric.id) + '">';
+        }
+        return (
+          '<label class="field" for="' + id + '">' +
+            '<span class="label">' + name + ' <span class="label__optional">可选</span></span>' +
+            control +
+          '</label>'
+        );
+      })
+      .join('');
+  }
+
+  function fillCustom(form, typeId, detail) {
+    const type = customTypeOf(typeId);
+    if (!type) return;
+    renderCustomFields(form, type.id);
+    const values = detail && detail.values ? detail.values : {};
+    (type.metrics || []).forEach(function (metric, index) {
+      const input = q('[data-custom-metric="' + escText(metric.id) + '"]', q('[data-custom-fields]', form) || form);
+      if (!input) return;
+      const value = values[metric.id];
+      if (metric.type === 'select') {
+        input.value = (metric.options || []).indexOf(String(value == null ? '' : value)) >= 0 ? String(value) : '';
+      } else {
+        input.value = value == null ? '' : String(value);
+      }
+      if (!input.id) input.id = customFieldId(metric, index);
+    });
+  }
+
+  function readCustom(form) {
+    const type = activeCustomType(form);
+    const values = {};
+    if (type) {
+      (type.metrics || []).forEach(function (metric) {
+        const input = q('[data-custom-metric="' + escText(metric.id) + '"]', form);
+        if (!input) return;
+        const raw = String(input.value == null ? '' : input.value).trim();
+        if (metric.type === 'number') {
+          if (raw === '') return;
+          const n = Number(raw);
+          values[metric.id] = isFinite(n) ? n : NaN;
+        } else if (raw !== '') {
+          values[metric.id] = raw;
+        }
+      });
+    }
+    return { customTypeId: type ? type.id : null, detail: { values: values } };
+  }
+
+  function validateCustom(values) {
+    if (!values || values.type !== 'custom') return '';
+    const type = customTypeOf(values.customTypeId);
+    if (!type) return '先选一个自定义运动类型';
+    const valueMap = values.detail && values.detail.values ? values.detail.values : {};
+    const metrics = type.metrics || [];
+    for (let i = 0; i < metrics.length; i += 1) {
+      const metric = metrics[i];
+      if (!Object.prototype.hasOwnProperty.call(valueMap, metric.id)) continue;
+      const value = valueMap[metric.id];
+      const label = '「' + (metric.name || '指标') + '」';
+      if (metric.type === 'number') {
+        if (!isFinite(Number(value))) return label + '要填数字';
+      } else if (metric.type === 'select') {
+        if ((metric.options || []).indexOf(String(value)) < 0) return label + '的选项不在列表里';
+      } else if (String(value).length > 100) {
+        return label + '最多 100 字';
+      }
+    }
+    return '';
+  }
+
   function typeHint(type) {
-    return type === 'strength'
-      ? '带 * 的必填；填完时长再往下加部位和动作。'
-      : '带 * 的必填；有氧指标可留空，填多少算多少。';
+    if (type === 'strength') return '带 * 的必填；填完时长再往下加部位和动作。';
+    if (type === 'custom') return '按你定的指标填，空着也行。';
+    return '带 * 的必填；有氧指标可留空，填多少算多少。';
   }
 
   /* ---------- 3. URL 参数 ---------- */
@@ -763,7 +916,8 @@
     const typeRaw = String(params.get('type') || '').trim();
     const dateRaw = String(params.get('date') || '').trim();
     const refRaw = String(params.get('ref') || '').trim();
-    const out = { id: id, type: typeRaw, date: '', ref: 'index.html' };
+    const customTypeIdRaw = String(params.get('customTypeId') || '').trim();
+    const out = { id: id, type: typeRaw, date: '', ref: 'index.html', customTypeId: '' };
 
     if (dateRaw) {
       const date = SL.UI && typeof SL.UI.parseYmd === 'function' ? SL.UI.parseYmd(dateRaw) : null;
@@ -779,6 +933,11 @@
       const ref = safeRef(refRaw);
       if (ref) out.ref = ref;
       else warn('忽略非法回跳参数: ' + refRaw);
+    }
+
+    if (customTypeIdRaw) {
+      if (/^[A-Za-z0-9_-]{1,80}$/.test(customTypeIdRaw)) out.customTypeId = customTypeIdRaw;
+      else warn('忽略非法自定义类型参数: ' + customTypeIdRaw);
     }
 
     return out;
@@ -798,7 +957,10 @@
       maxHr: numberOf(form, 'maxHr'),
       performance: perfValue(form),
       note: valueOf(form, 'note'),
-      detail: type === 'strength' ? readStrength(form) : readCardio(form, type),
+      customTypeId: type === 'custom' ? (activeCustomType(form) ? activeCustomType(form).id : null) : null,
+      detail: type === 'strength'
+        ? readStrength(form)
+        : (type === 'custom' ? readCustom(form).detail : readCardio(form, type)),
     };
   }
 
@@ -819,10 +981,29 @@
     if (label) label.textContent = PERF_WORDS[next];
   }
 
-  function setType(form, type) {
+  function setType(form, type, customTypeId) {
     const wanted = SUPPORTED_TYPES.indexOf(type) >= 0 ? type : 'strength';
+    let customId = '';
+    if (wanted === 'custom') {
+      customId = String(customTypeId || '').trim();
+      if (!customId) {
+        const current = q('.chip.is-active[data-type="custom"][data-custom-type]', form);
+        customId = current ? current.getAttribute('data-custom-type') || '' : '';
+      }
+      if (!customId && SL.Store) {
+        const first = SL.Store.read().customTypes.filter(function (item) { return !item.archived; })[0];
+        customId = first ? first.id : '';
+      }
+      renderCustomChips(form, customId);
+    } else {
+      renderCustomChips(form, '');
+    }
+
     qa('.chip[data-type]', form).forEach(function (chip) {
-      const on = chip.getAttribute('data-type') === wanted;
+      const isCustom = chip.getAttribute('data-type') === 'custom';
+      const on = isCustom
+        ? wanted === 'custom' && chip.getAttribute('data-custom-type') === customId
+        : chip.getAttribute('data-type') === wanted;
       chip.classList.toggle('is-active', on);
       chip.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
@@ -831,6 +1012,12 @@
     });
     const strength = q('[data-field="strength"]', form);
     if (strength) strength.hidden = wanted !== 'strength';
+    const custom = q('[data-custom-section]', form);
+    if (custom) {
+      custom.hidden = wanted !== 'custom' || !customId;
+      if (wanted === 'custom' && customId) renderCustomFields(form, customId);
+    }
+    form.setAttribute('data-custom-type', customId || '');
     const hint = q('[data-type-hint]', form);
     if (hint) hint.textContent = typeHint(wanted);
     syncCardioSummary(form);
@@ -859,7 +1046,8 @@
 
   function fillForm(form, obj) {
     const source = obj || {};
-    setType(form, source.type || 'strength');
+    const type = source.type || 'strength';
+    setType(form, type, source.customTypeId);
     setInput(form, 'date', source.date || '');
     setInput(form, 'startTime', source.startTime || '');
     setInput(form, 'durationMin', source.durationMin);
@@ -868,13 +1056,14 @@
     setInput(form, 'maxHr', source.maxHr);
     setInput(form, 'note', source.note || '');
     setPerformance(form, source.performance == null ? 3 : source.performance);
-    if (source.type === 'strength' || !source.type) {
+    if (type === 'strength') {
       fillStrength(form, source.detail);
+    } else if (type === 'custom') {
+      fillCustom(form, source.customTypeId, source.detail);
     } else {
-      fillCardio(form, source.type, source.detail);
+      fillCardio(form, type, source.detail);
     }
     clearErrors(form);
-    setType(form, source.type || 'strength');
   }
 
   /* ---------- 3. 校验 ---------- */
@@ -893,6 +1082,9 @@
     } else if (CARDIO_TYPES.indexOf(values.type) >= 0) {
       const cardioError = validateCardio(values.type, values.detail);
       if (cardioError) errors[values.type] = cardioError;
+    } else if (values.type === 'custom') {
+      const customError = validateCustom(values);
+      if (customError) errors.custom = customError;
     }
 
     if (!values.date) {
@@ -958,7 +1150,10 @@
       performance: values.performance,
       note: values.note,
     };
-    if (values.detail && (values.type === 'strength' || CARDIO_TYPES.indexOf(values.type) >= 0)) {
+    if (values.type === 'custom') {
+      patch.customTypeId = values.customTypeId || null;
+      patch.detail = values.detail || { values: {} };
+    } else if (values.detail && (values.type === 'strength' || CARDIO_TYPES.indexOf(values.type) >= 0)) {
       patch.detail = values.detail;
     }
     if (id) {
@@ -1002,6 +1197,8 @@
         focusTarget = q('[data-ex-name]', input) || input;
       } else if (CARDIO_TYPES.indexOf(first) >= 0) {
         focusTarget = q('[data-cardio-field]', input) || input;
+      } else if (first === 'custom') {
+        focusTarget = q('[data-custom-metric]', input) || input;
       }
       if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
     }
@@ -1032,9 +1229,12 @@
     return 'log.html' + (query ? '?' + query : '');
   }
 
-  function returnHref(type) {
+  function returnHref(type, customTypeId) {
     const ref = pageState && pageState.ref;
     if (ref && ref.indexOf('day.html') === 0) return ref;
+    if (type === 'custom') {
+      return 'sport.html?type=custom&id=' + encodeURIComponent(customTypeId || '');
+    }
     if (type === 'strength') return ref || 'index.html';
     return 'sport.html?type=' + type;
   }
@@ -1061,6 +1261,12 @@
       if (action) {
         action.textContent = '回看板';
         action.href = 'index.html';
+      }
+    } else if (kind === 'custom') {
+      if (desc) desc.textContent = '这个自定义运动不在了，可能被删除或已归档。去设置里新建一个，再回来记录。';
+      if (action) {
+        action.textContent = '去设置';
+        action.href = 'settings.html#ct-manager';
       }
     } else {
       if (desc) desc.textContent = '这个运动类型还在路上。先用力量记下这次训练的整体，细节以后可以补。';
@@ -1126,7 +1332,7 @@
       if (submit) submit.disabled = true;
       try {
         save(values, pageState.id);
-        const target = returnHref(values.type);
+        const target = returnHref(values.type, values.customTypeId);
         if (SL.UI && SL.UI.toast) {
           SL.UI.toast(pageState.editing ? '已保存修改' : '已记下这一次', {
             tone: 'ok',
@@ -1152,6 +1358,10 @@
         return;
       }
       if (syncCardioInput(form, event.target)) return;
+      if (event.target.closest && event.target.closest('[data-custom-section]')) {
+        clearFieldError(form, 'custom');
+        return;
+      }
       const field = event.target && event.target.getAttribute ? event.target.getAttribute('data-field') : '';
       if (!field) return;
       clearFieldError(form, field);
@@ -1172,6 +1382,10 @@
           form.__runPaceTyping = false;
           if (!form.__runPaceInvalid) syncRunPace(form, true);
         }
+        return;
+      }
+      if (event.target.closest && event.target.closest('[data-custom-section]')) {
+        clearFieldError(form, 'custom');
         return;
       }
       const field = event.target && event.target.getAttribute ? event.target.getAttribute('data-field') : '';
@@ -1272,7 +1486,7 @@
       const chip = closest('.chip[data-type]');
       if (chip && form.contains(chip) && !chip.disabled) {
         clearErrors(form);
-        setType(form, chip.getAttribute('data-type'));
+        setType(form, chip.getAttribute('data-type'), chip.getAttribute('data-custom-type') || '');
       }
     });
 
@@ -1305,6 +1519,7 @@
     const today = SL.UI.todayYmd();
     let session = null;
 
+    let customType = null;
     if (params.id) {
       session = SL.Store.getSession(params.id);
       if (!session) {
@@ -1313,6 +1528,22 @@
       }
       if (SUPPORTED_TYPES.indexOf(session.type) < 0) {
         showEmpty(params, 'record-type');
+        return;
+      }
+      if (session.type === 'custom') {
+        customType = customTypeOf(session.customTypeId);
+        if (!customType) {
+          showEmpty(params, 'custom');
+          return;
+        }
+      }
+    } else if (params.type === 'custom') {
+      customType = customTypeOf(params.customTypeId);
+      if (!customType) {
+        customType = SL.Store.read().customTypes.filter(function (type) { return !type.archived; })[0] || null;
+      }
+      if (!customType || customType.archived) {
+        showEmpty(params, 'custom');
         return;
       }
     } else if (params.type && SUPPORTED_TYPES.indexOf(params.type) < 0) {
@@ -1333,8 +1564,10 @@
     const initialType = session
       ? session.type
       : (params.type && SUPPORTED_TYPES.indexOf(params.type) >= 0 ? params.type : 'strength');
+    const initialCustomId = customType ? customType.id : '';
     const values = session || {
       type: initialType,
+      customTypeId: initialType === 'custom' ? initialCustomId : null,
       date: params.date || today,
       startTime: nowTime(),
       durationMin: 45,
@@ -1366,13 +1599,17 @@
   }
 
   SL.Log = {
-    version: '0.4.0',
+    version: '0.5.0',
     readParams: readParams,
     safeRef: safeRef,
     readForm: readForm,
     fillForm: fillForm,
     readCardio: readCardio,
     fillCardio: fillCardio,
+    readCustom: readCustom,
+    fillCustom: fillCustom,
+    validateCustom: validateCustom,
+    renderCustomFields: renderCustomFields,
     validateCardio: validateCardio,
     cardioSummary: cardioSummary,
     syncCardioSummary: syncCardioSummary,

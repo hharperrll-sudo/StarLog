@@ -726,6 +726,20 @@
     return updateCustomType(id, { archived: archived === undefined ? true : !!archived });
   }
 
+  /* 某个指标被多少条自定义记录真正填过（0 也算填过）。
+     设置页删指标前用它拦一下：字段可以不填，但填过就不能悄悄丢。 */
+  function metricUsage(customTypeId, metricId) {
+    const doc = read();
+    const typeId = str(customTypeId).trim();
+    const key = str(metricId).trim();
+    if (!typeId || !key) return 0;
+    return doc.sessions.reduce(function (count, session) {
+      if (session.type !== 'custom' || session.customTypeId !== typeId) return count;
+      const values = session.detail && session.detail.values;
+      return values && Object.prototype.hasOwnProperty.call(values, key) ? count + 1 : count;
+    }, 0);
+  }
+
   /* 删有记录的指标 / 类型要先拦下来（Phase 12 的规则）：
      有记录在用的类型，除非 force，否则拒绝，并把占用条数带回去给 UI 说 */
   function removeCustomType(id, options) {
@@ -1064,6 +1078,7 @@
     removeCustomType: removeCustomType,
     archiveCustomType: archiveCustomType,
     getCustomType: getCustomType,
+    metricUsage: metricUsage,
 
     exportDoc: exportDoc,
     exportText: exportText,

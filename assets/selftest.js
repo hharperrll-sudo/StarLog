@@ -535,6 +535,22 @@
     return form;
   }
 
+  function customFormHost() {
+    const form = logFormHost();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = [
+      '<span data-custom-types></span>',
+      '<div data-field="custom" data-custom-section hidden>',
+      '<span data-custom-badge></span>',
+      '<p data-custom-hint></p>',
+      '<div data-custom-fields></div>',
+      '<span data-error-for="custom" hidden></span>',
+      '</div>',
+    ].join('');
+    form.appendChild(wrap);
+    return form;
+  }
+
   function cardioFormHost() {
     const form = logFormHost();
     const wrap = document.createElement('div');
@@ -3382,6 +3398,115 @@
             dropHost(form);
           }
         });
+      });
+    });
+
+    /* ===== D 段 · 自定义运动（Phase 12） ===== */
+    group('D13 · 自定义运动：类型增删改归档、动态字段、保存与占用', function () {
+      test('自定义类型：新建、改名、归档过滤、指标占用与删除拦截', function () {
+        withStore({}, function () {
+          const type = SL.Store.addCustomType({
+            name: '羽毛球',
+            color: SL.Settings.COLORS[0],
+            icon: SL.Settings.ICONS[0],
+            metrics: [
+              { name: '局数', unit: '局', type: 'number' },
+              { name: '手感', type: 'select', options: ['顺', '一般', '差'] },
+              { name: '对手', type: 'text' },
+            ],
+          });
+          assert(!!type.id, '新建后有 id');
+          eq(type.name, '羽毛球', '名称落库');
+          eq(type.metrics.length, 3, '3 个指标落库');
+          eq(type.metrics[1].options.join('/'), '顺/一般/差', 'select 选项落库');
+
+          const renamed = SL.Store.updateCustomType(type.id, { name: '羽球' });
+          eq(renamed.name, '羽球', '改名成功');
+          eq(renamed.metrics.length, 3, '改名不丢指标');
+          eq(SL.Store.metricUsage(type.id, renamed.metrics[0].id), 0, '没有记录时占用为 0');
+
+          SL.Store.addSession({
+            type: 'custom', customTypeId: type.id, date: '2026-12-07', startTime: '19:30',
+            durationMin: 60, performance: 4, detail: { values: { [renamed.metrics[0].id]: 3 } },
+          });
+          eq(SL.Store.metricUsage(type.id, renamed.metrics[0].id), 1, '指标占用统计正确');
+          eq(SL.Store.metricUsage(type.id, renamed.metrics[2].id), 0, '没填的指标占用为 0');
+          eq(SL.Store.removeCustomType(type.id).ok, false, '有记录时删除被拦截');
+          eq(SL.Store.removeCustomType(type.id, { force: true }).ok, true, 'force 才允许删除');
+          eq(SL.Store.getCustomType(type.id), null, '删除后查不到');
+
+          const second = SL.Store.addCustomType({
+            name: '攀岩', color: SL.Settings.COLORS[1], icon: SL.Settings.ICONS[1],
+            metrics: [{ name: '难度', unit: '级', type: 'text' }],
+          });
+          SL.Store.archiveCustomType(second.id, true);
+          eq(SL.Store.getCustomType(second.id).archived, true, '归档标记落库');
+          eq(SL.Store.read().customTypes.filter(function (item) { return !item.archived; }).length, 0, '归档后不在可用列表');
+        });
+      });
+
+      test('自定义记录：动态字段生成、读写、校验与保存', function () {
+        withStore({}, function () {
+          const type = SL.Store.addCustomType({
+            name: '羽毛球', color: SL.Settings.COLORS[0], icon: SL.Settings.ICONS[0],
+            metrics: [
+              { id: 'm_1', name: '局数', unit: '局', type: 'number' },
+              { id: 'm_2', name: '手感', type: 'select', options: ['顺', '一般', '差'] },
+              { id: 'm_3', name: '对手', type: 'text' },
+            ],
+          });
+          const form = customFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'custom', customTypeId: type.id, date: '2026-12-07', startTime: '19:30',
+              durationMin: 60, performance: 4,
+              detail: { values: { m_1: 3, m_2: '顺', m_3: '老王' } },
+            });
+            eq(form.querySelector('.chip[data-custom-type="' + type.id + '"]').getAttribute('aria-pressed'), 'true', '自定义类型选中');
+            eq(form.querySelectorAll('[data-custom-metric]').length, 3, '按指标生成 3 个字段');
+            eq(form.querySelector('[data-custom-metric="m_1"]').value, '3', '数字字段回填');
+            eq(form.querySelector('[data-custom-metric="m_2"]').value, '顺', 'select 字段回填');
+            eq(form.querySelector('[data-custom-metric="m_3"]').value, '老王', '文本字段回填');
+            const values = SL.Log.readForm(form);
+            eq(values.type, 'custom', '读回自定义类型');
+            eq(values.customTypeId, type.id, '读回 customTypeId');
+            eq(values.detail.values.m_1, 3, '读回数字');
+            eq(values.detail.values.m_2, '顺', '读回选项');
+            eq(values.detail.values.m_3, '老王', '读回文本');
+            eq(SL.Log.validate(values, { today: '2026-12-07' }).ok, true, '自定义表单可保存');
+
+            eq(SL.Log.validateCustom({
+              type: 'custom', customTypeId: type.id, detail: { values: { m_1: NaN } },
+            }), '「局数」要填数字', '非法数字被拦');
+            eq(SL.Log.validateCustom({
+              type: 'custom', customTypeId: type.id, detail: { values: { m_2: '不存在' } },
+            }), '「手感」的选项不在列表里', '非法选项被拦');
+
+            const saved = SL.Log.save(values);
+            eq(saved.type, 'custom', '保存自定义类型');
+            eq(saved.customTypeId, type.id, 'customTypeId 落库');
+            eq(saved.detail.values.m_1, 3, '自定义值落库');
+            eq(SL.Store.getSession(saved.id).detail.values.m_3, '老王', '重新读取仍在');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('设置表单：草稿校验与选项拆分', function () {
+        const base = {
+          name: '羽毛球', color: SL.Settings.COLORS[0], icon: SL.Settings.ICONS[0],
+          metrics: [{ id: 'm_1', name: '局数', unit: '局', type: 'number' }],
+        };
+        eq(SL.Settings.validateDraft(base).ok, true, '合法草稿');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, { name: '' })).ok, false, '名称必填');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, { color: '#000000' })).ok, false, '颜色必须在预设里');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, { metrics: [] })).ok, false, '至少要一个指标');
+        eq(SL.Settings.splitOptions('顺 / 一般/差').join('|'), '顺|一般|差', '斜杠拆选项并去空格');
+        eq(SL.Settings.splitOptions('顺，一般，差').join('|'), '顺|一般|差', '中文逗号也能拆');
+        eq(SL.Settings.validateDraft(Object.assign({}, base, {
+          metrics: [{ id: 'm_1', name: '手感', type: 'select', options: '顺' }],
+        })).ok, false, 'select 少于两个选项被拦');
       });
     });
   }

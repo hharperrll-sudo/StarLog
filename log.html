@@ -60,9 +60,10 @@
                   <button type="button" class="chip" data-type="swim" aria-pressed="false"><span data-icon="wave"></span>游泳</button>
                   <button type="button" class="chip" data-type="run" aria-pressed="false"><span data-icon="footprint"></span>跑步</button>
                   <button type="button" class="chip" data-type="yoga" aria-pressed="false" disabled><span data-icon="heart"></span>瑜伽<span class="chip__soon">即将支持</span></button>
-                  <button type="button" class="chip" data-type="custom" aria-pressed="false" disabled><span data-icon="sparkle"></span>自定义<span class="chip__soon">即将支持</span></button>
+                  <span class="log-type__custom" data-custom-types></span>
                 </div>
                 <p class="hint" data-type-hint>带 * 的必填；填完时长再往下加部位和动作。</p>
+                <p class="log-type__manage"><a class="link" href="settings.html#ct-manager">管理自定义运动 →</a></p>
               </div>
 
               <div class="log-grid">
@@ -244,6 +245,18 @@
                   <div class="cardio-stat"><span class="cardio-stat__label">平均速度</span><b data-summary="run-speed">—</b></div>
                 </div>
                 <span class="error" id="log-err-run" data-error-for="run" hidden></span>
+              </div>
+
+              <div class="log-custom" data-custom-section data-field="custom" tabindex="-1" hidden aria-describedby="log-err-custom">
+                <div class="cardio-head">
+                  <div>
+                    <h2 class="cardio-title">自定义细节 <span class="label__optional">可选</span></h2>
+                    <p class="hint" data-custom-hint>按你定的指标填，空着也行。</p>
+                  </div>
+                  <span class="log-custom__badge" data-custom-badge aria-hidden="true"></span>
+                </div>
+                <div class="log-grid" data-custom-fields></div>
+                <span class="error" id="log-err-custom" data-error-for="custom" hidden></span>
               </div>
 
               <div class="log-grid">

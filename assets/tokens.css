@@ -59,6 +59,7 @@
   --warn: #E8A03C;
   --warn-soft: rgba(232, 160, 60, .16);
   --danger: #E06868;
+  --danger-strong: #A8433F;
   --danger-soft: rgba(224, 104, 104, .16);
 
   /* ---------- 字号阶梯 1.25 ---------- */

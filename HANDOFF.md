@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–11 已实现并自测通过，等用户确认**。
+> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–12 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 11 完成：`SL.Log` 三个有氧分支（爬坡 / 游泳 / 跑步·爬山）+ 摘要卡 + `log.html` 有氧表单 + `app.css` 有氧样式 + D12 3 条用例；全站自测合计 **157 条用例 / 1578 条断言全绿**，记录页五种状态 × 三尺寸 `check_design` 0 问题。
-下一阶段是 **Phase 12 · 自定义运动类型**，开始前等用户发话。
+Phase 12 完成：设置页自定义运动类型管理（颜色 / 图标 / 1–8 个指标 / 归档 / 有记录时拒删）+ 记录页动态字段 + 首页频次与最近记录识别 + 运动页占位入口；全站自测合计 **160 条用例 / 1616 条断言全绿**。
+下一阶段是 **Phase 13 · 运动页框架**，开始前等用户发话。
 
 ## 已完成
 
@@ -21,7 +21,10 @@ Phase 11 完成：`SL.Log` 三个有氧分支（爬坡 / 游泳 / 跑步·爬山
 | 记录页骨架 `SL.Log` | `assets/page-log.js` + `assets/app.css` 第 25 节 | ✅ Phase 9 |
 | 力量编辑器（`SL.Log` 力量分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 25 节 | ✅ Phase 10 |
 | 有氧三类型（`SL.Log` 有氧分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 25 节 | ✅ Phase 11 |
-| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–11 |
+| 自定义类型管理（`SL.Settings`） | `assets/page-settings.js` + `settings.html` + `assets/app.css` 第 26 节 | ✅ Phase 12 |
+| 自定义记录（`SL.Log` custom 分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 27 节 | ✅ Phase 12 |
+| 运动页占位（`SL.Sport`） | `assets/page-sport.js` + `sport.html` | ✅ Phase 12 |
+| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–12 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
 | 图表演廊（11 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 / 7 / 8 |
@@ -120,7 +123,7 @@ Phase 11 完成：`SL.Log` 三个有氧分支（爬坡 / 游泳 / 跑步·爬山
 
 ## Phase 11 交付细节（Phase 12 起会扩展）
 
-- 入口仍是 `page-log.js`（`SL.Log`），版本 `0.4.0`；类型 chips 开放力量 / 爬坡 / 游泳 / 跑步四种，`yoga` / `custom` 仍标「即将支持」并禁用；`?type=incline|swim|run` 直接预选，`?type=yoga|custom` 走空态；未知 `type` 回退力量。
+- 入口仍是 `page-log.js`（`SL.Log`），Phase 11 版本 `0.4.0`；类型 chips 开放力量 / 爬坡 / 游泳 / 跑步四种，`yoga` 仍标「即将支持」并禁用（`custom` 在 Phase 12 接入）；`?type=incline|swim|run` 直接预选，`?type=yoga` 走空态；未知 `type` 回退力量。
 - 数据形状（与 tech-stack 4.5 一致，全部扁平）：
   - `incline { distance, avgGrade, avgSpeed }`，坡度是 0–100 的百分比，`distance` 为 km；
   - `swim { distance, poolLength, avgSwolf, stroke }`，`distance` 为 m，`poolLength` 10–100 整数（默认 25），`stroke` 取 `freestyle|breaststroke|backstroke|butterfly|medley`；
@@ -133,6 +136,17 @@ Phase 11 完成：`SL.Log` 三个有氧分支（爬坡 / 游泳 / 跑步·爬山
 - 样式：`app.css` 第 25 节 `.log-cardio` / `.cardio-head` / `.cardio-art` / `.cardio-icon` / `.unit-input` / `.cardio-summary` / `.cardio-stat` / `.log-pool` / `.log-strokes`；单位后缀用 `--muted` 保证对比度；`>=720px` 类型 chips 3 列，手机 2 列；390 有氧字段单列，摘要 3 列。
 - 验证：`sgcheck.html` **157 / 157 通过（1578 条断言）**，D12 3 条 —— 爬坡 408m 累计、跑步 9.4 → `6'23"/km` 与双向换算、保存细节；游泳 1500/50 = 30 趟、自定义 33m = 约 45 趟、泳姿 / 池长 / 坡度 / 速度边界；空有氧值无 `NaN`、配速填写摘要同步、整体校验把错误归到 `incline`。`check_design` 记录页 + incline/swim/run/yoga 五种状态 × 390/834/1440 **0 问题**；390/834/1440 review 通过。
 - 已知边界：`yoga` / `custom` 仍空态；当天页仍是 Phase 16 占位；真实浏览器「点击保存」仍无提交进仓库的自动化脚本，D12 覆盖逻辑 / DOM 往返 / Store 落库，类型切换与填值用临时 harness 验证后已删。
+
+## Phase 12 交付细节（Phase 13 起会扩展）
+
+- 设置页：`settings.html#ct-manager` + `assets/page-settings.js`（`SL.Settings`）。新建 / 编辑对话框含名称（1–20 字）、5 个预设颜色（`#EE8E78,#86BE6F,#5FBEDC,#9E85E6,#E887B0`）、8 个图标（sparkle / star / zap / heart / target / wave / dumbbell / mountain）、1–8 个指标；指标支持数字 / 单选 / 文字，单选选项用 ` / ` 或 `，` 分隔（2–8 个），可选单位。
+- 类型生命周期：`Store.addCustomType` / `updateCustomType` / `archiveCustomType` / `removeCustomType`；指标 id 创建后不变，已填过值的指标不能删（`metricUsage` 精确到 `detail.values` 的 key），有记录的类型只能归档或 force 删除。归档类型不出现在新建选择器，已有历史仍可打开。
+- 记录页：`SL.Log` 版本 `0.5.0`；`?type=custom&customTypeId=...` 预选；动态 chips 按 `customTypes` 顺序生成，动态字段按 metrics 顺序生成到 `[data-custom-fields]`；值存 `detail: { values: { <metricId>: value } }`，`customTypeId` 存在 session 根上；空值可保存；校验只校验已填值（非法数字 / 非法选项 / 文本 >100 字）。
+- 返回：新建 / 编辑自定义记录保存后回 `sport.html?type=custom&id=<customTypeId>`；从 `day.html` 打开仍优先回当天页。
+- 首页：`page-index.js` 已识别 `custom:<id>`，频次方块与最近记录显示自定义名称 / 颜色 / 图标；自定义类型只在当前区间有记录时出卡（Phase 8 的规则不变）。
+- 运动页：`sport.html` + `assets/page-sport.js` 先做占位（名字 / 指标数 / 记录入口）；有效类型显示「记一次」，缺失显示「去设置」，完整趋势留 Phase 13/15。
+- 验证：`sgcheck.html` **160 / 160 通过（1616 条断言）**，D13 3 条 —— 类型新建 / 改名 / 归档 / 占用 / 拒删 / force；自定义字段生成 / 回填 / 读写 / 校验 / 保存；`validateDraft` 名称 / 颜色 / 指标数 / select 选项 / 中文顿号拆分。设置页真实保存用临时页面点「新建类型」→填名→提交验证（类型落库、toast、列表刷新），未留产品文件。`check_design` 10 屏 × 390/834/1440 **0 问题**，设置页 / 记录页的点击区与删除色对比度两处修复已复核。
+- 已知边界：`custom` 类型当前没有色板之外的图片；运动页只是占位；当天页仍是 Phase 16 占位；真实「点击保存」仍无提交进仓库的自动化脚本，D13 覆盖纯逻辑 / 表单往返 / Store 落库。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
 
@@ -147,9 +161,9 @@ Phase 11 完成：`SL.Log` 三个有氧分支（爬坡 / 游泳 / 跑步·爬山
 
 ## 下一步
 
-1. **等待**：Phase 11 已完成；等用户发话再开 Phase 12（自定义运动类型）。
-2. Phase 12 要点：`customTypes` 定义 / 指标编辑 / 记录页接入 / 首页频次与最近记录识别；改 `store.js` 前先看 A 段的自定义类型 CRUD。
-3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11 / D12；不要把示例数据写进自测 fixture。
+1. **等待**：Phase 12 已完成；等用户发话再开 Phase 13（运动页框架）。
+2. Phase 13 要点：`sport.html` / `assets/page-sport.js` 的趋势墙、分布图与记录列表；按 `type` 与 `customTypeId` 分流；先看 tech-stack 4.5 与 `page-sport.js` 的占位约定。
+3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11 / D12 / D13；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务
 

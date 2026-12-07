@@ -27,10 +27,30 @@
             <span>设置</span>
           </p>
           <h1 class="page-head__title">设置</h1>
-          <p class="page-head__sub">目标、数据备份和自定义运动类型。都只影响这台设备上的数据。</p>
+          <p class="page-head__sub">先把自己常练的运动定义好，记录时就会多出对应的字段。都只影响这台设备上的数据。</p>
         </section>
 
-        <div class="grid grid--3">
+        <section id="ct-manager" class="card ct-manager" aria-labelledby="ct-title">
+          <div class="card__head ct-manager__head">
+            <h2 id="ct-title" class="card__title"><span data-icon="sparkle"></span>自定义运动</h2>
+            <span class="badge" data-ct-count>0 个</span>
+            <button class="btn btn--primary btn--sm" type="button" data-ct-add>
+              <span data-icon="plus"></span>新建类型
+            </button>
+          </div>
+          <p class="card__hint mt-2">名称、颜色、图标和指标都由你定。指标建好后会出现在记录页，填过的指标不能直接删。</p>
+          <div class="ct-list" data-ct-list></div>
+          <div class="empty ct-empty" data-ct-empty hidden>
+            <div class="empty__art" data-art="bread" data-size="sm"></div>
+            <p class="empty__title">还没有自定义运动</p>
+            <p class="empty__desc">比如羽毛球：记局数、手感和对手；攀岩：记线路难度和尝试次数。</p>
+            <p class="empty__action">
+              <button class="btn btn--primary btn--sm" type="button" data-ct-add>新建第一个</button>
+            </p>
+          </div>
+        </section>
+
+        <div class="grid grid--2 mt-5">
           <section class="card">
             <div class="card__head">
               <h2 class="card__title"><span data-icon="target"></span>训练目标</h2>
@@ -45,14 +65,6 @@
               <span class="badge">下一阶段</span>
             </div>
             <p class="card__hint mt-3">导出成一份 JSON，换设备、换浏览器都不会丢。</p>
-          </section>
-
-          <section class="card">
-            <div class="card__head">
-              <h2 class="card__title"><span data-icon="sparkle"></span>自定义运动</h2>
-              <span class="badge">下一阶段</span>
-            </div>
-            <p class="card__hint mt-3">羽毛球、攀岩、骑行——自己定义要记录哪些指标。</p>
           </section>
         </div>
 
@@ -71,6 +83,53 @@
   <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
+  <dialog id="ct-dialog" class="dialog ct-dialog" aria-labelledby="ct-dialog-title">
+    <form id="ct-form" class="ct-form" novalidate>
+      <div class="dialog__head">
+        <h2 id="ct-dialog-title" class="dialog__title" data-ct-dialog-title>新建运动类型</h2>
+        <button class="icon-btn" type="button" data-ct-close aria-label="关闭">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+      <div class="dialog__body">
+        <input type="hidden" data-ct-id>
+        <label class="field">
+          <span class="label">名称 <span class="label__req">*</span></span>
+          <input class="input" type="text" data-ct-name maxlength="20" placeholder="例如：羽毛球" autocomplete="off" required>
+          <span class="hint">1–20 个字，记录页会用它当类型名。</span>
+        </label>
+
+        <fieldset class="field ct-fieldset">
+          <legend class="label">颜色 <span class="label__req">*</span></legend>
+          <div class="ct-colors" data-ct-colors role="group" aria-label="选择颜色"></div>
+        </fieldset>
+
+        <fieldset class="field ct-fieldset">
+          <legend class="label">图标 <span class="label__req">*</span></legend>
+          <div class="ct-icons" data-ct-icons role="group" aria-label="选择图标"></div>
+        </fieldset>
+
+        <fieldset class="field ct-fieldset">
+          <legend class="label">指标 <span class="label__req">*</span></legend>
+          <p class="hint">1–8 个，记录页会按这里的顺序生成字段。指标建好后 id 不再变。</p>
+          <div class="ct-metrics" data-ct-metrics></div>
+          <button class="btn btn--ghost btn--sm mt-3" type="button" data-ct-add-metric>
+            <span data-icon="plus"></span>加一个指标
+          </button>
+        </fieldset>
+
+        <p class="field__error" data-ct-error role="alert" hidden></p>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-ct-close>取消</button>
+        <button class="btn btn--primary" type="submit">保存类型</button>
+      </div>
+    </form>
+  </dialog>
+
+
+  <script defer src="assets/store.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/page-settings.js"></script>
 </body>
 </html>
