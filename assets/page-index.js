@@ -287,15 +287,22 @@
     const pct = Math.min(100, goal ? (count / goal) * 100 : 0);
     const streak = model.streakWeeks;
 
-    let foot;
+    let footTitle;
+    let footSub;
     if (!count) {
-      foot = '本周还没有记录。第一次训练，就会点亮第一颗星。';
+      footTitle = '本周还没有记录';
+      footSub = '第一次训练，就会点亮第一颗星。';
     } else if (count >= goal) {
-      foot = count === goal ? '本周的星，全亮了。' : '本周的星，全亮了，还多练了 ' + (count - goal) + ' 次。';
-      if (model.weekMinutes > 0) foot += '共 ' + model.weekMinutes + ' 分钟。';
+      footTitle = '本周的星，全亮了';
+      const extra = count - goal;
+      const bits = [];
+      if (extra > 0) bits.push('还多练了 ' + extra + ' 次');
+      if (model.weekMinutes > 0) bits.push('共 ' + model.weekMinutes + ' 分钟');
+      footSub = bits.length ? bits.join(' · ') : '目标达成，保持这个节奏。';
     } else {
       const left = SL.Stats.diffDays(model.today, model.weekEnd);
-      foot = '还差 ' + (goal - count) + ' 次' + (left > 0 ? '，还有 ' + left + ' 天。' : '。今天是本周最后一天。');
+      footTitle = '还差 ' + (goal - count) + ' 次';
+      footSub = left > 0 ? '本周还有 ' + left + ' 天' : '今天是本周最后一天';
     }
 
     const faces = [];
@@ -330,7 +337,7 @@
       '<ol class="week__stars" aria-label="本周训练 ' + model.trainedDays + ' 天，共 7 天">' + faces.join('') + '</ol>' +
       '<div class="week__foot">' +
         '<span class="week__art" aria-hidden="true">' + SL.UI.art('dreamcatcher', { size: 'sm' }) + '</span>' +
-        '<p class="week__foot-copy card__hint">' + esc(foot) + '</p>' +
+        '<div class="week__foot-copy"><p class="week__foot-title">' + esc(footTitle) + '</p><p class="week__foot-sub">' + esc(footSub) + '</p></div>' +
       '</div>';
 
     SL.UI.hydrateArt(card);

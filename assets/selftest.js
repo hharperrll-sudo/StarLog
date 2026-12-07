@@ -782,7 +782,7 @@
       test('未知字段保留，不静默丢弃', function () {
         const doc = S.normalize({ sessions: [sampleSession({ feel: '很顺', mood: 5 })], futureFlag: 'x' });
         eq(doc.sessions[0].feel, '很顺', 'session 上的未知字段要留着');
-        eq(doc.sessions[0].mood, 5, 'session 上的未知数字字段要留着');
+        eq(doc.sessions[0].mood, 5, 'session 上的心情字段要留着');
         eq(doc.futureFlag, 'x', '文档上的未知字段要留着');
       });
 

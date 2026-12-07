@@ -281,14 +281,28 @@
   const MISSING = Object.create(null);
 
   /* img 加载失败 / 文件不存在时换成占位。
-     `loading="lazy"` 的图在屏幕外根本不会发请求，也就等不到 error，
-     所以另外用一次主动预载（不带 lazy）探一下，屏幕外也能立刻换成占位。 */
+     lazy 图在屏幕外不会发请求，此时 complete/naturalWidth 不能当作缺图证据；
+     等它进入视口后真实加载失败，error 事件会负责换占位。 */
   function hydrateArt(root) {
     qa('.art[data-art]', root || document).forEach((img) => {
       if (!(img instanceof HTMLImageElement)) return;
       const key = img.getAttribute('data-art');
-      img.addEventListener('error', () => swapPending(img), { once: true });
-      if (MISSING[key] || (img.complete && img.naturalWidth === 0)) {
+      let retried = false;
+      img.addEventListener('error', () => {
+        /* 本地文件/网络偶发一次失败时，先重试一次再认缺图，避免把可用的图换成占位。 */
+        if (!retried && img.isConnected) {
+          retried = true;
+          const src = img.getAttribute('src');
+          if (src) {
+            setTimeout(() => {
+              if (img.isConnected) img.src = src + (src.indexOf('?') >= 0 ? '&' : '?') + 'retry=1';
+            }, 350);
+            return;
+          }
+        }
+        swapPending(img);
+      });
+      if (MISSING[key] || (img.loading !== 'lazy' && img.complete && img.naturalWidth === 0)) {
         swapPending(img);
       }
     });
@@ -595,6 +609,19 @@
     mount();
   }
 
+  const MOODS = [
+    { value: 1, emoji: '😞', label: '低落' },
+    { value: 2, emoji: '😕', label: '有点累' },
+    { value: 3, emoji: '😐', label: '一般' },
+    { value: 4, emoji: '🙂', label: '不错' },
+    { value: 5, emoji: '😄', label: '超好' },
+  ];
+
+  function moodEmoji(value) {
+    const mood = MOODS[Math.round(Number(value)) - 1];
+    return mood ? mood.emoji : '';
+  }
+
   SL.UI = {
     version: VERSION,
     q,
@@ -617,6 +644,8 @@
     weatherLabel,
     fetchWeather,
     todayYmd,
+    MOODS,
+    moodEmoji,
     ymd,
     parseYmd,
     todayLabel,

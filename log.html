@@ -36,7 +36,6 @@
             <div class="log-tip__head">
               <p class="log-tip__eyebrow">记录小贴士</p>
               <h2 class="log-tip__title" id="log-tip-title">今天练点什么？</h2>
-              <p class="log-tip__lead">先记整体，细节按需补；空着也不会出错。</p>
             </div>
             <ul class="log-tip__list">
               <li><span data-icon="calendar"></span><span class="log-tip__copy"><b>日期默认今天</b><span>也能补记以前</span></span></li>
@@ -421,28 +420,46 @@
               <fieldset class="field log-perf">
                 <legend class="label">这次表现 <span class="label__req">*</span></legend>
                 <div class="perf" data-field="performance" data-value="3" role="radiogroup" aria-label="这次表现，1 到 5 星" aria-describedby="log-err-performance">
-                  <button type="button" class="perf-btn" data-perf="1" role="radio" aria-checked="false" aria-label="1 星，差" tabindex="-1"><span class="star" data-icon="star"></span></button>
-                  <button type="button" class="perf-btn" data-perf="2" role="radio" aria-checked="false" aria-label="2 星，一般" tabindex="-1"><span class="star" data-icon="star"></span></button>
-                  <button type="button" class="perf-btn is-on" data-perf="3" role="radio" aria-checked="true" aria-label="3 星，还行" tabindex="0"><span class="star" data-icon="star"></span></button>
-                  <button type="button" class="perf-btn" data-perf="4" role="radio" aria-checked="false" aria-label="4 星，很好" tabindex="-1"><span class="star" data-icon="star"></span></button>
-                  <button type="button" class="perf-btn" data-perf="5" role="radio" aria-checked="false" aria-label="5 星，爆棚" tabindex="-1"><span class="star" data-icon="star"></span></button>
+                  <button type="button" class="perf-btn" data-perf="1" role="radio" aria-checked="false" aria-label="1 星，差" tabindex="-1"><span class="perf-face" data-perf-face="1"></span></button>
+                  <button type="button" class="perf-btn" data-perf="2" role="radio" aria-checked="false" aria-label="2 星，一般" tabindex="-1"><span class="perf-face" data-perf-face="2"></span></button>
+                  <button type="button" class="perf-btn is-on" data-perf="3" role="radio" aria-checked="true" aria-label="3 星，还行" tabindex="0"><span class="perf-face" data-perf-face="3"></span></button>
+                  <button type="button" class="perf-btn" data-perf="4" role="radio" aria-checked="false" aria-label="4 星，很好" tabindex="-1"><span class="perf-face" data-perf-face="4"></span></button>
+                  <button type="button" class="perf-btn" data-perf="5" role="radio" aria-checked="false" aria-label="5 星，爆棚" tabindex="-1"><span class="perf-face" data-perf-face="5"></span></button>
                   <span class="perf__word" data-perf-label>还行</span>
                 </div>
                 <span class="hint">点星星，或聚焦后按方向键选。1 星是「差」，5 星是「爆棚」。</span>
                 <span class="error" id="log-err-performance" data-error-for="performance" hidden></span>
               </fieldset>
 
-              <div class="field log-note-field">
-                <label class="label" for="log-note">备注 <span class="label__optional">可选</span></label>
-                <div class="log-note-row">
-                  <div class="log-note-main">
-                    <textarea class="textarea" id="log-note" name="note" rows="3" maxlength="2000" placeholder="今天状态、动作调整、想记住的事…" data-field="note" aria-describedby="log-err-note"></textarea>
-                    <span class="hint">最多 2000 字。</span>
-                    <span class="error" id="log-err-note" data-error-for="note" hidden></span>
+
+              <fieldset class="field log-mood">
+                <legend class="label">今日心情 <span class="label__optional">可选</span></legend>
+                <div class="mood" data-field="mood" data-value="" role="radiogroup" aria-label="今日心情">
+                  <button type="button" class="mood-btn" data-mood="1" role="radio" aria-checked="false" aria-label="心情 1，低落" tabindex="0"><span class="mood__emoji">😞</span><span class="mood__word">低落</span></button>
+                  <button type="button" class="mood-btn" data-mood="2" role="radio" aria-checked="false" aria-label="心情 2，有点累" tabindex="-1"><span class="mood__emoji">😕</span><span class="mood__word">有点累</span></button>
+                  <button type="button" class="mood-btn" data-mood="3" role="radio" aria-checked="false" aria-label="心情 3，一般" tabindex="-1"><span class="mood__emoji">😐</span><span class="mood__word">一般</span></button>
+                  <button type="button" class="mood-btn" data-mood="4" role="radio" aria-checked="false" aria-label="心情 4，不错" tabindex="-1"><span class="mood__emoji">🙂</span><span class="mood__word">不错</span></button>
+                  <button type="button" class="mood-btn" data-mood="5" role="radio" aria-checked="false" aria-label="心情 5，超好" tabindex="-1"><span class="mood__emoji">😄</span><span class="mood__word">超好</span></button>
+                </div>
+                <span class="hint">按今天的状态选一个，不选也可以。</span>
+              </fieldset>
+
+              <div class="field log-note-field" data-note>
+                <div class="log-note-shell" data-note-shell>
+                  <button class="log-note-toggle" type="button" data-note-toggle aria-expanded="false" aria-controls="log-note-panel" aria-label="展开备注">
+                    <span class="log-note-toggle__art" data-art="ui-mail" data-size="md" aria-hidden="true"></span>
+                  </button>
+                  <div class="log-note-invite" data-note-invite>
+                    <p class="log-note-invite__title">在想什么呢？</p>
+                    <p class="log-note-invite__hint">点一下信箱，把现在的想法写下来</p>
                   </div>
-                  <div class="log-note-art" aria-hidden="true">
-                    <span data-art="ui-mail" data-size="md"></span>
-                    <span class="log-note-art__caption">写下来，寄给未来</span>
+                  <div class="log-note-panel" id="log-note-panel" data-note-panel aria-hidden="true">
+                    <label class="label" for="log-note">备注 <span class="label__optional">可选</span></label>
+                    <div class="log-note-main">
+                      <textarea class="textarea" id="log-note" name="note" rows="3" maxlength="2000" placeholder="今天状态、动作调整、想记住的事…" data-field="note" aria-describedby="log-err-note"></textarea>
+                      <span class="hint">最多 2000 字。</span>
+                      <span class="error" id="log-err-note" data-error-for="note" hidden></span>
+                    </div>
                   </div>
                 </div>
               </div>

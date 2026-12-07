@@ -16,7 +16,7 @@
   const FIELD_ORDER = [
     'type', 'date', 'endTime', 'durationMin', 'calories', 'location',
     'strength', 'incline', 'swim', 'run', 'yoga', 'activity', 'custom',
-    'avgHr', 'maxHr', 'performance', 'note',
+    'avgHr', 'maxHr', 'performance', 'mood', 'note',
   ];
   const KNOWN_TYPES = CATALOG
     ? CATALOG.types()
@@ -94,6 +94,65 @@
     if (isFinite(raw) && raw >= 1 && raw <= 5) return Math.round(raw);
     const checked = q('.perf-btn[aria-checked="true"]', group);
     return checked ? Number(checked.getAttribute('data-perf')) || 0 : 0;
+  }
+
+  function moodValue(form) {
+    const group = q('[data-field="mood"]', form);
+    if (!group) return null;
+    const raw = Number(group.getAttribute('data-value'));
+    return isFinite(raw) && raw >= 1 && raw <= 5 ? Math.round(raw) : null;
+  }
+
+  function setMood(form, value) {
+    const group = q('[data-field="mood"]', form);
+    if (!group) return;
+    let next = Math.round(Number(value));
+    if (!isFinite(next) || next < 1 || next > 5) next = null;
+    group.setAttribute('data-value', next == null ? '' : String(next));
+    qa('.mood-btn', group).forEach(function (button, index) {
+      const on = next != null && Number(button.getAttribute('data-mood')) === next;
+      button.setAttribute('aria-checked', on ? 'true' : 'false');
+      button.classList.toggle('is-on', on);
+      button.tabIndex = on || (next == null && index === 0) ? 0 : -1;
+    });
+  }
+
+  /* 五颗表现星：1 难过 → 5 超开心，表情直接画在星形里 */
+  function perfFace(level) {
+    const lv = Math.max(1, Math.min(5, Math.round(Number(level) || 3)));
+    const eyes = lv === 5
+      ? '<path class="perf-ink" d="M12.4 17q1.8-2 3.6 0M20 17q1.8-2 3.6 0" stroke-width="1.5" fill="none"/>'
+      : '<circle class="perf-ink" cx="14.2" cy="16.8" r="1.45"/><circle class="perf-ink" cx="21.8" cy="16.8" r="1.45"/>';
+    const brows = lv <= 2
+      ? '<path class="perf-ink" d="M12.1 14.1l3.2 1.1M23.9 14.1l-3.2 1.1" stroke-width="1.2" fill="none"/>'
+      : '';
+    const mouths = [
+      '',
+      'M14.4 23.7q3.6-3.2 7.2 0',
+      'M14.6 23.1q3.4-1.7 6.8 0',
+      'M14.8 22.6h6.4',
+      'M14.4 21.9q3.6 3 7.2 0',
+      'M13.8 21.2q4.2 5 8.4 0',
+    ];
+    const tear = lv === 1
+      ? '<path class="perf-ink" d="M24.8 18.3c.8 1.3 1 2 0 2.7-.9-.7-.8-1.4 0-2.7z"/>'
+      : '';
+    const blush = lv >= 4
+      ? '<ellipse class="perf-blush" cx="11.4" cy="20.7" rx="1.8" ry="1.1"/><ellipse class="perf-blush" cx="24.6" cy="20.7" rx="1.8" ry="1.1"/>'
+      : '';
+    return '<svg class="perf-face-svg" viewBox="0 0 36 36" aria-hidden="true" focusable="false">' +
+      '<path class="perf-star" d="M18 2.8l4.9 10 11 1.6-8 7.8 1.9 11L18 27.9 8.2 33.2l2-11L2.1 14.4l11-1.6z"/>' +
+      eyes + brows +
+      '<path class="perf-mouth" d="' + mouths[lv] + '" stroke-width="1.7" fill="none"/>' +
+      tear + blush +
+    '</svg>';
+  }
+
+  function renderPerfFaces(form) {
+    qa('.perf-btn[data-perf]', form).forEach(function (button) {
+      const host = q('[data-perf-face]', button);
+      if (host) host.innerHTML = perfFace(button.getAttribute('data-perf'));
+    });
   }
 
   /* ---------- 1. 力量细节的纯函数 ---------- */
@@ -638,7 +697,7 @@
       button.className = 'chip equip-chip';
       button.setAttribute('data-equip', item.id);
       button.setAttribute('aria-pressed', 'false');
-      const art = item.art && SL.UI && SL.UI.art ? SL.UI.art(item.art, { size: 'sm' }) : '';
+      const art = item.art && SL.UI && SL.UI.art ? SL.UI.art(item.art, { size: 'sm', eager: true }) : '';
       button.innerHTML = (art ? '<span class="equip-chip__art" aria-hidden="true">' + art + '</span>' : '') +
         '<span>' + escText(item.label) + '</span>';
       host.appendChild(button);
@@ -1438,6 +1497,7 @@
       avgHr: numberOf(form, 'avgHr'),
       maxHr: numberOf(form, 'maxHr'),
       performance: perfValue(form),
+      mood: moodValue(form),
       note: valueOf(form, 'note'),
       weather: readWeather(form),
       art: form.__artKey || '',
@@ -1532,6 +1592,31 @@
     }
   }
 
+  function setNoteOpen(form, open, focus) {
+    if (!form) return;
+    const shell = q('[data-note-shell]', form);
+    const toggle = q('[data-note-toggle]', form);
+    const panel = q('[data-note-panel]', form);
+    const note = q('#log-note', form);
+    const isOpen = !!open;
+    if (shell) shell.classList.toggle('is-open', isOpen);
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      toggle.setAttribute('aria-label', isOpen ? '收起备注' : '展开备注');
+      toggle.setAttribute('title', isOpen ? '点击收起备注' : '点击写备注');
+    }
+    if (panel) {
+      panel.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+      if ('inert' in panel) panel.inert = !isOpen;
+    }
+    if (note) note.tabIndex = isOpen ? 0 : -1;
+    if (isOpen && focus && note) {
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { note.focus({ preventScroll: true }); } catch (err) { note.focus(); }
+      window.setTimeout(function () { note.focus(); }, reduce ? 0 : 500);
+    }
+  }
+
   function fillForm(form, obj) {
     const source = obj || {};
     const type = source.type || 'strength';
@@ -1550,7 +1635,9 @@
     setInput(form, 'avgHr', source.avgHr);
     setInput(form, 'maxHr', source.maxHr);
     setInput(form, 'note', source.note || '');
+    setNoteOpen(form, !!(source.note && String(source.note).trim()), false);
     setPerformance(form, source.performance == null ? 3 : source.performance);
+    setMood(form, source.mood);
     if (type === 'strength') {
       fillStrength(form, source.detail);
     } else if (type === 'custom') {
@@ -1669,6 +1756,7 @@
       avgHr: values.avgHr,
       maxHr: values.maxHr,
       performance: values.performance,
+      mood: values.mood == null ? null : values.mood,
       note: values.note,
       weather: values.weather || null,
     };
@@ -1933,6 +2021,16 @@
 
     form.addEventListener('click', function (event) {
       const closest = event.target.closest ? event.target.closest.bind(event.target) : function () { return null; };
+
+      const noteToggle = closest('[data-note-toggle]');
+      if (noteToggle && form.contains(noteToggle)) {
+        event.preventDefault();
+        const shell = q('[data-note-shell]', form);
+        const open = !(shell && shell.classList.contains('is-open'));
+        setNoteOpen(form, open, open);
+        return;
+      }
+
       const part = closest('[data-part]');
       if (part && form.contains(part)) {
         setPart(form, part.getAttribute('data-part'), part.getAttribute('aria-pressed') !== 'true');
@@ -2055,6 +2153,15 @@
         return;
       }
 
+      const moodBtn = closest('[data-mood]');
+      if (moodBtn && form.contains(moodBtn)) {
+        event.preventDefault();
+        const next = Number(moodBtn.getAttribute('data-mood'));
+        /* 心情是可选字段：再点一次已选中的表情可以取消。 */
+        setMood(form, moodValue(form) === next ? null : next);
+        return;
+      }
+
       const star = closest('[data-perf]');
       if (star && form.contains(star)) {
         setPerformance(form, star.getAttribute('data-perf'));
@@ -2069,21 +2176,39 @@
     });
 
     form.addEventListener('keydown', function (event) {
-      const group = q('[data-field="performance"]', form);
-      if (!group || !event.target.closest || !event.target.closest('.perf-btn')) return;
-      const buttons = qa('.perf-btn', group);
-      const index = buttons.indexOf(event.target);
-      if (index < 0) return;
-      let next = null;
-      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % buttons.length;
-      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
-      else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = buttons.length - 1;
-      if (next == null) return;
-      event.preventDefault();
-      setPerformance(form, buttons[next].getAttribute('data-perf'));
-      buttons[next].focus();
-      clearFieldError(form, 'performance');
+      if (!event.target.closest) return;
+      const perfGroup = q('[data-field="performance"]', form);
+      if (perfGroup && event.target.closest('.perf-btn')) {
+        const buttons = qa('.perf-btn', perfGroup);
+        const index = buttons.indexOf(event.target);
+        if (index < 0) return;
+        let next = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % buttons.length;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = buttons.length - 1;
+        if (next == null) return;
+        event.preventDefault();
+        setPerformance(form, buttons[next].getAttribute('data-perf'));
+        buttons[next].focus();
+        clearFieldError(form, 'performance');
+        return;
+      }
+      const moodGroup = q('[data-field="mood"]', form);
+      if (moodGroup && event.target.closest('.mood-btn')) {
+        const buttons = qa('.mood-btn', moodGroup);
+        const index = buttons.indexOf(event.target);
+        if (index < 0) return;
+        let next = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % buttons.length;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = buttons.length - 1;
+        if (next == null) return;
+        event.preventDefault();
+        setMood(form, buttons[next].getAttribute('data-mood'));
+        buttons[next].focus();
+      }
     });
   }
 
@@ -2150,8 +2275,10 @@
       endTime: nowTime(),
       durationMin: 45,
       performance: 3,
+      mood: null,
     };
     renderEquipment(form);
+    renderPerfFaces(form);
     fillForm(form, values);
     recentPlaces(form);
     fillExerciseNames(form);
@@ -2220,6 +2347,8 @@
     validate: validate,
     save: save,
     setPerformance: setPerformance,
+    setMood: setMood,
+    moodValue: moodValue,
     PERF_WORDS: PERF_WORDS,
     init: init,
   };

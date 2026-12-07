@@ -78,5 +78,5 @@
 
 | key | 文件 | 用途 |
 | --- | --- | --- |
-| ui-mail | `ui-mail.png` | 记录页备注旁「写下来，寄给未来」 |
+| ui-mail | `ui-mail.png` | 记录页备注折叠态，点击展开输入框 |
 | ui-phone | `ui-phone.png` | 当天页无记录空状态「等你来电」 |

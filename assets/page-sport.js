@@ -530,6 +530,7 @@
     if (finite(session.calories) !== null) push('热量', fmt().kcal ? fmt().kcal(session.calories) : Math.round(session.calories) + ' kcal');
     if (finite(session.avgHr) !== null) push('平均心率', fmt().hr ? fmt().hr(session.avgHr) : Math.round(session.avgHr) + ' bpm');
     if (finite(session.maxHr) !== null) push('最大心率', fmt().hr ? fmt().hr(session.maxHr) : Math.round(session.maxHr) + ' bpm');
+    if (finite(session.mood) !== null && SL.UI && SL.UI.moodEmoji) push('心情', SL.UI.moodEmoji(session.mood));
     if (finite(session.performance) !== null) push('表现', fmt().num(session.performance, 1) + ' / 5');
     return rows;
   }

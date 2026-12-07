@@ -193,6 +193,7 @@
       });
     }
     if (session.location) rows.push(row('地点', session.location));
+    if (isNum(session.mood) && SL.UI && SL.UI.moodEmoji) rows.push(row('心情', SL.UI.moodEmoji(session.mood)));
     if (isNum(session.calories)) rows.push(row('消耗', fmt().kcal(session.calories)));
     if (isNum(session.avgHr)) rows.push(row('平均心率', fmt().hr(session.avgHr)));
     if (isNum(session.maxHr)) rows.push(row('最大心率', fmt().hr(session.maxHr)));

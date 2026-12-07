@@ -342,6 +342,7 @@
     out.maxHr = hrOrNull(raw.maxHr);
     /* 缺失的表现星按中间值 3 补：0 会把平均表现拖成假的「很差」（Phase 3 用得到） */
     out.performance = intIn(raw.performance, 1, 5, 3);
+    out.mood = intIn(raw.mood, 1, 5, null);
     out.weather = normalizeWeather(raw.weather);
     out.note = str(raw.note).slice(0, MAX_NOTE);
     out.location = str(raw.location).replace(/\s+/g, ' ').trim().slice(0, MAX_LOCATION);
