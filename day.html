@@ -20,26 +20,58 @@
       <header id="sl-topbar" class="topbar"></header>
 
       <main id="main" class="main">
-        <section class="page-head">
-          <p class="page-head__eyebrow">
-            <span class="eyebrow-brand">星练</span>
-            <span class="eyebrow-dot">·</span>
-            <span>当天</span>
-          </p>
-          <h1 class="page-head__title">这一天的训练</h1>
-          <p class="page-head__sub">从看板的月历点进某一天，就能看到当天的全部记录。</p>
+        <section class="page-head day-head">
+          <div class="day-head__main">
+            <p class="page-head__eyebrow">
+              <span class="eyebrow-brand">星练</span>
+              <span class="eyebrow-dot">·</span>
+              <span>当天</span>
+            </p>
+            <h1 class="page-head__title" data-day-title>今天</h1>
+            <p class="page-head__sub" data-day-sub>这一天练了什么，都在这里。</p>
+          </div>
+          <div class="page-head__actions day-nav">
+            <a class="btn btn--ghost btn--sm" data-day-prev href="#" aria-label="前一天">
+              <span data-icon="chevron-left"></span>前一天
+            </a>
+            <button class="btn btn--ghost btn--sm" type="button" data-day-today>回今天</button>
+            <a class="btn btn--ghost btn--sm" data-day-next href="#" aria-label="后一天">
+              后一天<span data-icon="chevron-right"></span>
+            </a>
+            <a class="btn btn--primary btn--sm" data-day-add href="log.html">
+              <span data-icon="plus"></span>补记一条
+            </a>
+          </div>
         </section>
 
-        <section class="card">
-          <div class="card__head">
-            <h2 class="card__title"><span data-icon="calendar"></span>当天记录</h2>
-            <span class="badge">下一阶段接入</span>
+        <section class="day-stats" data-day-stats hidden>
+          <div class="day-stat">
+            <p class="day-stat__label">记录</p>
+            <p class="day-stat__value"><span data-day-count>0</span><small>次</small></p>
           </div>
+          <div class="day-stat">
+            <p class="day-stat__label">总时长</p>
+            <p class="day-stat__value"><span data-day-minutes>0</span><small>分钟</small></p>
+          </div>
+          <div class="day-stat">
+            <p class="day-stat__label">消耗</p>
+            <p class="day-stat__value"><span data-day-calories>0</span><small>kcal</small></p>
+          </div>
+        </section>
+
+        <section class="day-records" data-day-records aria-live="polite"></section>
+
+        <section class="card day-empty" data-day-empty hidden>
           <div class="empty">
             <div class="empty__art" data-art="hug" data-size="md"></div>
-            <p class="empty__title">这一天还没有记录</p>
+            <p class="empty__title" data-day-empty-title>这一天还没有记录</p>
             <p class="empty__desc">练完补一条，就不会漏掉任何一天。</p>
-            <p class="empty__action"><a class="btn btn--ghost btn--sm" href="index.html">回看板</a></p>
+            <p class="empty__action">
+              <a class="btn btn--primary btn--sm" data-day-add-empty href="log.html">
+                <span data-icon="plus"></span>补记一条
+              </a>
+              <a class="btn btn--ghost btn--sm" href="index.html">回看板</a>
+            </p>
           </div>
         </section>
       </main>
@@ -50,6 +82,28 @@
   <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
+  <dialog id="day-delete-dialog" class="dialog" aria-labelledby="day-delete-title">
+    <form method="dialog">
+      <div class="dialog__head">
+        <h2 id="day-delete-title" class="dialog__title">删除这条记录？</h2>
+        <button class="icon-btn" type="button" data-day-delete-cancel aria-label="关闭">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+      <div class="dialog__body">
+        <p class="dialog__sub" data-day-delete-desc>删除后不能恢复，当天的统计会马上更新。</p>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-day-delete-cancel>算了</button>
+        <button class="btn btn--danger" type="button" data-day-delete-confirm>确认删除</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/stats.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/seed.js"></script>
+  <script defer src="assets/page-day.js"></script>
 </body>
 </html>

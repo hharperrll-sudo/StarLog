@@ -51,22 +51,79 @@
         </section>
 
         <div class="grid grid--2 mt-5">
-          <section class="card">
+          <section class="card settings-goals">
             <div class="card__head">
               <h2 class="card__title"><span data-icon="target"></span>训练目标</h2>
-              <span class="badge">下一阶段</span>
+              <span class="badge" data-goals-badge>每周</span>
             </div>
-            <p class="card__hint mt-3">每周练几次、练多久，决定本周的星星怎么亮。</p>
+            <p class="card__hint mt-2">目标只影响看板的进度提示，不会改已有记录。</p>
+            <form class="settings-form" data-goals-form novalidate>
+              <label class="field">
+                <span class="label">每周练几次</span>
+                <span class="settings-input">
+                  <input class="input" type="number" inputmode="numeric" min="1" max="14" step="1" data-goal-count>
+                  <span class="settings-input__unit">次 / 周</span>
+                </span>
+              </label>
+              <label class="field">
+                <span class="label">每周练多久</span>
+                <span class="settings-input">
+                  <input class="input" type="number" inputmode="numeric" min="0" max="10080" step="10" data-goal-minutes>
+                  <span class="settings-input__unit">分钟 / 周</span>
+                </span>
+              </label>
+              <label class="field">
+                <span class="label">一周从哪天开始</span>
+                <select class="input" data-goal-week-start>
+                  <option value="1">周一</option>
+                  <option value="0">周日</option>
+                </select>
+              </label>
+              <p class="field__error" data-goals-error role="alert" hidden></p>
+              <div class="settings-form__foot">
+                <button class="btn btn--primary btn--sm" type="submit">保存目标</button>
+                <span class="hint" data-goals-hint></span>
+              </div>
+            </form>
           </section>
 
-          <section class="card">
+          <section class="card settings-backup" id="backup">
             <div class="card__head">
               <h2 class="card__title"><span data-icon="download"></span>数据与备份</h2>
-              <span class="badge">下一阶段</span>
+              <span class="badge" data-backup-badge>JSON</span>
             </div>
-            <p class="card__hint mt-3">导出成一份 JSON，换设备、换浏览器都不会丢。</p>
+            <p class="card__hint mt-2">导出成一份 JSON；换设备、换浏览器前先备份。</p>
+            <div class="settings-backup__status">
+              <p class="settings-status" data-backup-status>还没有备份过。</p>
+              <p class="hint settings-reminder" data-backup-reminder hidden></p>
+            </div>
+            <div class="settings-actions">
+              <button class="btn btn--primary btn--sm" type="button" data-backup-export>
+                <span data-icon="download"></span>导出备份
+              </button>
+              <button class="btn btn--ghost btn--sm" type="button" data-backup-import>
+                <span data-icon="upload"></span>导入备份
+              </button>
+              <input type="file" accept=".json,application/json" data-backup-file hidden>
+            </div>
+            <div class="settings-meta">
+              <span class="settings-meta__counts">
+                <span data-backup-count>0 条记录</span>
+                <span class="settings-meta__dot">·</span>
+                <span data-demo-count>0 条示例</span>
+              </span>
+              <button class="text-btn" type="button" data-backup-demo>清除示例记录</button>
+            </div>
           </section>
         </div>
+
+        <section class="card settings-danger mt-5">
+          <div>
+            <h2 class="card__title"><span data-icon="trash"></span>清空全部数据</h2>
+            <p class="card__hint mt-3">记录、自定义运动和设置都会删掉，只留一个空文档。清空前先导出备份；这一步不能撤销。</p>
+          </div>
+          <button class="btn btn--danger btn--sm" type="button" data-backup-clear>清空全部数据</button>
+        </section>
 
         <section class="card card--art mt-5">
           <div>
@@ -128,8 +185,52 @@
   </dialog>
 
 
+
+  <dialog id="backup-dialog" class="dialog backup-dialog" aria-labelledby="backup-dialog-title">
+    <div class="dialog__head">
+      <h2 id="backup-dialog-title" class="dialog__title" data-backup-title>导入备份</h2>
+      <button class="icon-btn" type="button" data-backup-cancel aria-label="关闭">
+        <span data-icon="close"></span>
+      </button>
+    </div>
+    <div class="dialog__body">
+      <div class="backup-summary" data-backup-summary></div>
+      <p class="hint" data-backup-note>先看清楚再选：合并会按 id 去重，替换会覆盖这台设备上的全部记录。</p>
+      <p class="field__error" data-backup-error role="alert" hidden></p>
+    </div>
+    <div class="dialog__foot">
+      <button class="btn btn--ghost" type="button" data-backup-cancel>取消</button>
+      <button class="btn btn--ghost" type="button" data-backup-merge>合并导入</button>
+      <button class="btn btn--danger" type="button" data-backup-replace>替换全部</button>
+    </div>
+  </dialog>
+
+  <dialog id="clear-dialog" class="dialog clear-dialog" aria-labelledby="clear-dialog-title">
+    <form data-clear-form novalidate>
+      <div class="dialog__head">
+        <h2 id="clear-dialog-title" class="dialog__title">清空全部数据？</h2>
+        <button class="icon-btn" type="button" data-clear-cancel aria-label="关闭">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+      <div class="dialog__body">
+        <p class="dialog__sub">这会删掉全部 <strong data-clear-total>0</strong> 条记录和自定义运动。想留后路，先去导出一份备份。</p>
+        <label class="field mt-4">
+          <span class="label">输入「删除」确认</span>
+          <input class="input" type="text" data-clear-input autocomplete="off" placeholder="删除">
+        </label>
+        <p class="field__error" data-clear-error role="alert" hidden></p>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-clear-cancel>取消</button>
+        <button class="btn btn--danger" type="submit" data-clear-confirm disabled>确认清空</button>
+      </div>
+    </form>
+  </dialog>
+
   <script defer src="assets/store.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/seed.js"></script>
   <script defer src="assets/page-settings.js"></script>
 </body>
 </html>

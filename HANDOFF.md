@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–13 已实现并自测通过，等用户确认**。
+> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–17 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 / 30d·12w·ytd 区间数字 / 分页记录列表 / 展开明细 / 编辑 / 删除二次确认 / 空态 / 归档与缺失提示）；图表区按约定只放占位卡，留给 Phase 14 / 15；全站自测合计 **165 条用例 / 1700 条断言全绿**。
-下一阶段是 **Phase 14 · 力量专属页图表**，开始前等用户发话。
+Phase 17 完成：Phase 14 / 15 已把六种运动的趋势图接进 `SL.Charts`（力量 5 类 6 图、有氧与自定义分型）；Phase 16 交付当天页（日期导航 / 汇总 / 完整明细 / 编辑删除 / 补记回链 / 非法日期回落）；Phase 17 交付目标（次数 / 分钟 / 周起始）、导出、导入预览与替换 / 合并、清空示例 / 清空全部、备份提醒，并在清空 / 替换前自动留一份 pre-clear 备份。全站自测 **172 条用例 / 1778 条断言全绿**。
+下一阶段是 **Phase 18 · 天气自动获取**，开始前等用户发话。
 
 ## 已完成
 
@@ -24,7 +24,10 @@ Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 /
 | 自定义类型管理（`SL.Settings`） | `assets/page-settings.js` + `settings.html` + `assets/app.css` 第 26 节 | ✅ Phase 12 |
 | 自定义记录（`SL.Log` custom 分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 27 节 | ✅ Phase 12 |
 | 运动专属页 `SL.Sport` | `assets/page-sport.js` + `sport.html` + `assets/app.css` 第 28 节 | ✅ Phase 13 |
-| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–12 |
+| 力量 / 有氧 / 自定义图表 | `assets/page-sport.js` + `assets/app.css` 第 29 节 | ✅ Phase 14–15 |
+| 当天页 `SL.Day` | `assets/page-day.js` + `day.html` + `assets/app.css` 第 31 节 | ✅ Phase 16 |
+| 设置数据管理 `SL.Settings` | `assets/page-settings.js` + `settings.html` + `assets/app.css` 第 30 节 | ✅ Phase 17 |
+| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–17 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
 | 图表演廊（11 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 / 7 / 8 |
@@ -107,7 +110,7 @@ Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 /
 - 空态：`#log-empty` 用静态 `assets/star/letter.png`（eager）+「今天练点什么？」，不假设训练时间；`?type=run` 与 `?id=missing` 两种文案 / CTA 不同。
 - 样式：`app.css` 第 25 节；390 单列、类型 chips 两列；>=720 三列；560–959 贴士卡左图右文；>=960 表单 + sticky 侧栏；对比度用 `--gold-strong`。
 - 验证：Phase 9 当时 `sgcheck` **150 / 150（1489 断言）**，D10 4 条；Phase 10 后为 **154 / 154（1528 断言）**。
-- 已知边界：当天页仍是 Phase 16 占位；记录已进 Store、首页同步，Phase 16 打开即读。真实浏览器里的「点击保存」没有自动化脚本，D10 覆盖纯逻辑与 `addSession/updateSession`。
+- 已知边界：当天页已由 Phase 16 完成；记录进 Store 后首页 / 当天页同步。真实浏览器里的「点击保存」没有自动化脚本，D10 覆盖纯逻辑与 `addSession/updateSession`。
 
 ## Phase 10 交付细节（Phase 11 已扩展）
 
@@ -135,7 +138,7 @@ Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 /
 - 表单顺序：类型 chips → 日期 / 开始时间 → 时长 / 热量 → 力量细节或对应有氧细节 → 心率 / 表现 / 备注；移动端先出必填项。
 - 样式：`app.css` 第 25 节 `.log-cardio` / `.cardio-head` / `.cardio-art` / `.cardio-icon` / `.unit-input` / `.cardio-summary` / `.cardio-stat` / `.log-pool` / `.log-strokes`；单位后缀用 `--muted` 保证对比度；`>=720px` 类型 chips 3 列，手机 2 列；390 有氧字段单列，摘要 3 列。
 - 验证：`sgcheck.html` **157 / 157 通过（1578 条断言）**，D12 3 条 —— 爬坡 408m 累计、跑步 9.4 → `6'23"/km` 与双向换算、保存细节；游泳 1500/50 = 30 趟、自定义 33m = 约 45 趟、泳姿 / 池长 / 坡度 / 速度边界；空有氧值无 `NaN`、配速填写摘要同步、整体校验把错误归到 `incline`。`check_design` 记录页 + incline/swim/run/yoga 五种状态 × 390/834/1440 **0 问题**；390/834/1440 review 通过。
-- 已知边界：`yoga` / `custom` 仍空态；当天页仍是 Phase 16 占位；真实浏览器「点击保存」仍无提交进仓库的自动化脚本，D12 覆盖逻辑 / DOM 往返 / Store 落库，类型切换与填值用临时 harness 验证后已删。
+- 已知边界：`yoga` / `custom` 仍空态；当天页已由 Phase 16 完成；真实浏览器「点击保存」仍无提交进仓库的自动化脚本，D12 覆盖逻辑 / DOM 往返 / Store 落库，类型切换与填值用临时 harness 验证后已删。
 
 ## Phase 12 交付细节（Phase 13 起会扩展）
 
@@ -144,9 +147,9 @@ Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 /
 - 记录页：`SL.Log` 版本 `0.5.0`；`?type=custom&customTypeId=...` 预选；动态 chips 按 `customTypes` 顺序生成，动态字段按 metrics 顺序生成到 `[data-custom-fields]`；值存 `detail: { values: { <metricId>: value } }`，`customTypeId` 存在 session 根上；空值可保存；校验只校验已填值（非法数字 / 非法选项 / 文本 >100 字）。
 - 返回：新建 / 编辑自定义记录保存后回 `sport.html?type=custom&id=<customTypeId>`；从 `day.html` 打开仍优先回当天页。
 - 首页：`page-index.js` 已识别 `custom:<id>`，频次方块与最近记录显示自定义名称 / 颜色 / 图标；自定义类型只在当前区间有记录时出卡（Phase 8 的规则不变）。
-- 运动页：`sport.html` + `assets/page-sport.js` 先做占位（名字 / 指标数 / 记录入口）；有效类型显示「记一次」，缺失显示「去设置」，完整趋势留 Phase 13/15。
+- 运动页：`sport.html` + `assets/page-sport.js` 已在 Phase 13 完成框架、Phase 14/15 接完图表；有效类型显示「记一次」，缺失显示「去设置」。
 - 验证：`sgcheck.html` **160 / 160 通过（1616 条断言）**，D13 3 条 —— 类型新建 / 改名 / 归档 / 占用 / 拒删 / force；自定义字段生成 / 回填 / 读写 / 校验 / 保存；`validateDraft` 名称 / 颜色 / 指标数 / select 选项 / 中文顿号拆分。设置页真实保存用临时页面点「新建类型」→填名→提交验证（类型落库、toast、列表刷新），未留产品文件。`check_design` 10 屏 × 390/834/1440 **0 问题**，设置页 / 记录页的点击区与删除色对比度两处修复已复核。
-- 已知边界：`custom` 类型当前没有色板之外的图片；当天页仍是 Phase 16 占位；真实「点击保存」仍无提交进仓库的自动化脚本，D13 覆盖纯逻辑 / 表单往返 / Store 落库。
+- 已知边界：`custom` 类型当前没有色板之外的图片；当天页已由 Phase 16 完成；真实「点击保存」仍无提交进仓库的自动化脚本，D13 覆盖纯逻辑 / 表单往返 / Store 落库。
 
 ## Phase 13 交付细节（Phase 14 / 15 / 16 会复用）
 
@@ -159,7 +162,16 @@ Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 /
 - 空态：该类型一条记录都没有时隐藏趋势卡（不显示一排 0 和空图表），记录区直接显示空状态与「记第一次」CTA；区间内无记录但历史有记录时保留数字卡并提示「近 30 天还没有记录」。
 - 样式：`app.css` 第 28 节；头部标题行 / 类型色 mark / KPI 网格 / 斜纹占位卡 / 记录行 / 展开明细 / 归档条 / 删除对话框；桌面 4 列 KPI，<720 变 2 列，<360 再缩一档 KPI 字号；列表不做独立滚动区。
 - 验证：`sgcheck.html` **165 / 165 通过（1700 条断言）**，D14 5 条 / 84 条断言 —— 非法回退、自定义缺失 / 归档、力量容量 / 跑步距离 / 游泳米数 / 自定义平均、首屏 10 条与加载更多、区间切换、删除后列表与 Store 同步、空态趋势隐藏与引导；`check_design` sport × 320/390/834/1440/1920 **0 问题**（修掉 8 处次文本对比度、320 下 `19,988 kg` 溢出 4px）；无头浏览器实跑 14 个状态 × 390/834/1440，控制台 0 错误、横向溢出 0，真实点击删除 3→2；额外用 20 字自定义名 + 8 指标在 390 / 1440 验证标题换行与明细不溢出，Esc 关闭对话框正常。
-- 已知边界：图表区是占位（Phase 14 / 15 接）；`yoga` 记录编辑器仍空态（Phase 15）；当天页仍是 Phase 16 占位；真实浏览器里的删除 / 展开由临时 CDP 脚本验证，未进仓库。
+- 已知边界：图表区已由 Phase 14 / 15 接入；`yoga` 记录编辑器仍空态；当天页已由 Phase 16 完成；真实浏览器里的删除 / 展开由临时 CDP 脚本验证，未进仓库。
+
+## Phase 14–17 交付细节
+
+- 图表（Phase 14 / 15）：`sport.html` 的趋势卡里放 `[data-sport-charts]`，`page-sport.js` 的 `buildCharts()` 按类型产出 spec，`renderCharts()` 只调 `SL.Charts.line/bars/columns/donut`，不在页面里做聚合；`SL.Stats.setsByPart` / `volumeByPart` / `monthlySets` / `monthlyDistance` / `rangeOf` 提供数字。力量 5 类 6 图（容量折线 / 每月组数柱 / 部位横条 / 动作 Top5 / 表现分布 / 平均表现趋势），跑步（距离、配速、累计里程），游泳（SWOLF + 泳姿环 + 月距离），爬坡（坡度 / 速度 / 距离三指标切换 + 月距离），瑜伽（时长 + 形式环），自定义（每个数值指标一条趋势 + 单选环 + 文字最近值）；空数据不画空线，单点只画点，时间序列按日期升序，Top5 动作名截断带 `title`。
+- 当天页（Phase 16）：`day.html` + `page-day.js`（`SL.Day`，公开 `parseDayQuery` / `dateHeading` / `summaryOf` / `detailRows` / `mount`）；URL `?date=YYYY-MM-DD`，非法 / 2026-02-30 回落今天并 toast；`前一天` / `回今天` / `后一天` 按真实日期串算跨月，今天禁用后一天；空态只给「补记一条」和回看板；记录卡复用 `.day-record*` 样式，完整显示力量 / 有氧 / 自定义明细，编辑 / 删除都在当天页完成，删除后 Store 与汇总同步。
+- 设置（Phase 17）：`page-settings.js` 新增 `renderGoals` / `renderBackup` / `previewFile` / `applyImport`；目标保存 `weeklyGoalCount`、`weeklyGoalMinutes`、`weekStartsOn`；导出文件名 `starlog-backup-YYYY-MM-DD.json`；导入先预览条数 / 示例数 / 日期范围，`合并` 按 id 去重、`替换全部` 覆盖，清空示例只删 demo；清空全部必须输入「删除」，清空与替换前自动下载 `starlog-pre-clear-*` / `starlog-pre-import-*`，下载失败不阻断主操作；备份提醒按 >14 天且 >5 条，优先显示从未备份。
+- 页面脚本顺序：当天页 `store → ui → stats → page-day`；设置页 `store → ui → page-settings`；运动页在 Phase 13 顺序上加 `charts` 与 `seed`。`sgcheck.html` / `_selftest.html` 都已挂 `page-day.js` 与 `page-settings.js`。
+- 验证：`sgcheck.html` **172 / 172 通过（1778 条断言）**；D15–D17 覆盖图表聚合与空数据、当天页跨月 / 非法日期 / 汇总 / 编辑删除 / 补记入口回链、目标与周起始、导入数据与合并统计、清空确认；`check_design` sport / day / settings × 390/834/1440 **0 问题**；无头浏览器功能测试 29 / 29（导出 / 合并 / 清空 / 当天编辑删除）。
+- 已知边界：`yoga` 记录编辑器仍是空态（Phase 15 只做图表）；导入 / 清空的下载在无头测试环境只验证流程，不校验真实文件落盘；天气仍为手填，Phase 18 接自动获取。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
 
@@ -174,13 +186,13 @@ Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 /
 
 ## 下一步
 
-1. **等待**：Phase 13 已完成；等用户发话再开 Phase 14（力量专属页图表）。
-2. Phase 14 要点：在 `sport.html` 的占位卡里接 `SL.Charts`，做容量趋势 / 每月组数 / 部位分布 / 动作 Top5 / 表现星级；只调图表组件，聚合仍用 `SL.Stats`；区间切换要联动重算。
-3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11 / D12 / D13；不要把示例数据写进自测 fixture。
+1. **等待**：Phase 17 已完成；等用户发话再开 Phase 18（天气自动获取）。
+2. Phase 18 要点：天气仍存在 `detail.weather` 里，页面只读；接自动获取时保持手动覆盖优先，失败回退手填，不阻断保存。
+3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11 / D12 / D13；改 `page-sport.js` 要跑 D14 / D15；改 `page-day.js` 跑 D16；改 `page-settings.js` 跑 D17；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务
 
-- **当天页仍是占位**：`day.html` 还没有 `page-day.js`，日历 / 最近记录点进去是 Phase 16 的占位。Phase 9 保存的记录已进 Store、首页能看见；完整当天页留 Phase 16。
+- **当天页已完成**：`day.html` + `page-day.js` 支持 `?date=`、前后天、汇总、完整明细、编辑 / 删除与补记回链；日历 / 最近记录点进去已读真实数据。
 - **腹部容量**：自重动作计组数不计容量，所以腹部第一个动作写成带重量的「绳索卷腹」（22.5kg），否则看板上 core 会是一条 0 容量。改动作池时留意这条。
 - 2026-12-05 出现过一次工作区整批回滚（Phase 2 的 `store.js` / `selftest.js` / `_selftest.html` 与文档改动被还原成 Phase 1 版本），
   用户已手动修复。若再次出现「文件无故回到旧版本」，先确认本机同步工具 / 编辑器撤销 / DSH 回滚，再动手重写。
@@ -189,7 +201,7 @@ Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 /
 - `_selftest.html` 因下划线前缀被设计台当片段，**量不到也截不到图**；所以自测运行器抽到 `assets/selftest.js`，
   `sgcheck.html`（无下划线）挂同一套用例，自动核对走这页。`_styleguide.html` 有同样的限制（历史遗留）。
 - 图表演廊同理：正式文件是 `charts.html`（能量、能截），`_charts.html` 只剩一个跳转别名；日历样例也加在这一页，别新建带下划线的页面。
-- 图表组件只接了首页：`index.html` 用 `SL.Charts.calendar` / `tiles`；其他页要画图时再按需加载 `charts.js`。
+- 图表组件已接首页、运动页、当天页：`index.html` 用 `calendar` / `tiles`，`sport.html` 用 `line` / `bars` / `columns` / `donut`；新增图表页时按需加载 `charts.js`。
 - 日历格子的 `+N` 用等宽字（`--font-mono`）：390 宽下 3 个 5px 点 + `+N` 刚好放进 43px 的格子。若以后调大点径、字号或 `maxDots`，先回 `charts.html` 390 量一遍再改。
 - `爬坡`（`incline`）2026-12-05 已换成用户重导的单张（936×1024，RGBA，无水印）；旧版留在 `星星人/爬坡-旧版（带水印）.png`，不进部署包。
 - `cheers.png`、`lightup.png` 保留**原道具版**（2026-12-05 决定不改造型），仅作素材存档；对应场景由训练专用 5 张承担。

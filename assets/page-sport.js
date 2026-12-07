@@ -627,6 +627,543 @@
     );
   }
 
+  /* ---------- 3.5 图表数据（Phase 14 / 15） ---------- */
+  function shortDate(date) {
+    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(date || ''));
+    if (!m) return String(date || '');
+    return parseInt(m[1], 10) + '/' + parseInt(m[2], 10);
+  }
+
+  function monthKeyOf(date) {
+    return /^\d{4}-\d{2}/.test(String(date || '')) ? String(date).slice(0, 7) : '';
+  }
+
+  function monthLabel(key, crossYear) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(key || ''));
+    if (!m) return String(key || '');
+    return crossYear ? m[1].slice(2) + '/' + parseInt(m[2], 10) : parseInt(m[2], 10) + ' 月';
+  }
+
+  function monthKeysOf(from, to) {
+    const a = /^(\d{4})-(\d{2})/.exec(String(from || ''));
+    const b = /^(\d{4})-(\d{2})/.exec(String(to || ''));
+    if (!a || !b) return [];
+    let y = parseInt(a[1], 10);
+    let m = parseInt(a[2], 10);
+    const endY = parseInt(b[1], 10);
+    const endM = parseInt(b[2], 10);
+    const keys = [];
+    let guard = 0;
+    while ((y < endY || (y === endY && m <= endM)) && guard < 36) {
+      keys.push(y + '-' + (m < 10 ? '0' + m : m));
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      guard += 1;
+    }
+    return keys;
+  }
+
+  function lineData(list, pick) {
+    return list
+      .slice()
+      .sort(function (a, b) {
+        return String(a.date || '').localeCompare(String(b.date || ''));
+      })
+      .map(function (session) {
+        const value = finite(pick(session));
+        return value === null ? null : { label: shortDate(session.date), value: value };
+      })
+      .filter(Boolean);
+  }
+
+  /* 力量：按月组数，空月份补 0，折线 / 柱子的 x 轴不会跳月 */
+  function monthlySetsData(list, range) {
+    const entries = SL.Stats && SL.Stats.monthly ? SL.Stats.monthly(list) : [];
+    const byKey = {};
+    entries.forEach(function (entry) {
+      byKey[entry.key] = entry;
+    });
+    const dates = list
+      .map(function (session) {
+        return String(session.date || '');
+      })
+      .filter(Boolean)
+      .sort();
+    const from = (range && range.from) || dates[0] || '';
+    const to = (range && range.to) || dates[dates.length - 1] || '';
+    const keys = monthKeysOf(from, to);
+    const source = keys.length ? keys : entries.map(function (entry) { return entry.key; });
+    const crossYear = !!from && !!to && from.slice(0, 4) !== to.slice(0, 4);
+    return source.map(function (key) {
+      return {
+        label: monthLabel(key, crossYear),
+        value: byKey[key] ? byKey[key].sets : 0,
+      };
+    });
+  }
+
+  function exerciseData(list) {
+    const map = {};
+    let volumeTotal = 0;
+    list.forEach(function (session) {
+      const detail = detailOf(session);
+      const exercises = Array.isArray(detail.exercises) ? detail.exercises : [];
+      exercises.forEach(function (exercise) {
+        const name = String((exercise && exercise.name) || '').trim();
+        if (!name) return;
+        const rows = exercise && Array.isArray(exercise.sets) ? exercise.sets : [];
+        let entry = map[name];
+        if (!entry) entry = map[name] = { name: name, sets: 0, volume: 0 };
+        rows.forEach(function (set) {
+          entry.sets += 1;
+          const weight = finite(set && set.weight);
+          const reps = finite(set && set.reps);
+          if (weight !== null && reps !== null && weight > 0 && reps > 0) {
+            entry.volume += weight * reps;
+            volumeTotal += weight * reps;
+          }
+        });
+      });
+    });
+    const useSets = volumeTotal <= 0;
+    const rows = Object.keys(map)
+      .map(function (key) {
+        return map[key];
+      })
+      .sort(function (a, b) {
+        const va = useSets ? a.sets : a.volume;
+        const vb = useSets ? b.sets : b.volume;
+        if (vb !== va) return vb - va;
+        return a.name.localeCompare(b.name, 'zh-CN');
+      })
+      .slice(0, 5)
+      .map(function (entry) {
+        return { label: entry.name, value: useSets ? entry.sets : Math.round(entry.volume) };
+      });
+    return { rows: rows, useSets: useSets };
+  }
+
+  function performanceData(list) {
+    const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    list.forEach(function (session) {
+      const n = Math.round(finite(session.performance) || 0);
+      if (counts[n] != null) counts[n] += 1;
+    });
+    return [1, 2, 3, 4, 5].map(function (n) {
+      return { label: n + ' 星', value: counts[n] };
+    });
+  }
+
+  function customValueOf(session, metricId) {
+    const values = detailOf(session).values;
+    return values && typeof values === 'object' ? values[metricId] : null;
+  }
+
+  function customNumberData(list, metric) {
+    return lineData(list, function (session) {
+      return customValueOf(session, metric.id);
+    });
+  }
+
+  function customSelectData(list, metric) {
+    const options = Array.isArray(metric.options) ? metric.options : [];
+    const counts = {};
+    options.forEach(function (option) {
+      counts[option] = 0;
+    });
+    list.forEach(function (session) {
+      const value = String(customValueOf(session, metric.id) == null ? '' : customValueOf(session, metric.id));
+      if (value && counts[value] != null) counts[value] += 1;
+    });
+    return options
+      .map(function (option, index) {
+        return {
+          label: option,
+          value: counts[option],
+          color: SL.Charts && SL.Charts.colorAt ? SL.Charts.colorAt(index) : null,
+        };
+      })
+      .filter(function (item) {
+        return item.value > 0;
+      });
+  }
+
+  /* 纯函数：给自测和页面共用，返回图表的 kind / data / options，不碰 DOM */
+  function monthlyDistanceData(list, range, unit) {
+    const byKey = {};
+    list.forEach(function (session) {
+      const key = monthKeyOf(session.date);
+      if (!key) return;
+      byKey[key] = (byKey[key] || 0) + distanceOf(session);
+    });
+    let keys = monthKeysOf(range && range.from, range && range.to);
+    if (!keys.length) keys = Object.keys(byKey).sort();
+    const from = range && range.from ? range.from : '';
+    const to = range && range.to ? range.to : '';
+    const crossYear = !!from && !!to && from.slice(0, 4) !== to.slice(0, 4);
+    return keys.map(function (key) {
+      const value = byKey[key] || 0;
+      return {
+        label: monthLabel(key, crossYear),
+        value: unit === 'm' ? Math.round(value) : round1(value),
+      };
+    });
+  }
+
+  function strokeData(list) {
+    const counts = {};
+    list.forEach(function (session) {
+      const stroke = detailOf(session).stroke;
+      if (!stroke) return;
+      counts[stroke] = (counts[stroke] || 0) + 1;
+    });
+    return Object.keys(counts).map(function (key, index) {
+      return {
+        label: STROKE_LABELS[key] || key,
+        value: counts[key],
+        color: SL.Charts && SL.Charts.colorAt ? SL.Charts.colorAt(index + 1) : null,
+      };
+    });
+  }
+
+  function yogaStyleData(list) {
+    const counts = {};
+    list.forEach(function (session) {
+      const style = detailOf(session).style;
+      if (!style) return;
+      counts[style] = (counts[style] || 0) + 1;
+    });
+    return Object.keys(counts).map(function (key, index) {
+      return {
+        label: YOGA_STYLE_LABELS[key] || key,
+        value: counts[key],
+        color: SL.Charts && SL.Charts.colorAt ? SL.Charts.colorAt(index + 5) : null,
+      };
+    });
+  }
+
+  function cumulativeDistanceData(list) {
+    let total = 0;
+    return list
+      .slice()
+      .sort(function (a, b) {
+        return String(a.date || '').localeCompare(String(b.date || ''));
+      })
+      .map(function (session) {
+      total = round1(total + distanceOf(session));
+      return { label: shortDate(session.date), value: total };
+    });
+  }
+
+  function customMetricsOf(info) {
+    return info && info.custom && Array.isArray(info.custom.metrics) ? info.custom.metrics : [];
+  }
+
+  function latestTextSpec(list, metrics) {
+    if (!list.length) return null;
+    const rows = [];
+    metrics.forEach(function (metric) {
+      if (!metric || metric.type !== 'text') return;
+      for (let i = 0; i < list.length; i += 1) {
+        const value = customValueOf(list[i], metric.id);
+        if (value == null || value === '') continue;
+        rows.push({
+          label: metric.name || '文字指标',
+          value: String(value),
+          date: shortDate(list[i].date),
+        });
+        break;
+      }
+    });
+    if (!rows.length) return null;
+    return {
+      key: 'latest-text',
+      kind: 'latest',
+      title: '最近一次填写',
+      hint: '每个文字指标最近一次有值的那条记录。',
+      span: 'half',
+      rows: rows,
+    };
+  }
+
+  /* 半宽卡总数是奇数时，最后一张拉通，避免右侧留下一条空洞 */
+  function balanceSpecs(specs) {
+    const columns = specs.reduce(function (total, spec) {
+      return total + (spec.span === 'full' ? 2 : 1);
+    }, 0);
+    if (columns % 2 === 1) {
+      const last = specs[specs.length - 1];
+      if (last && last.span !== 'full') last.span = 'full';
+    }
+    return specs;
+  }
+
+  /* 纯函数：给自测和页面共用，返回图表的 kind / data / options，不碰 DOM */
+  function buildCharts(info, sessions, range, options) {
+    const list = Array.isArray(sessions) ? sessions : [];
+    const opts = options || {};
+    const color = info && info.color ? info.color : 'var(--gold)';
+    const specs = [];
+    if (!info || info.missing || !list.length) return specs;
+
+    function push(spec) {
+      specs.push(spec);
+      return spec;
+    }
+
+    if (info.type === 'strength') {
+      push({
+        key: 'volume',
+        kind: 'line',
+        title: '容量趋势',
+        hint: '每次训练的总容量（重量 × 次数），单位 kg。',
+        span: 'full',
+        data: lineData(list, function (session) {
+          return SL.Stats.volumeOf(session);
+        }),
+        options: { height: 240, color: color, suffix: ' kg', aria: '力量训练每次总容量趋势' },
+      });
+      push({
+        key: 'monthly-sets',
+        kind: 'columns',
+        title: '每月组数',
+        hint: '按自然月统计，空月份补 0。',
+        span: 'half',
+        data: monthlySetsData(list, range),
+        options: { height: 190, color: color, suffix: ' 组', aria: '力量训练每月组数' },
+      });
+      const parts = SL.Stats && SL.Stats.byPart ? SL.Stats.byPart(list) : {};
+      push({
+        key: 'parts',
+        kind: 'bars',
+        title: '部位分布',
+        hint: '按组数排；一次练多个部位会分别计入。',
+        span: 'half',
+        data: Object.keys(parts)
+          .map(function (key) {
+            return parts[key];
+          })
+          .sort(function (a, b) {
+            return b.sets - a.sets;
+          })
+          .map(function (entry) {
+            return { label: PART_LABELS[entry.part] || entry.part, value: entry.sets };
+          }),
+        options: { color: color, suffix: ' 组', aria: '力量训练部位组数分布' },
+      });
+      const exercise = exerciseData(list);
+      push({
+        key: 'exercises',
+        kind: 'bars',
+        title: '动作 Top 5',
+        hint: exercise.useSets ? '按组数排；自重动作没有容量，所以用组数。' : '按总容量排，单位 kg。',
+        span: 'full',
+        data: exercise.rows,
+        options: { color: color, suffix: exercise.useSets ? ' 组' : ' kg', aria: '力量训练动作前五名' },
+      });
+      push({
+        key: 'performance',
+        kind: 'bars',
+        title: '表现分布',
+        hint: '每次训练结束时的主观表现，1–5 星。',
+        span: 'half',
+        data: performanceData(list),
+        options: { color: color, suffix: ' 次', aria: '力量训练表现星级分布' },
+      });
+      push({
+        key: 'performance-trend',
+        kind: 'line',
+        title: '平均表现趋势',
+        hint: '每次训练各部位表现的平均值，1–5 星。',
+        span: 'half',
+        data: lineData(list, function (session) {
+          return SL.Stats.avgPerf(session);
+        }),
+        options: { height: 190, color: color, aria: '力量训练平均表现趋势' },
+      });
+      return balanceSpecs(specs);
+    }
+
+    if (info.type === 'incline') {
+      const metric = ['grade', 'speed', 'distance'].indexOf(opts.metric) >= 0 ? opts.metric : 'grade';
+      const dict = {
+        grade: { title: '坡度趋势', hint: '每次训练的平均坡度（%），越高越陡。', pick: function (s) { return detailOf(s).avgGrade; }, suffix: '%' },
+        speed: { title: '速度趋势', hint: '每次训练的平均速度（km/h）。', pick: function (s) { return detailOf(s).avgSpeed; }, suffix: ' km/h' },
+        distance: { title: '距离趋势', hint: '每次爬坡的距离（km）。', pick: function (s) { return detailOf(s).distance; }, suffix: ' km' },
+      }[metric];
+      push({
+        key: 'metric',
+        kind: 'line',
+        title: dict.title,
+        hint: dict.hint,
+        span: 'full',
+        metric: metric,
+        data: lineData(list, dict.pick),
+        options: { height: 240, color: color, suffix: dict.suffix, aria: dict.title },
+      });
+      push({
+        key: 'monthly-distance',
+        kind: 'columns',
+        title: '每月距离',
+        hint: '按自然月累计爬坡距离。',
+        span: 'full',
+        data: monthlyDistanceData(list, range, 'km'),
+        options: { height: 190, color: color, suffix: ' km', aria: '每月爬坡距离' },
+      });
+      return balanceSpecs(specs);
+    }
+
+    if (info.type === 'swim') {
+      push({
+        key: 'swolf',
+        kind: 'line',
+        title: 'SWOLF 趋势',
+        hint: 'SWOLF 越低越好；没有填 SWOLF 的记录不会画点。',
+        span: 'full',
+        data: lineData(list, function (session) {
+          return detailOf(session).avgSwolf;
+        }),
+        options: { height: 240, color: color, aria: '游泳 SWOLF 趋势，越低越好' },
+      });
+      const strokes = strokeData(list);
+      if (strokes.length) {
+        push({
+          key: 'stroke',
+          kind: 'donut',
+          title: '泳姿占比',
+          hint: '按有泳姿的记录统计，合计 100%。',
+          span: 'half',
+          data: strokes,
+          options: { height: 210, totalLabel: '次数', format: function (value) { return Math.round(value) + ' 次'; }, aria: '游泳泳姿占比' },
+        });
+      }
+      push({
+        key: 'monthly-distance',
+        kind: 'columns',
+        title: '每月距离',
+        hint: '按自然月累计游泳距离。',
+        span: strokes.length ? 'half' : 'full',
+        data: monthlyDistanceData(list, range, 'm'),
+        options: { height: 190, color: color, suffix: ' m', aria: '每月游泳距离' },
+      });
+      return balanceSpecs(specs);
+    }
+
+    if (info.type === 'run') {
+      push({
+        key: 'distance',
+        kind: 'line',
+        title: '距离趋势',
+        hint: '每次跑步的距离（km）。',
+        span: 'full',
+        data: lineData(list, function (session) {
+          return detailOf(session).distance;
+        }),
+        options: { height: 240, color: color, suffix: ' km', aria: '跑步距离趋势' },
+      });
+      push({
+        key: 'pace',
+        kind: 'line',
+        title: '配速趋势',
+        hint: '配速越低越快；没有速度的记录不会画点。',
+        span: 'half',
+        data: lineData(list, function (session) {
+          return SL.Stats.paceOf(detailOf(session).avgSpeed);
+        }),
+        options: {
+          height: 200,
+          color: color,
+          aria: '跑步配速趋势',
+          format: function (value) {
+            return fmt().pace ? fmt().pace(value) : String(round1(value));
+          },
+        },
+      });
+      push({
+        key: 'cumulative',
+        kind: 'line',
+        title: '累计里程',
+        hint: '从这个区间的第一条记录开始累计。',
+        span: 'half',
+        data: cumulativeDistanceData(list),
+        options: { height: 200, color: color, suffix: ' km', aria: '跑步累计里程' },
+      });
+      return balanceSpecs(specs);
+    }
+
+    if (info.type === 'yoga') {
+      push({
+        key: 'duration',
+        kind: 'line',
+        title: '时长趋势',
+        hint: '每次普拉提 / 瑜伽的练习时长。',
+        span: 'full',
+        data: lineData(list, function (session) {
+          return finite(session.durationMin);
+        }),
+        options: { height: 240, color: color, suffix: ' 分', aria: '普拉提瑜伽时长趋势' },
+      });
+      const styles = yogaStyleData(list);
+      if (styles.length) {
+        push({
+          key: 'style',
+          kind: 'donut',
+          title: '垫上 / 器械',
+          hint: '按有上课形式的记录统计。',
+          span: 'full',
+          data: styles,
+          options: { height: 200, totalLabel: '次数', format: function (value) { return Math.round(value) + ' 次'; }, aria: '普拉提瑜伽垫上器械占比' },
+        });
+      }
+      return balanceSpecs(specs);
+    }
+
+    if (info.type === 'custom') {
+      const metrics = customMetricsOf(info);
+      let numeric = 0;
+      metrics.forEach(function (metric) {
+        if (metric && metric.type === 'select') return;
+        if (metric && metric.type === 'text') return;
+        const data = customNumberData(list, metric);
+        if (!data.length) return;
+        numeric += 1;
+        push({
+          key: 'metric-' + metric.id,
+          kind: 'line',
+          title: metric.name || '数值指标',
+          hint: (metric.unit ? '单位 ' + metric.unit + '，' : '') + '每次记录的值。',
+          span: 'half',
+          data: data,
+          options: { height: 190, color: color, suffix: metric.unit ? ' ' + metric.unit : '', aria: (metric.name || '自定义指标') + '趋势' },
+        });
+      });
+      const selects = metrics.filter(function (metric) {
+        return metric && metric.type === 'select';
+      });
+      selects.forEach(function (metric) {
+        const data = customSelectData(list, metric);
+        if (!data.length) return;
+        push({
+          key: 'select-' + metric.id,
+          kind: 'donut',
+          title: (metric.name || '选项') + '占比',
+          hint: '按有该项选项的记录统计。',
+          span: 'half',
+          data: data,
+          options: { height: 200, totalLabel: '次数', format: function (value) { return Math.round(value) + ' 次'; }, aria: (metric.name || '选项') + '分布' },
+        });
+      });
+      const latest = latestTextSpec(list, metrics);
+      if (latest) push(latest);
+      return balanceSpecs(specs);
+    }
+
+    return balanceSpecs(specs);
+  }
+
   function chartCopy(info, rangeLabel) {
     const base = info.isCustom && info.custom
       ? '「' + info.custom.name + '」的每个指标趋势和选项分布会放在这里。'
@@ -654,6 +1191,47 @@
         );
       })
       .join('');
+  }
+
+  function chartCardHtml(spec, activeMetric) {
+    const full = spec.span === 'full' ? ' sport-chart-card--full' : '';
+    let tools = '';
+    if (spec.metric) {
+      tools =
+        '<div class="seg seg--sm sport-chart-card__switch" role="group" aria-label="切换指标">' +
+        [
+          { key: 'grade', label: '坡度' },
+          { key: 'speed', label: '速度' },
+          { key: 'distance', label: '距离' },
+        ]
+          .map(function (item) {
+            const active = item.key === (activeMetric || 'grade');
+            return '<button class="seg__btn" type="button" data-action="sport-metric" data-metric="' + item.key +
+              '" aria-pressed="' + (active ? 'true' : 'false') + '">' + item.label + '</button>';
+          })
+          .join('') +
+        '</div>';
+    }
+    return (
+      '<figure class="sport-chart-card' + full + '" data-chart-card="' + esc(spec.key) + '">' +
+      '<figcaption class="sport-chart-card__head"><div class="sport-chart-card__copy">' +
+      '<h3 class="sport-chart-card__title">' + esc(spec.title) + '</h3>' +
+      '<p class="sport-chart-card__hint">' + esc(spec.hint || '') + '</p></div>' + tools + '</figcaption>' +
+      '<div class="sport-chart-card__body" data-chart-body="' + esc(spec.key) + '"></div>' +
+      '</figure>'
+    );
+  }
+
+  function latestHtml(spec) {
+    return (
+      '<dl class="sport-latest">' +
+      spec.rows
+        .map(function (row) {
+          return '<div class="sport-latest__row"><dt>' + esc(row.label) + (row.date ? '<small>' + esc(row.date) + '</small>' : '') + '</dt><dd>' + esc(row.value) + '</dd></div>';
+        })
+        .join('') +
+      '</dl>'
+    );
   }
 
   function mount(root, options) {
@@ -691,6 +1269,9 @@
       expanded: {},
       pendingDelete: null,
       deleteTrigger: null,
+      chartMetric: 'grade',
+      chartHandles: [],
+      chartSpecs: [],
       emptyDemo: query.empty || opts.empty === true,
       dialog: opts.dialog || document.getElementById('sport-delete-dialog'),
     };
@@ -795,8 +1376,51 @@
       if (badge) badge.textContent = stat.label;
       const kpis = q('[data-sport-kpis]', host);
       if (kpis) kpis.innerHTML = kpiHtml(stat);
-      const copy = q('[data-sport-chart-copy]', host);
-      if (copy) copy.textContent = chartCopy(state.info, stat.label);
+      renderCharts(stat);
+    }
+
+    function destroyCharts() {
+      state.chartHandles.forEach(function (handle) {
+        if (handle && handle.destroy) handle.destroy();
+      });
+      state.chartHandles = [];
+    }
+
+    function renderCharts(stat) {
+      const container = q('[data-sport-charts]', host);
+      if (!container) return;
+      destroyCharts();
+      const specs = buildCharts(state.info, stat.sessions, stat.range, { metric: state.chartMetric });
+      state.chartSpecs = specs;
+      if (!specs.length) {
+        container.innerHTML =
+          '<p class="sport-charts__empty">' +
+          (state.info.isCustom
+            ? '这个自定义运动还没有可画的数值或选项指标。去设置里给「' + esc(state.info.label) + '」加一两个指标？'
+            : '这个区间还没有足够的记录，图表会随着记录慢慢长出来。') +
+          '</p>';
+        return;
+      }
+      container.innerHTML = specs
+        .map(function (spec) {
+          return chartCardHtml(spec, state.chartMetric);
+        })
+        .join('');
+      specs.forEach(function (spec) {
+        const body = q('[data-chart-body="' + spec.key + '"]', container);
+        if (!body) return;
+        if (spec.kind === 'latest') {
+          body.innerHTML = latestHtml(spec);
+          return;
+        }
+        if (!spec.data || !spec.data.length) {
+          body.innerHTML = '<p class="sport-chart-card__empty">这个区间还没有可画的点。</p>';
+          return;
+        }
+        if (SL.Charts && typeof SL.Charts[spec.kind] === 'function') {
+          state.chartHandles.push(SL.Charts[spec.kind](body, Object.assign({}, spec.options, { data: spec.data })));
+        }
+      });
     }
 
     function renderList() {
@@ -900,6 +1524,12 @@
     function onClick(event) {
       const target = event.target;
       if (!target || !target.closest) return;
+      const metricButton = target.closest('[data-action="sport-metric"]');
+      if (metricButton && host.contains(metricButton)) {
+        state.chartMetric = metricButton.getAttribute('data-metric') || 'grade';
+        renderRange();
+        return;
+      }
       const rangeButton = target.closest('[data-action="sport-range"]');
       if (rangeButton && host.contains(rangeButton)) {
         state.range = rangeButton.getAttribute('data-range') || '30d';
@@ -974,6 +1604,7 @@
         renderRange();
       },
       destroy: function () {
+        destroyCharts();
         host.removeEventListener('click', onClick);
         if (state.dialog) {
           state.dialog.removeEventListener('click', onDialogClick);
@@ -1029,6 +1660,10 @@
     paginate: paginate,
     dateLabel: dateLabel,
     chartCopy: chartCopy,
+    buildCharts: buildCharts,
+    monthlySetsData: monthlySetsData,
+    exerciseData: exerciseData,
+    performanceData: performanceData,
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

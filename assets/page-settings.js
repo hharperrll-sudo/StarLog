@@ -520,12 +520,360 @@
     });
   }
 
+  /* ---------- 训练目标 / 备份 / 清空（Phase 17） ---------- */
+  let pendingImport = null;
+
+  function settingsOf() {
+    const doc = SL.Store ? SL.Store.read() : null;
+    return doc && doc.settings ? doc.settings : {};
+  }
+
+  function formatWhen(iso) {
+    const d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    const pad = function (n) {
+      return n < 10 ? '0' + n : String(n);
+    };
+    return d.getMonth() + 1 + ' 月 ' + d.getDate() + ' 日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function daysSince(iso) {
+    const t = iso ? new Date(iso).getTime() : NaN;
+    if (!isFinite(t)) return null;
+    return Math.floor((Date.now() - t) / 86400000);
+  }
+
+  function renderGoals() {
+    const count = q('[data-goal-count]');
+    const minutes = q('[data-goal-minutes]');
+    const hint = q('[data-goals-hint]');
+    const badge = q('[data-goals-badge]');
+    const weekStart = q('[data-goal-week-start]');
+    if (!count || !minutes) return;
+    const settings = settingsOf();
+    if (document.activeElement !== count) count.value = settings.weeklyGoalCount != null ? settings.weeklyGoalCount : 4;
+    if (document.activeElement !== minutes) minutes.value = settings.weeklyGoalMinutes != null ? settings.weeklyGoalMinutes : 180;
+    if (weekStart && document.activeElement !== weekStart) weekStart.value = settings.weekStartsOn === 0 ? '0' : '1';
+    if (hint) {
+      hint.textContent = '本周目标：' + (settings.weeklyGoalCount || 4) + ' 次 · ' + (settings.weeklyGoalMinutes || 0) + ' 分钟';
+    }
+    if (badge) badge.textContent = '每周 ' + (settings.weeklyGoalCount || 4) + ' 次';
+  }
+
+  function renderBackup() {
+    const doc = SL.Store ? SL.Store.read() : { sessions: [], settings: {} };
+    const sessions = doc.sessions || [];
+    const demos = sessions.filter(function (session) {
+      return session.demo;
+    }).length;
+    const status = q('[data-backup-status]');
+    const reminder = q('[data-backup-reminder]');
+    const count = q('[data-backup-count]');
+    const demo = q('[data-demo-count]');
+    const demoBtn = q('[data-backup-demo]');
+    const badge = q('[data-backup-badge]');
+    const last = doc.settings ? doc.settings.lastBackupAt : null;
+    const days = daysSince(last);
+    if (status) {
+      status.textContent = last ? '上次备份：' + formatWhen(last) + (days != null ? '（' + (days === 0 ? '今天' : days + ' 天前') + '）' : '') : '还没有备份过。';
+    }
+    if (badge) badge.textContent = last ? '已备份' : '待备份';
+    if (count) count.textContent = sessions.length + ' 条记录';
+    if (demo) demo.textContent = demos + ' 条示例';
+    if (demoBtn) demoBtn.hidden = demos === 0;
+    if (reminder) {
+      const stale = sessions.length > 5 && (days == null || days > 14);
+      reminder.hidden = !stale;
+      if (!stale) reminder.textContent = '';
+      else if (days == null) {
+        reminder.textContent = '还没有备份过，现在有 ' + sessions.length + ' 条记录。先导出一份吧。';
+      } else {
+        reminder.textContent = '已经有 ' + days + ' 天没备份了，现在有 ' + sessions.length + ' 条记录。';
+      }
+    }
+  }
+
+  function renderSettings() {
+    renderGoals();
+    renderBackup();
+  }
+
+  function bindGoals() {
+    const form = q('[data-goals-form]');
+    if (!form) return;
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const count = parseInt(q('[data-goal-count]').value, 10);
+      const minutes = parseInt(q('[data-goal-minutes]').value, 10);
+      const weekStartInput = q('[data-goal-week-start]');
+      const weekStartsOn = weekStartInput && weekStartInput.value === '0' ? 0 : 1;
+      const error = q('[data-goals-error]');
+      const fail = function (message) {
+        if (error) {
+          error.textContent = message;
+          error.hidden = false;
+        }
+      };
+      if (!isFinite(count) || count < 1 || count > 14) return fail('每周次数要填 1–14 之间的整数。');
+      if (!isFinite(minutes) || minutes < 0 || minutes > 10080) return fail('每周分钟要填 0–10080 之间的整数。');
+      if (error) error.hidden = true;
+      SL.Store.updateSettings({ weeklyGoalCount: count, weeklyGoalMinutes: minutes, weekStartsOn: weekStartsOn });
+      renderSettings();
+      toast('目标已保存');
+    });
+  }
+
+  function saveFile(text, name) {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 2000);
+  }
+
+  /* 清空 / 替换前自动留一份「后悔药」；失败也不挡住主操作 */
+  function downloadSnapshot(prefix) {
+    try {
+      saveFile(SL.Store.exportText(), 'starlog-' + prefix + '-' + SL.Store.exportFileName(new Date()).replace(/^starlog-backup-/, ''));
+    } catch (err) {
+      /* 下载失败时主操作继续，但用户至少看到过清空确认 */
+    }
+  }
+
+  function downloadBackup() {
+    try {
+      saveFile(SL.Store.exportText(), SL.Store.exportFileName(new Date()));
+      SL.Store.updateSettings({ lastBackupAt: new Date().toISOString() });
+      renderBackup();
+      toast('备份已导出');
+    } catch (err) {
+      toast('导出失败：' + (err && err.message ? err.message : err), 'danger');
+    }
+  }
+
+  function summaryHtml(parsed) {
+    const summary = parsed.summary || {};
+    const range = summary.dateFrom ? summary.dateFrom + ' → ' + summary.dateTo : '没有记录';
+    return (
+      '<dl class="backup-summary__list">' +
+      '<div><dt>记录</dt><dd>' + (summary.sessions || 0) + ' 条</dd></div>' +
+      '<div><dt>自定义运动</dt><dd>' + (summary.customTypes || 0) + ' 个</dd></div>' +
+      '<div><dt>示例记录</dt><dd>' + (summary.demoCount || 0) + ' 条</dd></div>' +
+      '<div class="is-wide"><dt>日期范围</dt><dd>' + esc(range) + '</dd></div>' +
+      '</dl>'
+    );
+  }
+
+  function openImportDialog(parsed) {
+    const dialog = q('#backup-dialog');
+    if (!dialog) return;
+    pendingImport = parsed;
+    const summary = q('[data-backup-summary]');
+    const error = q('[data-backup-error]');
+    if (summary) summary.innerHTML = summaryHtml(parsed);
+    if (error) error.hidden = true;
+    if (SL.UI && SL.UI.openDialog) SL.UI.openDialog(dialog);
+  }
+
+  function closeImportDialog() {
+    const dialog = q('#backup-dialog');
+    if (dialog && SL.UI && SL.UI.closeDialog) SL.UI.closeDialog(dialog);
+    else if (dialog) dialog.close();
+  }
+
+  function applyImport(mode) {
+    if (!pendingImport) return;
+    const error = q('[data-backup-error]');
+    try {
+      if (mode === 'replace') {
+        downloadSnapshot('pre-import');
+        SL.Store.write(pendingImport.doc);
+        toast('已替换为备份里的数据');
+      } else {
+        const merged = SL.Store.merge(SL.Store.read(), pendingImport.doc);
+        SL.Store.write(merged.doc);
+        toast('已合并：新增 ' + merged.stats.added + ' 条，更新 ' + merged.stats.updated + ' 条');
+      }
+      pendingImport = null;
+      closeImportDialog();
+      renderSettings();
+      renderManager();
+    } catch (err) {
+      if (error) {
+        error.textContent = '导入失败：' + (err && err.message ? err.message : err);
+        error.hidden = false;
+      }
+    }
+  }
+
+  function bindBackup() {
+    const file = q('[data-backup-file]');
+    const exportBtn = q('[data-backup-export]');
+    const importBtn = q('[data-backup-import]');
+    if (exportBtn) exportBtn.addEventListener('click', downloadBackup);
+    if (importBtn && file) {
+      importBtn.addEventListener('click', function () {
+        file.click();
+      });
+      file.addEventListener('change', function () {
+        const picked = file.files && file.files[0];
+        file.value = '';
+        if (!picked) return;
+        picked
+          .text()
+          .then(function (text) {
+            const parsed = SL.Store.parseImport(text);
+            if (!parsed.ok) {
+              toast(parsed.errors[0] || '这份文件不能导入', 'danger');
+              return;
+            }
+            openImportDialog(parsed);
+          })
+          .catch(function (err) {
+            toast('读取文件失败：' + (err && err.message ? err.message : err), 'danger');
+          });
+      });
+    }
+
+    const dialog = q('#backup-dialog');
+    if (dialog) {
+      dialog.addEventListener('click', function (event) {
+        const target = event.target;
+        if (target.closest && target.closest('[data-backup-cancel]')) {
+          event.preventDefault();
+          closeImportDialog();
+          return;
+        }
+        if (target.closest && target.closest('[data-backup-merge]')) {
+          event.preventDefault();
+          applyImport('merge');
+          return;
+        }
+        if (target.closest && target.closest('[data-backup-replace]')) {
+          event.preventDefault();
+          applyImport('replace');
+        }
+      });
+      dialog.addEventListener('close', function () {
+        pendingImport = null;
+      });
+    }
+
+    const demoBtn = q('[data-backup-demo]');
+    if (demoBtn) {
+      demoBtn.addEventListener('click', function () {
+        const doc = SL.Store.read();
+        const before = doc.sessions.length;
+        doc.sessions = doc.sessions.filter(function (session) {
+          return !session.demo;
+        });
+        const removed = before - doc.sessions.length;
+        if (!removed) return;
+        doc.settings.demoCleared = true;
+        SL.Store.write(doc);
+        toast('已清除 ' + removed + ' 条示例记录');
+        renderSettings();
+        renderManager();
+      });
+    }
+  }
+
+  function openClearDialog() {
+    const dialog = q('#clear-dialog');
+    if (!dialog) return;
+    const doc = SL.Store.read();
+    const total = q('[data-clear-total]');
+    const input = q('[data-clear-input]');
+    const confirm = q('[data-clear-confirm]');
+    const error = q('[data-clear-error]');
+    if (total) total.textContent = doc.sessions.length;
+    if (input) input.value = '';
+    if (confirm) confirm.disabled = true;
+    if (error) error.hidden = true;
+    if (SL.UI && SL.UI.openDialog) SL.UI.openDialog(dialog);
+    window.setTimeout(function () {
+      if (input) input.focus();
+    }, 40);
+  }
+
+  function closeClearDialog() {
+    const dialog = q('#clear-dialog');
+    if (dialog && SL.UI && SL.UI.closeDialog) SL.UI.closeDialog(dialog);
+    else if (dialog) dialog.close();
+  }
+
+  function bindClear() {
+    const open = q('[data-backup-clear]');
+    const dialog = q('#clear-dialog');
+    const form = q('[data-clear-form]');
+    const input = q('[data-clear-input]');
+    const confirm = q('[data-clear-confirm]');
+    const error = q('[data-clear-error]');
+    if (open) open.addEventListener('click', openClearDialog);
+    if (input && confirm) {
+      input.addEventListener('input', function () {
+        confirm.disabled = input.value.trim() !== '删除';
+      });
+    }
+    if (form) {
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!input || input.value.trim() !== '删除') {
+          if (error) {
+            error.textContent = '要输入「删除」两个字才能清空。';
+            error.hidden = false;
+          }
+          return;
+        }
+        downloadSnapshot('pre-clear');
+        const doc = SL.Store.defaults();
+        doc.settings.demoCleared = true;
+        SL.Store.write(doc);
+        pendingImport = null;
+        closeClearDialog();
+        renderSettings();
+        renderManager();
+        toast('已清空全部数据');
+      });
+    }
+    if (dialog) {
+      dialog.addEventListener('click', function (event) {
+        const target = event.target;
+        if (target.closest && (target.closest('[data-clear-cancel]') || target.closest('[data-clear-confirm]'))) {
+          if (target.closest('[data-clear-cancel]')) {
+            event.preventDefault();
+            closeClearDialog();
+          }
+        }
+      });
+      dialog.addEventListener('close', function () {
+        if (input) input.value = '';
+        if (confirm) confirm.disabled = true;
+        if (error) error.hidden = true;
+      });
+    }
+  }
+
+
   function init() {
     if (document.body.getAttribute('data-page') !== 'settings') return;
     if (!SL.Store || !SL.UI) return;
+    if (SL.Seed && typeof SL.Seed.ensure === 'function') {
+      try { SL.Seed.ensure(); } catch (err) { /* 已有数据优先 */ }
+    }
     bindManager();
     bindDialog();
+    bindGoals();
+    bindBackup();
+    bindClear();
     renderManager();
+    renderSettings();
     if (SL.Store.available === false) {
       toast('本地存储不可用，类型只在本次页面里有效', 'danger');
     }
@@ -545,6 +893,8 @@
     validateDraft: validateDraft,
     draftFromType: draftFromType,
     readMetricRows: readMetricRows,
+    renderGoals: renderGoals,
+    renderBackup: renderBackup,
     init: init,
   };
 })();
