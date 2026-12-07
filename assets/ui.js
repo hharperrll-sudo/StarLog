@@ -384,6 +384,139 @@
     }
   }
 
+  /* ---------- 7.5 天气（Phase 18） ---------- */
+  const WEATHER_LABELS = {
+    clear: '晴',
+    partly: '多云',
+    cloudy: '阴',
+    overcast: '闷 / 霾',
+    rain: '雨',
+    storm: '雷雨',
+    snow: '雪',
+    fog: '雾',
+  };
+  const WEATHER_CODES = Object.keys(WEATHER_LABELS);
+  const WMO_MAP = {
+    0: 'clear',
+    1: 'partly',
+    2: 'partly',
+    3: 'cloudy',
+    45: 'fog',
+    48: 'fog',
+    51: 'rain', 53: 'rain', 55: 'rain', 56: 'rain', 57: 'rain',
+    61: 'rain', 63: 'rain', 65: 'rain', 66: 'rain', 67: 'rain',
+    71: 'snow', 73: 'snow', 75: 'snow', 77: 'snow',
+    80: 'rain', 81: 'rain', 82: 'rain',
+    85: 'snow', 86: 'snow',
+    95: 'storm', 96: 'storm', 99: 'storm',
+  };
+  const WEATHER_GEO_KEY = 'starlog.weather.geo.v1';
+  let geoCache = null;
+
+  function mapWmo(code) {
+    const n = Number(code);
+    if (!isFinite(n)) return null;
+    return WMO_MAP[Math.round(n)] || null;
+  }
+
+  function weatherLabel(code) {
+    return WEATHER_LABELS[code] || '未知';
+  }
+
+  function readGeoCache() {
+    if (geoCache) return geoCache;
+    try {
+      const raw = window.sessionStorage.getItem(WEATHER_GEO_KEY);
+      if (raw) {
+        const hit = JSON.parse(raw);
+        const lat = Number(hit && hit.lat);
+        const lon = Number(hit && hit.lon);
+        if (isFinite(lat) && isFinite(lon)) {
+          geoCache = { lat: lat, lon: lon };
+          return geoCache;
+        }
+      }
+    } catch (err) { /* 隐私模式 / file:// 下 sessionStorage 可能不可用 */ }
+    return null;
+  }
+
+  function saveGeoCache(lat, lon) {
+    geoCache = { lat: lat, lon: lon };
+    try {
+      window.sessionStorage.setItem(WEATHER_GEO_KEY, JSON.stringify(geoCache));
+    } catch (err) { /* 不缓存也能用 */ }
+  }
+
+  function weatherError(reason, message) {
+    const error = new Error(message || reason);
+    error.reason = reason;
+    return error;
+  }
+
+  function currentPosition() {
+    return new Promise(function (resolve, reject) {
+      if (!navigator.geolocation) {
+        reject(weatherError('unsupported', '这台设备不支持定位'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(resolve, function (error) {
+        reject(weatherError(error && error.code === 1 ? 'denied' : 'timeout', error && error.message));
+      }, { enableHighAccuracy: false, timeout: 2500, maximumAge: 600000 });
+    });
+  }
+
+  /* 只请求 Open-Meteo；坐标四舍五入到 2 位再发出，不附带任何其他数据 */
+  function fetchWeather() {
+    const settings = SL.Store ? SL.Store.read().settings : { autoWeather: false };
+    if (!settings || settings.autoWeather !== true) {
+      return Promise.reject(weatherError('off', '设置里已关闭自动天气'));
+    }
+    const cached = readGeoCache();
+    const position = cached ? Promise.resolve({ coords: { latitude: cached.lat, longitude: cached.lon } }) : currentPosition();
+    return position.then(function (pos) {
+      const lat = Math.round(Number(pos.coords.latitude) * 100) / 100;
+      const lon = Math.round(Number(pos.coords.longitude) * 100) / 100;
+      if (!isFinite(lat) || !isFinite(lon)) throw weatherError('unsupported', '定位结果不可用');
+      saveGeoCache(lat, lon);
+      const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(2) +
+        '&longitude=' + lon.toFixed(2) + '&current=temperature_2m,weather_code&timezone=auto';
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      let timer = 0;
+      const timed = new Promise(function (resolve, reject) {
+        timer = window.setTimeout(function () {
+          if (controller) controller.abort();
+          reject(weatherError('timeout', '天气接口超时'));
+        }, 2500);
+      });
+      const request = fetch(url, {
+        signal: controller ? controller.signal : undefined,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+      }).then(function (response) {
+        if (!response.ok) throw weatherError('network', '天气接口返回 ' + response.status);
+        return response.json();
+      }).then(function (json) {
+        const current = (json && json.current) || {};
+        const code = mapWmo(current.weather_code);
+        const temp = Number(current.temperature_2m);
+        if (!code) throw weatherError('weather', '没有读到天气');
+        return {
+          code: code,
+          tempC: isFinite(temp) ? Math.round(temp * 10) / 10 : null,
+          auto: true,
+        };
+      });
+      return Promise.race([request, timed]).then(function (result) {
+        clearTimeout(timer);
+        return result;
+      }, function (error) {
+        clearTimeout(timer);
+        throw error;
+      });
+    });
+  }
+
   /* ---------- 8. Toast / Dialog ---------- */
   let toastTimer = 0;
 
@@ -469,6 +602,11 @@
     openDialog,
     closeDialog,
     fmt,
+    WEATHER_LABELS,
+    WEATHER_CODES,
+    mapWmo,
+    weatherLabel,
+    fetchWeather,
     todayYmd,
     ymd,
     parseYmd,

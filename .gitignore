@@ -8,3 +8,10 @@
 .DS_Store
 Thumbs.db
 *.log
+
+# ---- 本地临时 / 发布检查 ----
+_dbg-*.html
+_dbg-*.js
+_dbg-*.json
+tmp-*.txt
+screenshots/

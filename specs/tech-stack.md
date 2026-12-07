@@ -86,7 +86,7 @@ fitness-log/
 │  │  └─ MAPPING.md           key ↔ 中文名 ↔ 文件名 对照表（素材同名对应）
 │  └─ favicon.svg
 ├─ dsh-fonts/zcool-kuaile.woff2  标题字体（SIL OFL 1.1）
-├─ 星星人/                      素材源总目录（不进部署包、页面不直接引用）
+├─ 星星人/                      可选素材归档（原素材源；不进部署包、当前仓库未包含）
 │  ├─ 星星人原图/               57 张商品实拍图，按标题命名（13 张实际是 JPEG → .jpg）
 │  └─ 星星人已抠图/             53 张透明底抠图，同名 .png，与 key 一一对应
 ├─ docs/requirements.md
@@ -145,7 +145,7 @@ fitness-log/
   weeklyGoalCount: 4,        // 每周目标次数
   weeklyGoalMinutes: 180,    // 每周目标分钟
   weekStartsOn: 1,           // 0=周日, 1=周一
-  autoWeather: true,         // 是否允许自动获取天气
+  autoWeather: false,        // 是否允许自动获取天气（默认关闭）
   lastBackupAt: null,        // 上次导出时间 ISO 字符串
   demoCleared: false         // 是否已清除过示例数据（清过就不再自动灌）
 }

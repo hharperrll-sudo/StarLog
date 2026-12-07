@@ -842,6 +842,7 @@
             })
             .sort(compareSessions);
           renderAll();
+          if (SL.UI) SL.UI.toast('另一个标签页更新了数据');
         } catch (err) {
           if (window.console) window.console.warn('[starlog] 看板刷新失败：', err);
         }

@@ -378,7 +378,7 @@
           weeklyGoalCount: 4,
           weeklyGoalMinutes: 180,
           weekStartsOn: 1,
-          autoWeather: true,
+          autoWeather: false,
           lastBackupAt: null,
           demoCleared: false,
         },
@@ -504,6 +504,12 @@
       '<span data-error-for="performance" hidden></span>',
       '<span data-error-for="note" hidden></span>',
       '<p data-log-status hidden></p>',
+      '<div data-weather-block>',
+      '<select data-weather-code><option value="">不填</option><option value="clear">晴</option><option value="partly">多云</option><option value="cloudy">阴</option><option value="overcast">闷 / 霾</option><option value="rain">雨</option><option value="storm">雷雨</option><option value="snow">雪</option><option value="fog">雾</option></select>',
+      '<input data-weather-temp type="number">',
+      '<button type="button" data-weather-auto><span data-weather-auto-label>自动获取</span></button>',
+      '<p data-weather-status></p>',
+      '</div>',
     ].join('');
     document.body.appendChild(form);
     return form;
@@ -642,7 +648,7 @@
           eq(doc.settings.weeklyGoalCount, 4, '默认每周 4 次');
           eq(doc.settings.weeklyGoalMinutes, 180, '默认每周 180 分钟');
           eq(doc.settings.weekStartsOn, 1, '默认周一开头');
-          eq(doc.settings.autoWeather, true, '默认自动获取天气');
+          eq(doc.settings.autoWeather, false, '默认关闭自动天气');
           eq(doc.settings.demoCleared, false, '默认没清过示例');
         });
       });
@@ -798,7 +804,7 @@
         eq(doc.settings.weeklyGoalCount, 14, '99 夹到上限 14');
         eq(doc.settings.weeklyGoalMinutes, 0, '负数夹到 0');
         eq(doc.settings.weekStartsOn, 0, '周日起始是合法的 0');
-        eq(doc.settings.autoWeather, true, '非法布尔值回落默认 true');
+        eq(doc.settings.autoWeather, false, '非法布尔值回落默认 false');
         eq(doc.settings.lastBackupAt, null, '不是字符串的备份时间回落 null');
       });
 
@@ -3821,6 +3827,312 @@
           empty.destroy();
           dropHost(emptyHost);
         }
+      });
+    });
+
+    /* ===== D 段 · 运动图表（Phase 14 / 15） ===== */
+    group('D15 · 运动图表：六类规格、数据、排序与空态', function () {
+      const doc = {
+        customTypes: [{
+          id: 'ct_test', name: '羽毛球', color: '#E887B0', icon: 'sparkle',
+          metrics: [
+            { id: 'm_1', name: '局数', unit: '局', type: 'number' },
+            { id: 'm_2', name: '手感', type: 'select', options: ['顺', '一般', '差'] },
+          ],
+        }],
+        sessions: [],
+      };
+      const all = fixtureSessions();
+
+      function bundle(type, customId) {
+        const info = SL.Sport.resolveType(type, customId || '', doc);
+        const list = SL.Sport.filterSessions(all, info, { today: FIXTURE_TODAY });
+        return { info: info, list: list, specs: SL.Sport.buildCharts(info, list, '12w') };
+      }
+
+      test('图表规格：六类页面的图表数量、key 与 full/half 布局', function () {
+        const strength = bundle('strength');
+        eq(strength.specs.length, 6, '力量 6 张图');
+        eq(strength.specs.map(function (spec) { return spec.key; }).join('|'),
+          'volume|monthly-sets|parts|exercises|performance|performance-trend', '力量图表顺序');
+        eq(strength.specs[0].span, 'full', '容量趋势整行');
+        eq(strength.specs[1].span, 'half', '每月组数半行');
+        eq(strength.specs[2].span, 'half', '部位分布半行');
+        eq(strength.specs[3].span, 'full', '动作 Top 5 整行');
+        eq(strength.specs[4].span, 'half', '表现分布半行');
+        eq(strength.specs[5].span, 'half', '平均表现趋势半行');
+
+        const incline = bundle('incline');
+        eq(incline.specs.length, 2, '爬坡 2 张图');
+        eq(incline.specs[0].key, 'metric', '爬坡默认指标图');
+        eq(incline.specs[0].title, '坡度趋势', '默认看坡度');
+        const speed = SL.Sport.buildCharts(incline.info, incline.list, '12w', { metric: 'speed' });
+        eq(speed[0].title, '速度趋势', '切到速度');
+        eq(speed[0].metric, 'speed', '规格带 metric');
+        const distance = SL.Sport.buildCharts(incline.info, incline.list, '12w', { metric: 'distance' });
+        eq(distance[0].title, '距离趋势', '切到距离');
+        const bad = SL.Sport.buildCharts(incline.info, incline.list, '12w', { metric: 'nope' });
+        eq(bad[0].metric, 'grade', '非法 metric 回退坡度');
+
+        const swim = bundle('swim');
+        eq(swim.specs.length, 3, '游泳 3 张图');
+        eq(swim.specs.map(function (spec) { return spec.key; }).join('|'), 'swolf|stroke|monthly-distance', '游泳图表顺序');
+
+        const run = bundle('run');
+        eq(run.specs.length, 3, '跑步 3 张图');
+        eq(run.specs.map(function (spec) { return spec.key; }).join('|'), 'distance|pace|cumulative', '跑步图表顺序');
+
+        const yoga = bundle('yoga');
+        eq(yoga.specs.length, 2, '瑜伽 2 张图');
+        eq(yoga.specs[1].kind, 'donut', '瑜伽形式用环图');
+
+        const custom = bundle('custom', 'ct_test');
+        const customList = custom.list.map(function (session) {
+          return Object.assign({}, session, { detail: { values: { m_1: 3, m_2: '顺' } } });
+        });
+        const customSpecs = SL.Sport.buildCharts(custom.info, customList, '12w');
+        eq(customSpecs.length, 2, '自定义 2 张图');
+        eq(customSpecs[0].key, 'metric-m_1', '数字指标出折线');
+        eq(customSpecs[1].key, 'select-m_2', '选项指标出环图');
+        eq(customSpecs[0].span, 'half', '数字图半行');
+      });
+
+      test('图表数据：按时间升序、数字有限、空列表不出图', function () {
+        const run = bundle('run');
+        const data = run.specs[0].data;
+        assert(data.length > 1, '跑步有多个点');
+        const dates = run.list.map(function (session) { return session.date; }).sort();
+        const firstDate = dates[0].split('-');
+        eq(data[0].label, parseInt(firstDate[1], 10) + '/' + parseInt(firstDate[2], 10), '折线首个点是区间最早记录');
+        const lastDate = dates[dates.length - 1].split('-');
+        eq(data[data.length - 1].label, parseInt(lastDate[1], 10) + '/' + parseInt(lastDate[2], 10), '折线最后点是区间最晚记录');
+        const encoded = JSON.stringify(run.specs.map(function (spec) { return spec.data; }));
+        assert(encoded.indexOf('NaN') < 0 && encoded.indexOf('Infinity') < 0, '图表数据没有 NaN / Infinity');
+
+        const strength = bundle('strength');
+        const volume = strength.specs[0].data;
+        assert(volume.every(function (item) { return item.value >= 0; }), '容量不为负');
+        assert(strength.specs[3].data.length > 0 && strength.specs[3].data.length <= 5, '动作 Top 5 最多 5 条');
+        assert(strength.specs[4].data.length === 5, '表现 5 档全部占位');
+
+        const custom = bundle('custom', 'ct_test');
+        const customList = custom.list.map(function (session) {
+          return Object.assign({}, session, { detail: { values: { m_1: 3, m_2: '顺' } } });
+        });
+        const customSpecs = SL.Sport.buildCharts(custom.info, customList, '12w');
+        assert(customSpecs[0].data.length === customList.length, '自定义数值每条记录一个点');
+        eq(customSpecs[1].data.reduce(function (sum, item) { return sum + item.value; }, 0), customList.length, '环图合计等于记录数');
+
+        eq(SL.Sport.buildCharts(run.info, [], '12w').length, 0, '空列表不出图');
+        eq(SL.Sport.buildCharts({ missing: true }, run.list, '12w').length, 0, 'missing 不出图');
+      });
+    });
+
+    /* ===== D 段 · 当天记录页（Phase 16） ===== */
+    group('D16 · 当天记录页：日期、当天汇总、完整明细与快改数据', function () {
+      test('日期工具：跨月、跨年、闰年与标题', function () {
+        eq(SL.Day.addDays('2026-12-07', 1), '2026-12-08', '加一天');
+        eq(SL.Day.addDays('2026-12-07', -1), '2026-12-06', '减一天');
+        eq(SL.Day.addDays('2026-03-01', -1), '2026-02-28', '跨月');
+        eq(SL.Day.addDays('2026-01-01', -1), '2025-12-31', '跨年');
+        eq(SL.Day.addDays('2024-03-01', -1), '2024-02-29', '闰年 2 月');
+        eq(SL.Day.dateHeading('2026-12-07', '2026-12-07'), '今天 · 12 月 7 日 · 周一', '今天的标题');
+        eq(SL.Day.dateHeading('2026-12-06', '2026-12-07'), '12 月 6 日 · 周日', '非今天的标题');
+        eq(SL.Day.dateHeading('2025-12-07', '2026-12-07'), '2025 年 12 月 7 日 · 周日', '跨年带年份');
+      });
+
+      test('当天模型：只取当天、按时间倒序、汇总时长与消耗', function () {
+        const doc = {
+          sessions: [
+            { id: 'a', date: '2026-12-07', startTime: '08:00', durationMin: 30, calories: 100 },
+            { id: 'b', date: '2026-12-07', startTime: '20:00', durationMin: 45, calories: 250 },
+            { id: 'c', date: '2026-12-06', startTime: '12:00', durationMin: 60, calories: 300 },
+            { id: 'd', date: '2026-12-07', startTime: '12:00', durationMin: 15 },
+          ],
+          customTypes: [],
+        };
+        const model = SL.Day.buildModel('2026-12-07', doc, '2026-12-07');
+        eq(model.count, 3, '只算当天 3 条');
+        eq(model.sessions.map(function (session) { return session.id; }).join('|'), 'b|d|a', '按开始时间倒序');
+        eq(model.minutes, 90, '时长 90 分');
+        eq(model.calories, 350, '消耗 350 kcal');
+        eq(model.empty, false, '非空');
+        eq(model.heading, '今天 · 12 月 7 日 · 周一', '模型带标题');
+
+        const empty = SL.Day.buildModel('2026-12-08', doc, '2026-12-07');
+        eq(empty.count, 0, '没有记录');
+        eq(empty.empty, true, '空状态');
+        eq(empty.minutes, 0, '空时长是 0');
+      });
+
+      test('完整明细与摘要：力量容量、游泳摘要、自定义指标', function () {
+        const doc = {
+          customTypes: [{
+            id: 'ct_test', name: '羽毛球', color: '#E887B0', icon: 'sparkle',
+            metrics: [
+              { id: 'm_1', name: '局数', unit: '局', type: 'number' },
+              { id: 'm_2', name: '手感', type: 'select', options: ['顺', '一般', '差'] },
+            ],
+          }],
+        };
+        const strength = {
+          id: 's1', type: 'strength', date: '2026-12-07', startTime: '19:30',
+          durationMin: 60, performance: 4, calories: 300,
+          detail: {
+            parts: ['back', 'core'],
+            exercises: [{ name: '高位下拉', sets: [{ weight: 42.5, reps: 13 }, { weight: 45, reps: 11 }] }],
+          },
+        };
+        const sRows = SL.Day.detailList(strength, doc);
+        const find = function (rows, label) {
+          return rows.filter(function (item) { return item.label === label; })[0];
+        };
+        assert(!!find(sRows, '部位'), '有部位');
+        eq(find(sRows, '部位').value, '背部 · 核心', '部位翻译');
+        eq(find(sRows, '总容量').value, '1,048 kg', '容量按重量 × 次数');
+        const chips = SL.Day.summaryChips(strength);
+        assert(chips.indexOf('1 小时') >= 0, '摘要含时长');
+        assert(chips.indexOf('300 kcal') >= 0, '摘要含消耗');
+
+        const swim = {
+          id: 's2', type: 'swim', date: '2026-12-07', startTime: '18:00',
+          durationMin: 45, performance: 4, calories: 320,
+          detail: { distance: 1500, poolLength: 50, avgSwolf: 42, stroke: 'freestyle' },
+        };
+        const swimChips = SL.Day.summaryChips(swim);
+        assert(swimChips.indexOf('1,500 m') >= 0, '游泳摘要含米数');
+        assert(swimChips.indexOf('SWOLF 42') >= 0, '游泳摘要含 SWOLF');
+        const swimRows = SL.Day.detailList(swim, doc);
+        eq(find(swimRows, '泳姿').value, '自由泳', '泳姿中文');
+
+        const custom = {
+          id: 's3', type: 'custom', customTypeId: 'ct_test', date: '2026-12-07',
+          startTime: '19:00', durationMin: 60, performance: 4,
+          detail: { values: { m_1: 3, m_2: '顺' } },
+        };
+        const info = SL.Day.typeInfo(custom, doc);
+        eq(info.label, '羽毛球', '自定义名称');
+        const cRows = SL.Day.detailList(custom, doc);
+        eq(find(cRows, '局数').value, '3 局', '自定义数字带单位');
+        eq(find(cRows, '手感').value, '顺', '自定义选项');
+        eq(SL.Day.typeInfo({ type: 'custom', customTypeId: 'nope' }, doc).label, '自定义运动', '缺失类型回退');
+      });
+    });
+
+    /* ===== D 段 · 设置页目标与备份（Phase 17） ===== */
+    group('D17 · 设置页：目标回填、备份状态与示例清理提醒', function () {
+      test('目标表单：回填保存后的次数与分钟', function () {
+        withStore({}, function () {
+          SL.Store.updateSettings({ weeklyGoalCount: 6, weeklyGoalMinutes: 240 });
+          const host = document.createElement('div');
+          host.innerHTML = [
+            '<input data-goal-count type="number">',
+            '<input data-goal-minutes type="number">',
+            '<select data-goal-week-start><option value="1">周一</option><option value="0">周日</option></select>',
+            '<p data-goals-hint></p>',
+            '<span data-goals-badge></span>',
+          ].join('');
+          (document.getElementById('sl-selftest-stage') || document.body).appendChild(host);
+          try {
+            SL.Settings.renderGoals();
+            eq(host.querySelector('[data-goal-count]').value, '6', '回填每周次数');
+            eq(host.querySelector('[data-goal-minutes]').value, '240', '回填每周分钟');
+            eq(host.querySelector('[data-goal-week-start]').value, '1', '回填周起始');
+            eq(host.querySelector('[data-goals-hint]').textContent, '本周目标：6 次 · 240 分钟', '目标摘要');
+            eq(host.querySelector('[data-goals-badge]').textContent, '每周 6 次', '目标徽标');
+          } finally {
+            host.remove();
+          }
+        });
+      });
+
+      test('备份状态：上次备份、记录数、示例数与过期提醒', function () {
+        const old = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString();
+        withStore({}, function () {
+          for (let i = 0; i < 6; i += 1) {
+            SL.Store.addSession({
+              type: 'run', date: '2026-12-07', startTime: '0' + i + ':00',
+              durationMin: 30, performance: 4, demo: i === 0,
+              detail: { distance: 5, avgSpeed: 10 },
+            });
+          }
+          SL.Store.updateSettings({ lastBackupAt: old });
+          const host = document.createElement('div');
+          host.innerHTML = [
+            '<p data-backup-status></p><p data-backup-reminder hidden></p>',
+            '<p data-backup-count></p><p data-demo-count></p>',
+            '<button data-backup-demo hidden></button><span data-backup-badge></span>',
+          ].join('');
+          (document.getElementById('sl-selftest-stage') || document.body).appendChild(host);
+          try {
+            SL.Settings.renderBackup();
+            assert(host.querySelector('[data-backup-status]').textContent.indexOf('上次备份') === 0, '有上次备份时间');
+            assert(host.querySelector('[data-backup-status]').textContent.indexOf('天前') > 0, '显示多少天前');
+            eq(host.querySelector('[data-backup-count]').textContent, '6 条记录', '记录数');
+            eq(host.querySelector('[data-demo-count]').textContent, '1 条示例', '示例数');
+            eq(host.querySelector('[data-backup-demo]').hidden, false, '有示例时显示清除按钮');
+            eq(host.querySelector('[data-backup-badge]').textContent, '已备份', '备份徽标');
+            eq(host.querySelector('[data-backup-reminder]').hidden, false, '超过 14 天提醒');
+            assert(host.querySelector('[data-backup-reminder]').textContent.indexOf('6 条记录') > 0, '提醒带记录数');
+          } finally {
+            host.remove();
+          }
+        });
+      });
+    });
+
+    group('D18 · 天气：WMO 映射、表单读写、关闭时不发请求', function () {
+      test('mapWmo：8 个代表码 + 未知码', function () {
+        eq(SL.UI.mapWmo(0), 'clear', '0 → 晴');
+        eq(SL.UI.mapWmo(1), 'partly', '1 → 多云');
+        eq(SL.UI.mapWmo(2), 'partly', '2 → 多云');
+        eq(SL.UI.mapWmo(3), 'cloudy', '3 → 阴');
+        eq(SL.UI.mapWmo(45), 'fog', '45 → 雾');
+        eq(SL.UI.mapWmo(61), 'rain', '61 → 雨');
+        eq(SL.UI.mapWmo(71), 'snow', '71 → 雪');
+        eq(SL.UI.mapWmo(95), 'storm', '95 → 雷雨');
+        eq(SL.UI.mapWmo(999), null, '未知码回 null');
+        eq(SL.UI.weatherLabel('overcast'), '闷 / 霾', '显示名');
+      });
+
+      test('天气表单：on/off、自动标记与保存往返', function () {
+        withStore({}, function () {
+          const form = logFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'strength', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+              performance: 3, weather: { code: 'rain', tempC: 18.5, auto: true },
+            });
+            const values = SL.Log.readForm(form);
+            deepEq(values.weather, { code: 'rain', tempC: 18.5, auto: true }, '自动天气读回');
+
+            SL.Log.setWeather(form, { code: 'clear', tempC: 0, auto: false });
+            deepEq(SL.Log.readForm(form).weather, { code: 'clear', tempC: 0, auto: false }, '0 度不被丢掉');
+            eq(form.getAttribute('data-weather-source'), 'false', '手动标记为 false');
+
+            const saved = SL.Log.save(values, '');
+            deepEq(SL.Store.getSession(saved.id).weather, { code: 'rain', tempC: 18.5, auto: true }, '天气落库');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('autoWeather 关闭：fetchWeather 直接拒绝且不调用 fetch', function () {
+        return withStore({}, function () {
+          SL.Store.updateSettings({ autoWeather: false });
+          const oldFetch = window.fetch;
+          let calls = 0;
+          window.fetch = function () { calls += 1; return Promise.reject(new Error('不应发请求')); };
+          return SL.UI.fetchWeather().then(function () {
+            window.fetch = oldFetch;
+            throw new Error('关闭时不应成功');
+          }, function (err) {
+            window.fetch = oldFetch;
+            eq(err && err.reason, 'off', '拒绝原因是 off');
+            eq(calls, 0, 'fetch 调用 0 次');
+          });
+        });
       });
     });
   }

@@ -160,7 +160,7 @@
       weeklyGoalCount: 4,
       weeklyGoalMinutes: 180,
       weekStartsOn: 1,
-      autoWeather: true,
+      autoWeather: false,
       lastBackupAt: null,
       demoCleared: false,
     };
@@ -178,7 +178,7 @@
     out.weeklyGoalCount = intIn(src.weeklyGoalCount, 1, 14, 4);
     out.weeklyGoalMinutes = intIn(src.weeklyGoalMinutes, 0, 7 * 24 * 60, 180);
     out.weekStartsOn = num(src.weekStartsOn, 1) === 0 ? 0 : 1;
-    out.autoWeather = bool(src.autoWeather, true);
+    out.autoWeather = bool(src.autoWeather, false);
     out.lastBackupAt = typeof src.lastBackupAt === 'string' && src.lastBackupAt.trim() ? src.lastBackupAt : null;
     out.demoCleared = bool(src.demoCleared, false);
     return out;
