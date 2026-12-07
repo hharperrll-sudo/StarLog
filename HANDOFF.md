@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–10 已实现并自测通过，等用户确认**。
+> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–11 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 10 完成：`SL.Log` 力量编辑器 + `log.html` 1.6 倍长表单 + `app.css` 第 25 节编辑器样式 + D11 4 条用例；全站自测合计 **154 条用例 / 1528 条断言全绿**，记录页三尺寸 `check_design` 0 问题。
-下一阶段是 **Phase 11 · 有氧三类型表单**（爬坡 / 游泳 / 跑步·爬山），开始前等用户发话。
+Phase 11 完成：`SL.Log` 三个有氧分支（爬坡 / 游泳 / 跑步·爬山）+ 摘要卡 + `log.html` 有氧表单 + `app.css` 有氧样式 + D12 3 条用例；全站自测合计 **157 条用例 / 1578 条断言全绿**，记录页五种状态 × 三尺寸 `check_design` 0 问题。
+下一阶段是 **Phase 12 · 自定义运动类型**，开始前等用户发话。
 
 ## 已完成
 
@@ -20,7 +20,8 @@ Phase 10 完成：`SL.Log` 力量编辑器 + `log.html` 1.6 倍长表单 + `app.
 | 首页看板 `SL.Index` | `assets/page-index.js` + `assets/app.css` 第 24 节 | ✅ Phase 8 |
 | 记录页骨架 `SL.Log` | `assets/page-log.js` + `assets/app.css` 第 25 节 | ✅ Phase 9 |
 | 力量编辑器（`SL.Log` 力量分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 25 节 | ✅ Phase 10 |
-| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–9 |
+| 有氧三类型（`SL.Log` 有氧分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 25 节 | ✅ Phase 11 |
+| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–11 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
 | 图表演廊（11 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 / 7 / 8 |
@@ -105,7 +106,7 @@ Phase 10 完成：`SL.Log` 力量编辑器 + `log.html` 1.6 倍长表单 + `app.
 - 验证：Phase 9 当时 `sgcheck` **150 / 150（1489 断言）**，D10 4 条；Phase 10 后为 **154 / 154（1528 断言）**。
 - 已知边界：当天页仍是 Phase 16 占位；记录已进 Store、首页同步，Phase 16 打开即读。真实浏览器里的「点击保存」没有自动化脚本，D10 覆盖纯逻辑与 `addSession/updateSession`。
 
-## Phase 10 交付细节（Phase 11 起会扩展）
+## Phase 10 交付细节（Phase 11 已扩展）
 
 - 入口仍是 `page-log.js`（`SL.Log`），力量分支新增：6 部位多选、第一部位顺序徽标、动作行、组行（重量 kg / 次数 / 复制 / 删除）、加组 / 加动作、实时总组数与总容量、自重 0kg 只计组数、历史动作名 `<datalist>`。
 - 数据形状：`detail = { parts: string[], exercises: [{ name, sets: [{ weight, reps }] }] }`，**扁平**，和 tech-stack 4.5 / `store.js` 的 normalize 一致；不再使用 `detail.strength`。
@@ -116,6 +117,22 @@ Phase 10 完成：`SL.Log` 力量编辑器 + `log.html` 1.6 倍长表单 + `app.
 - URL 行为不变：`id` 优先编辑；`type` 仍只开放力量；保存成功后回 `ref || index.html`。
 - 验证：`sgcheck.html` **154 / 154（1528 断言）**，D11 4 条 —— 2 动作 5 组总组数 5 / 容量 2,280、自重 0kg 只计组数、删组同步、validateStrength 边界、编辑回填 + 历史联想 + 部位顺序。`check_design` 记录页 × 390/834/1440 **0 问题**；390 / 834 / 1440 review 通过。
 - 真实浏览器里的「点击保存」已用临时 iframe harness 手动验证：默认时长 45、加动作、填 60 kg × 10 → 提交后 Store 变 35 条且首条详情 weight=60；D11 覆盖纯逻辑，临时 harness 不留在产品文件。
+
+## Phase 11 交付细节（Phase 12 起会扩展）
+
+- 入口仍是 `page-log.js`（`SL.Log`），版本 `0.4.0`；类型 chips 开放力量 / 爬坡 / 游泳 / 跑步四种，`yoga` / `custom` 仍标「即将支持」并禁用；`?type=incline|swim|run` 直接预选，`?type=yoga|custom` 走空态；未知 `type` 回退力量。
+- 数据形状（与 tech-stack 4.5 一致，全部扁平）：
+  - `incline { distance, avgGrade, avgSpeed }`，坡度是 0–100 的百分比，`distance` 为 km；
+  - `swim { distance, poolLength, avgSwolf, stroke }`，`distance` 为 m，`poolLength` 10–100 整数（默认 25），`stroke` 取 `freestyle|breaststroke|backstroke|butterfly|medley`；
+  - `run { distance, avgSpeed }`，`distance` 为 km，`avgSpeed` 为 km/h；配速只做展示 / 输入换算，不另存字段。
+- 换算：`SL.Log.speedToPace(9.4) === 6'23"`，`SL.Log.paceToSpeed('6:23') ≈ 9.4`，`paceToSpeed` 接受 `6:23` / `6'23"` / `6.38`；`cardioSummary('incline', {distance:5.1, avgGrade:8})` 的累计爬升 = `Math.round(5.1*1000*8/100) = 408 m`；`cardioSummary('swim', {distance:1500, poolLength:50})` 的趟数 = `30 趟`，不能整除时写「约 N 趟」。
+- 摘要卡：`[data-summary="<type>-<key>"]`，爬坡 `distance/grade/climb`、游泳 `distance/laps/swolf`、跑步 `distance/pace/speed`；初始空值一律「—」，不出 `NaN`；`SL.Log.syncCardioSummary(form)` 触发同步（`fillCardio`、`setType`、输入事件都会调用）。
+- 类型提示：`data-type-hint`，力量「填完时长再往下加部位和动作」，有氧「有氧指标可留空，填多少算多少」。
+- 保存：`save` 把有氧 `detail` 原样交给 `Store.addSession` / `updateSession`；`returnHref` 有氧优先回当前 `type` 的 `sport.html?type=`，若从 `day.html` 打开则回当天页；力量行为不变（`ref || index.html`）。
+- 表单顺序：类型 chips → 日期 / 开始时间 → 时长 / 热量 → 力量细节或对应有氧细节 → 心率 / 表现 / 备注；移动端先出必填项。
+- 样式：`app.css` 第 25 节 `.log-cardio` / `.cardio-head` / `.cardio-art` / `.cardio-icon` / `.unit-input` / `.cardio-summary` / `.cardio-stat` / `.log-pool` / `.log-strokes`；单位后缀用 `--muted` 保证对比度；`>=720px` 类型 chips 3 列，手机 2 列；390 有氧字段单列，摘要 3 列。
+- 验证：`sgcheck.html` **157 / 157 通过（1578 条断言）**，D12 3 条 —— 爬坡 408m 累计、跑步 9.4 → `6'23"/km` 与双向换算、保存细节；游泳 1500/50 = 30 趟、自定义 33m = 约 45 趟、泳姿 / 池长 / 坡度 / 速度边界；空有氧值无 `NaN`、配速填写摘要同步、整体校验把错误归到 `incline`。`check_design` 记录页 + incline/swim/run/yoga 五种状态 × 390/834/1440 **0 问题**；390/834/1440 review 通过。
+- 已知边界：`yoga` / `custom` 仍空态；当天页仍是 Phase 16 占位；真实浏览器「点击保存」仍无提交进仓库的自动化脚本，D12 覆盖逻辑 / DOM 往返 / Store 落库，类型切换与填值用临时 harness 验证后已删。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
 
@@ -130,9 +147,9 @@ Phase 10 完成：`SL.Log` 力量编辑器 + `log.html` 1.6 倍长表单 + `app.
 
 ## 下一步
 
-1. **等待**：Phase 10 已完成；等用户发话再开 Phase 11（有氧三类型表单）。
-2. Phase 11 要点：`page-log.js` 三个有氧分支 + 摘要卡；爬坡坡度百分比；游泳池长 25/50/自定义、泳姿、SWOLF；跑步速度 ↔ 配速双向显示；距离单位 km（游泳 m）；保存后回 `sport.html?type=`；空值不产生 `NaN`。
-3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11；不要把示例数据写进自测 fixture。
+1. **等待**：Phase 11 已完成；等用户发话再开 Phase 12（自定义运动类型）。
+2. Phase 12 要点：`customTypes` 定义 / 指标编辑 / 记录页接入 / 首页频次与最近记录识别；改 `store.js` 前先看 A 段的自定义类型 CRUD。
+3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11 / D12；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务
 
@@ -154,4 +171,4 @@ Phase 10 完成：`SL.Log` 力量编辑器 + `log.html` 1.6 倍长表单 + `app.
 - 抠图单张 0.4–1.1MB、1087×1430，最大只显示 188px 高；压图排到 Phase 19/20（本机没有缩放工具）。
 - `tmp-rename-test.txt` 是测试残留，沙箱删不掉，需要手动删。
 - 本机 shell 已能跑 `node` / `git` / `python3` 并写入工作区；静态检查可用 `node --check` / `git diff --check`，交互验证仍走设计台无头浏览器（`check_design` / `look_design`）。
-- 记录页的真实点击保存仍没有**提交进仓库的**自动化脚本：D10 / D11 覆盖 `validate` / `save` / `addSession` / 编辑器合计；Phase 10 的 `init` 默认值、加动作、输入实时合计与一次性提交落库由 review / 临时 iframe harness 验证，未纳入自测。
+- 记录页的真实点击保存仍没有**提交进仓库的**自动化脚本：D10 / D11 / D12 覆盖 `validate` / `save` / `fillForm` / 摘要 / `addSession` / 编辑器合计；Phase 10 的力量默认值、加动作、实时合计与一次性提交落库由临时 iframe harness 验证，Phase 11 的类型切换 / 填值 / 摘要同步也用临时 harness 验证，均未留在产品文件。

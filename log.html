@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>记录 · 星练 Starlog</title>
-  <meta name="description" content="记录一次力量训练：日期、时间、时长和表现，几项就能保存，回到看板点亮今天。">
+  <meta name="description" content="记录一次训练：力量、爬坡、游泳或跑步，填完几项就能保存，回到看板点亮今天。">
   <meta name="theme-color" content="#F6F2E6">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/tokens.css">
@@ -56,13 +56,13 @@
                 <span class="label" id="log-type-label">练了什么 <span class="label__req">*</span></span>
                 <div class="chips log-type" role="group" aria-labelledby="log-type-label">
                   <button type="button" class="chip is-active" data-type="strength" aria-pressed="true"><span data-icon="dumbbell"></span>力量</button>
-                  <button type="button" class="chip" data-type="incline" aria-pressed="false" disabled><span data-icon="mountain"></span>爬坡<span class="chip__soon">即将支持</span></button>
-                  <button type="button" class="chip" data-type="swim" aria-pressed="false" disabled><span data-icon="wave"></span>游泳<span class="chip__soon">即将支持</span></button>
-                  <button type="button" class="chip" data-type="run" aria-pressed="false" disabled><span data-icon="footprint"></span>跑步<span class="chip__soon">即将支持</span></button>
+                  <button type="button" class="chip" data-type="incline" aria-pressed="false"><span data-icon="mountain"></span>爬坡</button>
+                  <button type="button" class="chip" data-type="swim" aria-pressed="false"><span data-icon="wave"></span>游泳</button>
+                  <button type="button" class="chip" data-type="run" aria-pressed="false"><span data-icon="footprint"></span>跑步</button>
                   <button type="button" class="chip" data-type="yoga" aria-pressed="false" disabled><span data-icon="heart"></span>瑜伽<span class="chip__soon">即将支持</span></button>
                   <button type="button" class="chip" data-type="custom" aria-pressed="false" disabled><span data-icon="sparkle"></span>自定义<span class="chip__soon">即将支持</span></button>
                 </div>
-                <p class="hint">带 * 的必填；填完时长再往下加部位和动作。</p>
+                <p class="hint" data-type-hint>带 * 的必填；填完时长再往下加部位和动作。</p>
               </div>
 
               <div class="log-grid">
@@ -129,6 +129,123 @@
                 <datalist id="log-ex-names" data-ex-names></datalist>
               </div>
 
+              <div class="log-cardio" data-cardio-section="incline" data-field="incline" tabindex="-1" hidden aria-describedby="log-err-incline">
+                <div class="cardio-head">
+                  <div>
+                    <h2 class="cardio-title">爬坡细节 <span class="label__optional">可选</span></h2>
+                    <p class="hint">按跑步机坡度或户外平均坡度填；速度填平均速度。</p>
+                  </div>
+                  <div class="cardio-art" data-art="incline" data-size="sm" aria-hidden="true"></div>
+                </div>
+                <div class="log-grid">
+                  <label class="field" for="log-incline-distance">
+                    <span class="label">距离 <span class="label__optional">可选</span></span>
+                    <span class="unit-input"><input class="input" id="log-incline-distance" type="number" inputmode="decimal" min="0" max="200" step="0.01" placeholder="5.1" data-cardio-field="distance"><span class="unit-input__suffix">km</span></span>
+                    <span class="hint">这次走了多远。</span>
+                  </label>
+                  <label class="field" for="log-incline-grade">
+                    <span class="label">平均坡度 <span class="label__optional">可选</span></span>
+                    <span class="unit-input"><input class="input" id="log-incline-grade" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="8" data-cardio-field="avgGrade"><span class="unit-input__suffix">%</span></span>
+                    <span class="hint">0–100%，空着也行。</span>
+                  </label>
+                  <label class="field" for="log-incline-speed">
+                    <span class="label">平均速度 <span class="label__optional">可选</span></span>
+                    <span class="unit-input"><input class="input" id="log-incline-speed" type="number" inputmode="decimal" min="0" max="60" step="0.1" placeholder="4.2" data-cardio-field="avgSpeed"><span class="unit-input__suffix">km/h</span></span>
+                    <span class="hint">跑步机的平均速度。</span>
+                  </label>
+                </div>
+                <div class="cardio-summary" aria-live="polite">
+                  <div class="cardio-stat"><span class="cardio-stat__label">距离</span><b data-summary="incline-distance">—</b></div>
+                  <div class="cardio-stat"><span class="cardio-stat__label">平均坡度</span><b data-summary="incline-grade">—</b></div>
+                  <div class="cardio-stat"><span class="cardio-stat__label">累计爬升</span><b data-summary="incline-climb">—</b></div>
+                </div>
+                <span class="error" id="log-err-incline" data-error-for="incline" hidden></span>
+              </div>
+
+              <div class="log-cardio" data-cardio-section="swim" data-field="swim" tabindex="-1" hidden aria-describedby="log-err-swim">
+                <div class="cardio-head">
+                  <div>
+                    <h2 class="cardio-title">游泳细节 <span class="label__optional">可选</span></h2>
+                    <p class="hint">距离用米；趟数按泳池长度自动算。</p>
+                  </div>
+                  <div class="cardio-icon cardio-icon--swim" data-icon="wave" aria-hidden="true"></div>
+                </div>
+                <div class="log-grid">
+                  <label class="field" for="log-swim-distance">
+                    <span class="label">距离 <span class="label__optional">可选</span></span>
+                    <span class="unit-input"><input class="input" id="log-swim-distance" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="1500" data-cardio-field="distance"><span class="unit-input__suffix">m</span></span>
+                    <span class="hint">按泳池实际距离填。</span>
+                  </label>
+                  <label class="field" for="log-swim-swolf">
+                    <span class="label">平均 SWOLF <span class="label__optional">可选</span></span>
+                    <input class="input" id="log-swim-swolf" type="number" inputmode="numeric" min="0" max="200" step="1" placeholder="42" data-cardio-field="avgSwolf">
+                    <span class="hint">越低越省力。</span>
+                  </label>
+                </div>
+                <div class="field">
+                  <span class="label">泳池长度 <span class="label__optional">可选</span></span>
+                  <div class="chips log-pool" role="group" aria-label="泳池长度">
+                    <button type="button" class="chip is-active" data-pool="25" aria-pressed="true">25 m</button>
+                    <button type="button" class="chip" data-pool="50" aria-pressed="false">50 m</button>
+                    <button type="button" class="chip" data-pool="custom" aria-pressed="false">自定义</button>
+                  </div>
+                  <label class="field log-pool-custom" data-pool-custom for="log-swim-pool" hidden>
+                    <span class="label">自定义长度</span>
+                    <span class="unit-input"><input class="input" id="log-swim-pool" type="number" inputmode="numeric" min="10" max="100" step="1" placeholder="25" data-cardio-field="poolLength"><span class="unit-input__suffix">m</span></span>
+                  </label>
+                  <span class="hint">25 / 50 m，或自己填。</span>
+                </div>
+                <div class="field">
+                  <span class="label">泳姿 <span class="label__optional">可选</span></span>
+                  <div class="chips log-strokes" role="group" aria-label="泳姿">
+                    <button type="button" class="chip is-active" data-stroke="freestyle" aria-pressed="true">自由泳</button>
+                    <button type="button" class="chip" data-stroke="breaststroke" aria-pressed="false">蛙泳</button>
+                    <button type="button" class="chip" data-stroke="backstroke" aria-pressed="false">仰泳</button>
+                    <button type="button" class="chip" data-stroke="butterfly" aria-pressed="false">蝶泳</button>
+                    <button type="button" class="chip" data-stroke="medley" aria-pressed="false">混合</button>
+                  </div>
+                </div>
+                <div class="cardio-summary" aria-live="polite">
+                  <div class="cardio-stat"><span class="cardio-stat__label">距离</span><b data-summary="swim-distance">—</b></div>
+                  <div class="cardio-stat"><span class="cardio-stat__label">趟数</span><b data-summary="swim-laps">—</b></div>
+                  <div class="cardio-stat"><span class="cardio-stat__label">SWOLF</span><b data-summary="swim-swolf">—</b></div>
+                </div>
+                <span class="error" id="log-err-swim" data-error-for="swim" hidden></span>
+              </div>
+
+              <div class="log-cardio" data-cardio-section="run" data-field="run" tabindex="-1" hidden aria-describedby="log-err-run">
+                <div class="cardio-head">
+                  <div>
+                    <h2 class="cardio-title">跑步细节 <span class="label__optional">可选</span></h2>
+                    <p class="hint">填速度会自动换算配速，填配速也会回填速度。</p>
+                  </div>
+                  <div class="cardio-art" data-art="run" data-size="sm" aria-hidden="true"></div>
+                </div>
+                <div class="log-grid">
+                  <label class="field" for="log-run-distance">
+                    <span class="label">距离 <span class="label__optional">可选</span></span>
+                    <span class="unit-input"><input class="input" id="log-run-distance" type="number" inputmode="decimal" min="0" max="200" step="0.01" placeholder="6.2" data-cardio-field="distance"><span class="unit-input__suffix">km</span></span>
+                    <span class="hint">这次跑了多远。</span>
+                  </label>
+                  <label class="field" for="log-run-speed">
+                    <span class="label">平均速度 <span class="label__optional">可选</span></span>
+                    <span class="unit-input"><input class="input" id="log-run-speed" type="number" inputmode="decimal" min="0" max="60" step="0.1" placeholder="9.4" data-cardio-field="avgSpeed"><span class="unit-input__suffix">km/h</span></span>
+                    <span class="hint">填 9.4，配速是 6'23"/km。</span>
+                  </label>
+                  <label class="field" for="log-run-pace">
+                    <span class="label">配速 <span class="label__optional">可选</span></span>
+                    <span class="unit-input"><input class="input" id="log-run-pace" type="text" inputmode="decimal" autocomplete="off" placeholder="6'23&quot;" data-cardio-field="pace"><span class="unit-input__suffix">/km</span></span>
+                    <span class="hint">也可以填 6:23，速度会跟着变。</span>
+                  </label>
+                </div>
+                <div class="cardio-summary" aria-live="polite">
+                  <div class="cardio-stat"><span class="cardio-stat__label">距离</span><b data-summary="run-distance">—</b></div>
+                  <div class="cardio-stat"><span class="cardio-stat__label">配速</span><b data-summary="run-pace">—</b></div>
+                  <div class="cardio-stat"><span class="cardio-stat__label">平均速度</span><b data-summary="run-speed">—</b></div>
+                </div>
+                <span class="error" id="log-err-run" data-error-for="run" hidden></span>
+              </div>
+
               <div class="log-grid">
                 <label class="field" for="log-avg-hr">
                   <span class="label">平均心率（bpm） <span class="label__optional">可选</span></span>
@@ -180,11 +297,11 @@
               <div class="log-tip__art" data-art="letter" data-size="md" aria-hidden="true"></div>
               <p class="log-tip__eyebrow">记录小贴士</p>
               <h2 class="log-tip__title">今天练点什么？</h2>
-              <p class="hint">先选部位，再把动作一组组加上；只记整体也可以。</p>
+              <p class="hint">先记整体，细节按需补；空着也不会出错。</p>
               <ul class="log-tip__list">
                 <li><span data-icon="calendar"></span><span><b>日期默认今天</b>，也能补记以前</span></li>
                 <li><span data-icon="star"></span><span><b>表现按体感选</b>，不用纠结精确</span></li>
-                <li><span data-icon="edit"></span><span><b>组数容量实时算</b>，0 kg 自重组不计容量</span></li>
+                <li><span data-icon="edit"></span><span><b>细节可以留空</b>，先记整体也没关系</span></li>
               </ul>
             </section>
           </aside>

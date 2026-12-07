@@ -535,6 +535,51 @@
     return form;
   }
 
+  function cardioFormHost() {
+    const form = logFormHost();
+    const wrap = document.createElement('div');
+    wrap.innerHTML = [
+      '<button type="button" class="chip" data-type="incline" aria-pressed="false">爬坡</button>',
+      '<button type="button" class="chip" data-type="swim" aria-pressed="false">游泳</button>',
+      '<span data-type-hint></span>',
+      '<div data-field="incline" data-cardio-section="incline" hidden>',
+      '<input data-cardio-field="distance">',
+      '<input data-cardio-field="avgGrade">',
+      '<input data-cardio-field="avgSpeed">',
+      '<span data-summary="incline-distance"></span>',
+      '<span data-summary="incline-grade"></span>',
+      '<span data-summary="incline-climb"></span>',
+      '</div>',
+      '<div data-field="run" data-cardio-section="run" hidden>',
+      '<input data-cardio-field="distance">',
+      '<input data-cardio-field="avgSpeed">',
+      '<input data-cardio-field="pace">',
+      '<span data-summary="run-distance"></span>',
+      '<span data-summary="run-pace"></span>',
+      '<span data-summary="run-speed"></span>',
+      '</div>',
+      '<div data-field="swim" data-cardio-section="swim" hidden>',
+      '<input data-cardio-field="distance">',
+      '<input data-cardio-field="avgSwolf">',
+      '<button type="button" data-pool="25" aria-pressed="true">25 m</button>',
+      '<button type="button" data-pool="50" aria-pressed="false">50 m</button>',
+      '<button type="button" data-pool="custom" aria-pressed="false">自定义</button>',
+      '<label data-pool-custom hidden><input data-cardio-field="poolLength"></label>',
+      '<button type="button" data-stroke="freestyle" aria-pressed="true">自由泳</button>',
+      '<button type="button" data-stroke="breaststroke" aria-pressed="false">蛙泳</button>',
+      '<span data-summary="swim-distance"></span>',
+      '<span data-summary="swim-laps"></span>',
+      '<span data-summary="swim-swolf"></span>',
+      '</div>',
+      '<span data-error-for="incline" hidden></span>',
+      '<span data-error-for="run" hidden></span>',
+      '<span data-error-for="swim" hidden></span>',
+      '<p data-log-status hidden></p>',
+    ].join('');
+    form.appendChild(wrap);
+    return form;
+  }
+
   function waitFor(predicate, timeout) {
     const limit = Date.now() + (timeout || 1000);
     return new Promise(function (resolve) {
@@ -3209,6 +3254,130 @@
             } finally {
               dropHost(list);
             }
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+    });
+
+    group('D12 · 有氧表单：爬坡/跑步/游泳摘要、回填与保存', function () {
+      test('爬坡累计爬升与跑步配速摘要、保存细节', function () {
+        withStore({}, function () {
+          const form = cardioFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'incline', date: '2026-12-07', startTime: '19:30', durationMin: 45, performance: 4,
+              detail: { distance: 5.1, avgGrade: 8, avgSpeed: 4.2 },
+            });
+            eq(form.querySelector('[data-summary="incline-distance"]').textContent, '5.1 km', '爬坡距离摘要');
+            eq(form.querySelector('[data-summary="incline-grade"]').textContent, '8%', '爬坡坡度摘要');
+            eq(form.querySelector('[data-summary="incline-climb"]').textContent, '408 m', '5.1 km × 8% = 408 m 累计爬升');
+            let values = SL.Log.readForm(form);
+            eq(values.type, 'incline', '读回爬坡类型');
+            eq(values.detail.distance, 5.1, '读回距离');
+            eq(values.detail.avgGrade, 8, '读回坡度');
+            eq(values.detail.avgSpeed, 4.2, '读回速度');
+            const incline = SL.Log.save(values);
+            eq(incline.type, 'incline', '保存爬坡类型');
+            eq(incline.detail.distance, 5.1, '爬坡细节落库');
+            eq(incline.detail.avgGrade, 8, '爬坡坡度落库');
+
+            SL.Log.fillForm(form, {
+              type: 'run', date: '2026-12-07', startTime: '20:00', durationMin: 30, performance: 4,
+              detail: { distance: 6.2, avgSpeed: 9.4 },
+            });
+            eq(form.querySelector('[data-cardio-field="pace"]').value, "6'23\"", '9.4 km/h 自动换算配速');
+            eq(form.querySelector('[data-summary="run-pace"]').textContent, "6'23\"/km", '配速摘要带 /km');
+            eq(form.querySelector('[data-summary="run-speed"]').textContent, '9.4 km/h', '速度摘要');
+            eq(SL.Log.speedToPace(9.4), "6'23\"", '速度转配速');
+            eq(SL.Log.paceToSpeed('6:23').toFixed(1), '9.4', '配速转速度');
+            values = SL.Log.readForm(form);
+            eq(values.type, 'run', '读回跑步类型');
+            eq(values.detail.avgSpeed, 9.4, '读回速度');
+            const run = SL.Log.save(values);
+            eq(run.type, 'run', '保存跑步类型');
+            eq(run.detail.avgSpeed, 9.4, '跑步速度落库');
+            eq(run.detail.distance, 6.2, '跑步距离落库');
+            eq(SL.Store.read().sessions.length, 2, '爬坡与跑步各存一条');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('游泳池长、趟数、泳姿与自定义池长', function () {
+        withStore({}, function () {
+          const form = cardioFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'swim', date: '2026-12-07', startTime: '18:00', durationMin: 40, performance: 3,
+              detail: { distance: 1500, poolLength: 50, avgSwolf: 42, stroke: 'breaststroke' },
+            });
+            eq(form.querySelector('[data-pool="50"]').getAttribute('aria-pressed'), 'true', '50 m 池长选中');
+            eq(form.querySelector('[data-pool-custom]').hidden, true, '50 m 时不显示自定义池长');
+            eq(form.querySelector('[data-summary="swim-laps"]').textContent, '30 趟', '1500 m / 50 m = 30 趟');
+            eq(form.querySelector('[data-summary="swim-swolf"]').textContent, '42', 'SWOLF 摘要');
+            eq(form.querySelector('[data-stroke="breaststroke"]').getAttribute('aria-pressed'), 'true', '蛙泳选中');
+            let values = SL.Log.readForm(form);
+            eq(values.type, 'swim', '读回游泳类型');
+            eq(values.detail.poolLength, 50, '读回池长');
+            eq(values.detail.distance, 1500, '读回距离');
+            eq(values.detail.stroke, 'breaststroke', '读回泳姿');
+            eq(SL.Log.validate(values, { today: '2026-12-07' }).ok, true, '游泳表单可保存');
+
+            SL.Log.setPool(form, 'custom');
+            eq(form.querySelector('[data-pool-custom]').hidden, false, '自定义池长显示');
+            SL.Log.fillForm(form, {
+              type: 'swim', date: '2026-12-07', startTime: '18:00', durationMin: 40, performance: 3,
+              detail: { distance: 1500, poolLength: 33, avgSwolf: 44, stroke: 'freestyle' },
+            });
+            eq(form.querySelector('[data-cardio-field="poolLength"]').value, '33', '自定义池长回填');
+            eq(form.querySelector('[data-summary="swim-laps"]').textContent, '约 45 趟', '1500/33 显示约 45 趟');
+            eq(SL.Log.validateCardio('swim', { distance: 1500, poolLength: 150, stroke: 'freestyle' }), '泳池长度要是 10–100 的整数', '池长越界被拦');
+            const swim = SL.Log.save(SL.Log.readForm(form));
+            eq(swim.type, 'swim', '保存游泳类型');
+            eq(swim.detail.poolLength, 33, '自定义池长落库');
+            eq(swim.detail.stroke, 'freestyle', '泳姿落库');
+            eq(swim.detail.distance, 1500, '游泳距离落库');
+            eq(SL.Log.validateCardio('swim', { distance: 1500, poolLength: 50, stroke: 'nope' }), '选一个泳姿', '非法泳姿被拦');
+            eq(SL.Log.validateCardio('incline', { avgGrade: 101 }), '坡度要在 0–100% 之间', '坡度越界被拦');
+            eq(SL.Log.validateCardio('run', { avgSpeed: 0 }), '平均速度要是正数；配速请填 6:23 这样', '0 速度被拦');
+          } finally {
+            dropHost(form);
+          }
+        });
+      });
+
+      test('空有氧值无 NaN、配速可填，整体校验识别有氧字段', function () {
+        withStore({}, function () {
+          const form = cardioFormHost();
+          try {
+            SL.Log.fillForm(form, {
+              type: 'run', date: '2026-12-07', startTime: '19:30', durationMin: 45, performance: 4,
+              detail: {},
+            });
+            eq(form.querySelector('[data-summary="run-distance"]').textContent, '—', '空距离显示破折号');
+            eq(form.querySelector('[data-summary="run-pace"]').textContent, '—', '空配速显示破折号');
+            const empty = SL.Log.readForm(form);
+            eq(empty.detail.avgSpeed, null, '空速度不是 NaN');
+            eq(SL.Log.validate(empty, { today: '2026-12-07' }).ok, true, '空有氧指标可留空保存');
+
+            const pace = form.querySelector('[data-cardio-field="pace"]');
+            pace.value = '6:23';
+            form.__runPaceTyping = true;
+            SL.Log.syncCardioSummary(form);
+            eq(form.querySelector('[data-summary="run-pace"]').textContent, "6'23\"/km", '配速填写后摘要同步');
+
+            const base = {
+              type: 'incline', date: '2026-12-07', startTime: '19:30', durationMin: 45,
+              calories: null, avgHr: null, maxHr: null, performance: 4, note: '',
+              detail: { distance: 5.1, avgGrade: 101, avgSpeed: 4.2 },
+            };
+            const bad = SL.Log.validate(base, { today: '2026-12-07' });
+            eq(bad.ok, false, '非法坡度整体校验不通过');
+            eq(bad.first, 'incline', '非法坡度被归到 incline');
+            eq(bad.errors.incline, '坡度要在 0–100% 之间', '非法坡度错误文案');
           } finally {
             dropHost(form);
           }

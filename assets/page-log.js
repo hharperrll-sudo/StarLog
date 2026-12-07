@@ -2,8 +2,9 @@
    星练 Starlog · 记录页
    负责：新建 / 编辑一条记录；URL 参数、通用字段、力量编辑、校验、保存与回跳
    被谁用：log.html
-   说明：Phase 10 开放力量编辑（部位 / 动作 / 组次）；读写拆成 readForm / fillForm，
-         校验拆成 validate，力量细节另有 readStrength / strengthTotals / validateStrength。
+   说明：Phase 10 开放力量编辑（部位 / 动作 / 组次）；Phase 11 加入爬坡 / 游泳 / 跑步
+         三个有氧分支。读写拆成 readForm / fillForm，校验拆成 validate；力量细节另有
+         readStrength / strengthTotals / validateStrength，有氧细节见 readCardio / validateCardio。
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,9 +12,16 @@
   const SL = (window.SL = window.SL || {});
 
   const PERF_WORDS = ['', '差', '一般', '还行', '很好', '爆棚'];
-  const FIELD_ORDER = ['type', 'date', 'startTime', 'durationMin', 'calories', 'strength', 'avgHr', 'maxHr', 'performance', 'note'];
+  const FIELD_ORDER = [
+    'type', 'date', 'startTime', 'durationMin', 'calories',
+    'strength', 'incline', 'swim', 'run',
+    'avgHr', 'maxHr', 'performance', 'note',
+  ];
   const KNOWN_TYPES = ['strength', 'incline', 'swim', 'run', 'yoga', 'custom'];
-  const SUPPORTED_TYPES = ['strength'];
+  const CARDIO_TYPES = ['incline', 'swim', 'run'];
+  const SUPPORTED_TYPES = ['strength'].concat(CARDIO_TYPES);
+  const STROKES = ['freestyle', 'breaststroke', 'backstroke', 'butterfly', 'medley'];
+  const TYPE_LABELS = { strength: '力量', incline: '爬坡', swim: '游泳', run: '跑步' };
   const PART_KEYS = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
   const PART_LABELS = {
     back: '背部',
@@ -481,6 +489,266 @@
     });
   }
 
+  /* ---------- 2.5 有氧细节的纯函数与 DOM 读写 ---------- */
+  function cardioSection(form, type) {
+    return q('[data-cardio-section="' + type + '"]', form);
+  }
+
+  function cardioRaw(form, type, name) {
+    const section = cardioSection(form, type);
+    const input = section ? q('[data-cardio-field="' + name + '"]', section) : null;
+    return input ? String(input.value == null ? '' : input.value).trim() : '';
+  }
+
+  function cardioNumber(form, type, name) {
+    const raw = cardioRaw(form, type, name);
+    if (!raw) return null;
+    const n = Number(raw);
+    return isFinite(n) ? n : NaN;
+  }
+
+  /* 9.4 km/h → 6'23"；只返回输入框里的数字部分，后缀 /km 由 HTML 显示 */
+  function speedToPace(speed) {
+    const n = Number(speed);
+    if (!isFinite(n) || n <= 0) return '';
+    const total = Math.round((60 / n) * 60);
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return minutes + "'" + pad2(seconds) + '"';
+  }
+
+  /* 6:23 / 6'23" / 6.38（分钟）→ km/h；解析不了返回 null */
+  function paceToSpeed(pace) {
+    const text = String(pace == null ? '' : pace).trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"');
+    if (!text) return null;
+    let minutes = NaN;
+    const clock = text.match(/^(\d{1,3})\s*[':]\s*(\d{1,2})\s*"?$/);
+    if (clock) {
+      const sec = Number(clock[2]);
+      if (sec >= 60) return null;
+      minutes = Number(clock[1]) + sec / 60;
+    } else if (/^\d+(\.\d+)?$/.test(text)) {
+      minutes = Number(text);
+    }
+    if (!isFinite(minutes) || minutes <= 0) return null;
+    const speed = 60 / minutes;
+    return isFinite(speed) && speed > 0 ? speed : null;
+  }
+
+  function readIncline(form) {
+    return {
+      avgGrade: cardioNumber(form, 'incline', 'avgGrade'),
+      avgSpeed: cardioNumber(form, 'incline', 'avgSpeed'),
+      distance: cardioNumber(form, 'incline', 'distance'),
+    };
+  }
+
+  function readRun(form) {
+    let speed = cardioNumber(form, 'run', 'avgSpeed');
+    const paceRaw = cardioRaw(form, 'run', 'pace');
+    if (form.__runPaceInvalid) speed = NaN;
+    if (speed == null && paceRaw) {
+      const parsed = paceToSpeed(paceRaw);
+      speed = parsed == null ? NaN : parsed;
+    }
+    return { avgSpeed: speed, distance: cardioNumber(form, 'run', 'distance') };
+  }
+
+  function activeStroke(form) {
+    const button = q('[data-stroke][aria-pressed="true"]', form);
+    return button ? button.getAttribute('data-stroke') : 'freestyle';
+  }
+
+  function readSwim(form) {
+    let pool = cardioNumber(form, 'swim', 'poolLength');
+    if (pool == null) pool = 25;
+    return {
+      distance: cardioNumber(form, 'swim', 'distance'),
+      poolLength: pool,
+      avgSwolf: cardioNumber(form, 'swim', 'avgSwolf'),
+      stroke: activeStroke(form),
+    };
+  }
+
+  function readCardio(form, type) {
+    if (type === 'incline') return readIncline(form);
+    if (type === 'swim') return readSwim(form);
+    if (type === 'run') return readRun(form);
+    return {};
+  }
+
+  function setCardioValue(form, type, name, value) {
+    const section = cardioSection(form, type);
+    const input = section ? q('[data-cardio-field="' + name + '"]', section) : null;
+    if (input) input.value = value == null ? '' : String(value);
+  }
+
+  function setPool(form, value) {
+    const section = cardioSection(form, 'swim');
+    if (!section) return;
+    const requestedCustom = value === 'custom';
+    let numeric = value == null || value === '' ? 25 : Number(value);
+    if (requestedCustom) numeric = null;
+    const custom = requestedCustom || (numeric !== 25 && numeric !== 50);
+    const input = q('[data-cardio-field="poolLength"]', section);
+    qa('[data-pool]', section).forEach(function (button) {
+      const raw = button.getAttribute('data-pool');
+      const on = raw === 'custom' ? custom : numeric != null && Number(raw) === numeric;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const field = q('[data-pool-custom]', section);
+    if (field) field.hidden = !custom;
+    if (input) {
+      if (custom) {
+        if (numeric != null) input.value = String(numeric);
+      } else {
+        input.value = String(numeric);
+      }
+    }
+  }
+
+  function setStroke(form, value) {
+    const section = cardioSection(form, 'swim');
+    if (!section) return;
+    const wanted = STROKES.indexOf(value) >= 0 ? value : 'freestyle';
+    qa('[data-stroke]', section).forEach(function (button) {
+      const on = button.getAttribute('data-stroke') === wanted;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function syncRunPace(form, force) {
+    const paceInput = q('[data-cardio-field="pace"]', form);
+    if (!paceInput) return;
+    if (!force && form.__runPaceTyping) return;
+    const speed = cardioNumber(form, 'run', 'avgSpeed');
+    paceInput.value = isFinite(speed) && speed > 0 ? speedToPace(speed) : '';
+  }
+
+  function fillCardio(form, type, detail) {
+    const source = detail || {};
+    if (type === 'incline') {
+      setCardioValue(form, type, 'distance', source.distance);
+      setCardioValue(form, type, 'avgGrade', source.avgGrade);
+      setCardioValue(form, type, 'avgSpeed', source.avgSpeed);
+    } else if (type === 'swim') {
+      setCardioValue(form, type, 'distance', source.distance);
+      setCardioValue(form, type, 'avgSwolf', source.avgSwolf);
+      setPool(form, source.poolLength);
+      setStroke(form, source.stroke);
+    } else if (type === 'run') {
+      setCardioValue(form, type, 'distance', source.distance);
+      setCardioValue(form, type, 'avgSpeed', source.avgSpeed);
+      form.__runPaceTyping = false;
+      form.__runPaceInvalid = false;
+      syncRunPace(form, true);
+    }
+    syncCardioSummary(form);
+  }
+
+  function validateCardio(type, detail) {
+    const d = detail || {};
+    if (type === 'incline') {
+      if (d.avgGrade != null && (!isFinite(Number(d.avgGrade)) || d.avgGrade < 0 || d.avgGrade > 100)) {
+        return '坡度要在 0–100% 之间';
+      }
+      if (d.avgSpeed != null && (!isFinite(Number(d.avgSpeed)) || d.avgSpeed <= 0)) {
+        return '平均速度要是正数';
+      }
+      if (d.distance != null && (!isFinite(Number(d.distance)) || d.distance <= 0)) {
+        return '距离要大于 0';
+      }
+      return '';
+    }
+    if (type === 'run') {
+      if (d.avgSpeed != null && (!isFinite(Number(d.avgSpeed)) || d.avgSpeed <= 0)) {
+        return '平均速度要是正数；配速请填 6:23 这样';
+      }
+      if (d.distance != null && (!isFinite(Number(d.distance)) || d.distance <= 0)) {
+        return '距离要大于 0';
+      }
+      return '';
+    }
+    if (type === 'swim') {
+      if (d.distance != null && (!isFinite(Number(d.distance)) || d.distance <= 0)) {
+        return '距离要大于 0';
+      }
+      if (!Number.isInteger(d.poolLength) || d.poolLength < 10 || d.poolLength > 100) {
+        return '泳池长度要是 10–100 的整数';
+      }
+      if (d.avgSwolf != null && (!Number.isInteger(d.avgSwolf) || d.avgSwolf < 1 || d.avgSwolf > 200)) {
+        return 'SWOLF 要是 1–200 的整数';
+      }
+      if (STROKES.indexOf(d.stroke) < 0) return '选一个泳姿';
+      return '';
+    }
+    return '';
+  }
+
+  function fmtOne(value) {
+    const n = Number(value);
+    if (!isFinite(n)) return '—';
+    return n.toFixed(1);
+  }
+
+  function cardioSummary(type, detail) {
+    const d = detail || {};
+    if (type === 'incline') {
+      const distance = d.distance != null && isFinite(Number(d.distance)) ? d.distance : null;
+      const grade = d.avgGrade != null && isFinite(Number(d.avgGrade)) ? d.avgGrade : null;
+      const climb = distance != null && grade != null ? Math.round(distance * 1000 * grade / 100) : null;
+      return {
+        distance: distance == null ? '—' : fmtOne(distance) + ' km',
+        grade: grade == null ? '—' : fmtOne(grade).replace(/\.0$/, '') + '%',
+        climb: climb == null ? '—' : climb.toLocaleString('zh-CN') + ' m',
+      };
+    }
+    if (type === 'swim') {
+      const distance = d.distance != null && isFinite(Number(d.distance)) ? d.distance : null;
+      const pool = d.poolLength != null && isFinite(Number(d.poolLength)) && d.poolLength > 0 ? d.poolLength : null;
+      const swolf = d.avgSwolf != null && isFinite(Number(d.avgSwolf)) ? d.avgSwolf : null;
+      let laps = '—';
+      if (distance != null && pool != null) {
+        const value = distance / pool;
+        const rounded = Math.round(value);
+        laps = (Math.abs(value - rounded) < 1e-6 ? '' : '约 ') + rounded + ' 趟';
+      }
+      return {
+        distance: distance == null ? '—' : Math.round(distance).toLocaleString('zh-CN') + ' m',
+        laps: laps,
+        swolf: swolf == null ? '—' : String(Math.round(swolf)),
+      };
+    }
+    if (type === 'run') {
+      const distance = d.distance != null && isFinite(Number(d.distance)) ? d.distance : null;
+      const speed = d.avgSpeed != null && isFinite(Number(d.avgSpeed)) && d.avgSpeed > 0 ? d.avgSpeed : null;
+      return {
+        distance: distance == null ? '—' : fmtOne(distance) + ' km',
+        pace: speed == null ? '—' : speedToPace(speed) + '/km',
+        speed: speed == null ? '—' : fmtOne(speed) + ' km/h',
+      };
+    }
+    return {};
+  }
+
+  function syncCardioSummary(form) {
+    CARDIO_TYPES.forEach(function (type) {
+      const summary = cardioSummary(type, readCardio(form, type));
+      Object.keys(summary).forEach(function (key) {
+        const node = q('[data-summary="' + type + '-' + key + '"]', form);
+        if (node) node.textContent = summary[key];
+      });
+    });
+  }
+
+  function typeHint(type) {
+    return type === 'strength'
+      ? '带 * 的必填；填完时长再往下加部位和动作。'
+      : '带 * 的必填；有氧指标可留空，填多少算多少。';
+  }
+
   /* ---------- 3. URL 参数 ---------- */
   /* 只认同站三个回跳目标；query / hash 可以带，协议、外站、反斜杠一律不认 */
   function safeRef(value) {
@@ -519,8 +787,9 @@
   /* ---------- 2. 表单读写 ---------- */
   function readForm(form) {
     const active = q('.chip.is-active[data-type]', form);
+    const type = active ? active.getAttribute('data-type') : 'strength';
     return {
-      type: active ? active.getAttribute('data-type') : 'strength',
+      type: type,
       date: valueOf(form, 'date'),
       startTime: valueOf(form, 'startTime'),
       durationMin: numberOf(form, 'durationMin'),
@@ -529,7 +798,7 @@
       maxHr: numberOf(form, 'maxHr'),
       performance: perfValue(form),
       note: valueOf(form, 'note'),
-      detail: readStrength(form),
+      detail: type === 'strength' ? readStrength(form) : readCardio(form, type),
     };
   }
 
@@ -557,6 +826,14 @@
       chip.classList.toggle('is-active', on);
       chip.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    qa('[data-cardio-section]', form).forEach(function (section) {
+      section.hidden = section.getAttribute('data-cardio-section') !== wanted;
+    });
+    const strength = q('[data-field="strength"]', form);
+    if (strength) strength.hidden = wanted !== 'strength';
+    const hint = q('[data-type-hint]', form);
+    if (hint) hint.textContent = typeHint(wanted);
+    syncCardioSummary(form);
   }
 
   function setInput(form, name, value) {
@@ -591,8 +868,13 @@
     setInput(form, 'maxHr', source.maxHr);
     setInput(form, 'note', source.note || '');
     setPerformance(form, source.performance == null ? 3 : source.performance);
-    fillStrength(form, source.detail);
+    if (source.type === 'strength' || !source.type) {
+      fillStrength(form, source.detail);
+    } else {
+      fillCardio(form, source.type, source.detail);
+    }
     clearErrors(form);
+    setType(form, source.type || 'strength');
   }
 
   /* ---------- 3. 校验 ---------- */
@@ -608,6 +890,9 @@
     if (values.type === 'strength' && values.detail) {
       const strengthError = validateStrength(values.detail);
       if (strengthError) errors.strength = strengthError;
+    } else if (CARDIO_TYPES.indexOf(values.type) >= 0) {
+      const cardioError = validateCardio(values.type, values.detail);
+      if (cardioError) errors[values.type] = cardioError;
     }
 
     if (!values.date) {
@@ -673,7 +958,7 @@
       performance: values.performance,
       note: values.note,
     };
-    if (values.type === 'strength' && values.detail) {
+    if (values.detail && (values.type === 'strength' || CARDIO_TYPES.indexOf(values.type) >= 0)) {
       patch.detail = values.detail;
     }
     if (id) {
@@ -715,6 +1000,8 @@
         focusTarget = q('.perf-btn[aria-checked="true"]', input) || q('.perf-btn', input);
       } else if (first === 'strength') {
         focusTarget = q('[data-ex-name]', input) || input;
+      } else if (CARDIO_TYPES.indexOf(first) >= 0) {
+        focusTarget = q('[data-cardio-field]', input) || input;
       }
       if (focusTarget && typeof focusTarget.focus === 'function') focusTarget.focus();
     }
@@ -743,6 +1030,13 @@
     if (params.ref && params.ref !== 'index.html') search.set('ref', params.ref);
     const query = search.toString();
     return 'log.html' + (query ? '?' + query : '');
+  }
+
+  function returnHref(type) {
+    const ref = pageState && pageState.ref;
+    if (ref && ref.indexOf('day.html') === 0) return ref;
+    if (type === 'strength') return ref || 'index.html';
+    return 'sport.html?type=' + type;
   }
 
   function showEmpty(params, kind) {
@@ -789,6 +1083,30 @@
     if (editing) document.title = '编辑记录 · 星练 Starlog';
   }
 
+  function syncCardioInput(form, target) {
+    const section = target.closest ? target.closest('[data-cardio-section]') : null;
+    if (!section) return false;
+    const type = section.getAttribute('data-cardio-section');
+    const name = target.getAttribute ? target.getAttribute('data-cardio-field') : '';
+    if (type === 'run' && name === 'avgSpeed') {
+      form.__runPaceTyping = false;
+      form.__runPaceInvalid = false;
+      syncRunPace(form, true);
+    } else if (type === 'run' && name === 'pace') {
+      form.__runPaceTyping = true;
+      const raw = String(target.value == null ? '' : target.value).trim();
+      const speed = paceToSpeed(raw);
+      form.__runPaceInvalid = !!raw && speed == null;
+      if (speed != null) {
+        setCardioValue(form, 'run', 'avgSpeed', speed.toFixed(1));
+        form.__runPaceInvalid = false;
+      }
+    }
+    syncCardioSummary(form);
+    clearFieldError(form, type);
+    return true;
+  }
+
   function bindForm(form) {
     form.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -808,6 +1126,7 @@
       if (submit) submit.disabled = true;
       try {
         save(values, pageState.id);
+        const target = returnHref(values.type);
         if (SL.UI && SL.UI.toast) {
           SL.UI.toast(pageState.editing ? '已保存修改' : '已记下这一次', {
             tone: 'ok',
@@ -815,7 +1134,7 @@
           });
         }
         window.setTimeout(function () {
-          window.location.assign(pageState.ref || 'index.html');
+          window.location.assign(target);
         }, 480);
       } catch (err) {
         pageState.submitting = false;
@@ -832,6 +1151,7 @@
         clearFieldError(form, 'strength');
         return;
       }
+      if (syncCardioInput(form, event.target)) return;
       const field = event.target && event.target.getAttribute ? event.target.getAttribute('data-field') : '';
       if (!field) return;
       clearFieldError(form, field);
@@ -845,6 +1165,13 @@
       if (event.target.closest && event.target.closest('[data-field="strength"]')) {
         syncStrengthTotals(form);
         clearFieldError(form, 'strength');
+        return;
+      }
+      if (syncCardioInput(form, event.target)) {
+        if (event.target.closest && event.target.closest('[data-cardio-field="pace"]')) {
+          form.__runPaceTyping = false;
+          if (!form.__runPaceInvalid) syncRunPace(form, true);
+        }
         return;
       }
       const field = event.target && event.target.getAttribute ? event.target.getAttribute('data-field') : '';
@@ -917,6 +1244,25 @@
         return;
       }
 
+      const pool = closest('[data-pool]');
+      if (pool && form.contains(pool)) {
+        event.preventDefault();
+        setPool(form, pool.getAttribute('data-pool'));
+        clearFieldError(form, 'swim');
+        syncCardioSummary(form);
+        const custom = q('[data-pool-custom] input', form);
+        if (custom && !q('[data-pool-custom]', form).hidden) custom.focus();
+        return;
+      }
+
+      const stroke = closest('[data-stroke]');
+      if (stroke && form.contains(stroke)) {
+        event.preventDefault();
+        setStroke(form, stroke.getAttribute('data-stroke'));
+        clearFieldError(form, 'swim');
+        return;
+      }
+
       const star = closest('[data-perf]');
       if (star && form.contains(star)) {
         setPerformance(form, star.getAttribute('data-perf'));
@@ -925,6 +1271,7 @@
       }
       const chip = closest('.chip[data-type]');
       if (chip && form.contains(chip) && !chip.disabled) {
+        clearErrors(form);
         setType(form, chip.getAttribute('data-type'));
       }
     });
@@ -964,11 +1311,11 @@
         showEmpty(params, 'missing');
         return;
       }
-      if (session.type !== 'strength') {
+      if (SUPPORTED_TYPES.indexOf(session.type) < 0) {
         showEmpty(params, 'record-type');
         return;
       }
-    } else if (params.type && params.type !== 'strength') {
+    } else if (params.type && SUPPORTED_TYPES.indexOf(params.type) < 0) {
       if (KNOWN_TYPES.indexOf(params.type) >= 0) {
         showEmpty(params, 'type');
         return;
@@ -983,8 +1330,11 @@
       submitting: false,
     };
 
+    const initialType = session
+      ? session.type
+      : (params.type && SUPPORTED_TYPES.indexOf(params.type) >= 0 ? params.type : 'strength');
     const values = session || {
-      type: 'strength',
+      type: initialType,
       date: params.date || today,
       startTime: nowTime(),
       durationMin: 45,
@@ -1016,11 +1366,21 @@
   }
 
   SL.Log = {
-    version: '0.3.0',
+    version: '0.4.0',
     readParams: readParams,
     safeRef: safeRef,
     readForm: readForm,
     fillForm: fillForm,
+    readCardio: readCardio,
+    fillCardio: fillCardio,
+    validateCardio: validateCardio,
+    cardioSummary: cardioSummary,
+    syncCardioSummary: syncCardioSummary,
+    paceToSpeed: paceToSpeed,
+    speedToPace: speedToPace,
+    setType: setType,
+    setPool: setPool,
+    setStroke: setStroke,
     readStrength: readStrength,
     fillStrength: fillStrength,
     strengthTotals: strengthTotals,

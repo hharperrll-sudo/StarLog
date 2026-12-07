@@ -2771,6 +2771,121 @@ a.cal__day:focus-visible {
   border-top: 1px dashed var(--line-strong);
 }
 
+.log-cardio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--line-strong);
+}
+
+.cardio-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cardio-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.cardio-head .hint {
+  margin: 2px 0 0;
+}
+
+.cardio-art {
+  display: grid;
+  flex: 0 0 64px;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.cardio-art img {
+  width: 64px;
+  height: auto;
+}
+
+.cardio-icon {
+  display: grid;
+  flex: 0 0 48px;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-swim) 16%, var(--surface));
+  color: color-mix(in srgb, var(--c-swim) 70%, var(--text));
+}
+
+.cardio-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.unit-input {
+  position: relative;
+  display: block;
+}
+
+.unit-input .input {
+  padding-right: 58px;
+}
+
+.unit-input__suffix {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+.log-pool,
+.log-strokes {
+  gap: 8px;
+}
+
+.log-pool-custom {
+  margin-top: var(--space-2);
+}
+
+.cardio-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.cardio-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cardio-stat__label {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.cardio-stat b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 650;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .strength-head {
   display: flex;
   align-items: flex-start;
@@ -3033,6 +3148,17 @@ a.cal__day:focus-visible {
 
 .log-strength[aria-invalid="true"] .strength-total {
   border-color: var(--danger);
+}
+
+@media (max-width: 719.98px) {
+  .log-type {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .log-type .chip {
+    justify-content: center;
+  }
 }
 
 @media (min-width: 720px) {
