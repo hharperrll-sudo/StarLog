@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–12 已实现并自测通过，等用户确认**。
+> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–13 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 12 完成：设置页自定义运动类型管理（颜色 / 图标 / 1–8 个指标 / 归档 / 有记录时拒删）+ 记录页动态字段 + 首页频次与最近记录识别 + 运动页占位入口；全站自测合计 **160 条用例 / 1616 条断言全绿**。
-下一阶段是 **Phase 13 · 运动页框架**，开始前等用户发话。
+Phase 13 完成：六种运动专属页（类型回退 / 累计 / 最近一次 / 30d·12w·ytd 区间数字 / 分页记录列表 / 展开明细 / 编辑 / 删除二次确认 / 空态 / 归档与缺失提示）；图表区按约定只放占位卡，留给 Phase 14 / 15；全站自测合计 **165 条用例 / 1700 条断言全绿**。
+下一阶段是 **Phase 14 · 力量专属页图表**，开始前等用户发话。
 
 ## 已完成
 
@@ -23,7 +23,7 @@ Phase 12 完成：设置页自定义运动类型管理（颜色 / 图标 / 1–8
 | 有氧三类型（`SL.Log` 有氧分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 25 节 | ✅ Phase 11 |
 | 自定义类型管理（`SL.Settings`） | `assets/page-settings.js` + `settings.html` + `assets/app.css` 第 26 节 | ✅ Phase 12 |
 | 自定义记录（`SL.Log` custom 分支） | `assets/page-log.js` + `log.html` + `assets/app.css` 第 27 节 | ✅ Phase 12 |
-| 运动页占位（`SL.Sport`） | `assets/page-sport.js` + `sport.html` | ✅ Phase 12 |
+| 运动专属页 `SL.Sport` | `assets/page-sport.js` + `sport.html` + `assets/app.css` 第 28 节 | ✅ Phase 13 |
 | 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–12 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
@@ -146,7 +146,20 @@ Phase 12 完成：设置页自定义运动类型管理（颜色 / 图标 / 1–8
 - 首页：`page-index.js` 已识别 `custom:<id>`，频次方块与最近记录显示自定义名称 / 颜色 / 图标；自定义类型只在当前区间有记录时出卡（Phase 8 的规则不变）。
 - 运动页：`sport.html` + `assets/page-sport.js` 先做占位（名字 / 指标数 / 记录入口）；有效类型显示「记一次」，缺失显示「去设置」，完整趋势留 Phase 13/15。
 - 验证：`sgcheck.html` **160 / 160 通过（1616 条断言）**，D13 3 条 —— 类型新建 / 改名 / 归档 / 占用 / 拒删 / force；自定义字段生成 / 回填 / 读写 / 校验 / 保存；`validateDraft` 名称 / 颜色 / 指标数 / select 选项 / 中文顿号拆分。设置页真实保存用临时页面点「新建类型」→填名→提交验证（类型落库、toast、列表刷新），未留产品文件。`check_design` 10 屏 × 390/834/1440 **0 问题**，设置页 / 记录页的点击区与删除色对比度两处修复已复核。
-- 已知边界：`custom` 类型当前没有色板之外的图片；运动页只是占位；当天页仍是 Phase 16 占位；真实「点击保存」仍无提交进仓库的自动化脚本，D13 覆盖纯逻辑 / 表单往返 / Store 落库。
+- 已知边界：`custom` 类型当前没有色板之外的图片；当天页仍是 Phase 16 占位；真实「点击保存」仍无提交进仓库的自动化脚本，D13 覆盖纯逻辑 / 表单往返 / Store 落库。
+
+## Phase 13 交付细节（Phase 14 / 15 / 16 会复用）
+
+- 入口：`sport.html` + `assets/page-sport.js`（`SL.Sport`，版本 `0.1.0`）；加载顺序 `store → stats → ui → seed → page-sport`；只读记录，删除走 `Store.removeSession`，`Store.onExternalChange` 会重绘。
+- URL：`?type=strength|incline|swim|run|yoga|custom&id=<customTypeId>`；`type` 为空或非法回退力量（页面不报错），`type=custom` 缺 id / 类型不存在走 missing；`?range=30d|12w|ytd`、`?empty=1` 只读空预览不灌示例。
+- 公开纯函数：`parseQuery` / `resolveType` / `filterSessions` / `summarize` / `lifetimeOf` / `recordSummary` / `detailRows` / `customValueText` / `paginate` / `dateLabel` / `chartCopy`；`mount(root, {doc, search, today, weekStartsOn, limit, empty, dialog})` 给测试塞 fixture 和假 dialog。
+- 头部：类型图标 / 名称 / 副标题 / 累计（次数 + 总时长）/ 最近一次（日期 + 时长）/「记一次」带 `ref`；自定义类型额外显示归档横幅（去设置取消归档），缺失类型隐藏记录入口、趋势和历史，只显示 missing 卡。
+- 区间数字：`30d` / `12w` / `ytd` 三档；力量第 3 格为总容量（kg），爬坡 / 跑步为总距离（km），游泳为总距离（m），瑜伽与自定义为平均每次（分）；第 4 格统一平均表现（1 位小数，无记录 `—`）；摘要句与右上徽标同步。
+- 记录列表：按日期倒序（同日按 `createdAt` 倒序），首屏 10 条，「加载更多」每次 +10 并把焦点移到下一条；整行按钮展开明细（`aria-expanded` / `aria-controls`），力量显示部位 / 组数 / 容量 / 动作数与每组重量×次数，有氧显示距离 / 坡度 / 配速 / 趟数 / 泳姿 / SWOLF，自定义按指标顺序全部列出；编辑带 `ref` 回本页，删除用原生 `<dialog>` 二次确认（含日期与摘要，Esc / 取消关闭后焦点回到删除按钮）。
+- 空态：该类型一条记录都没有时隐藏趋势卡（不显示一排 0 和空图表），记录区直接显示空状态与「记第一次」CTA；区间内无记录但历史有记录时保留数字卡并提示「近 30 天还没有记录」。
+- 样式：`app.css` 第 28 节；头部标题行 / 类型色 mark / KPI 网格 / 斜纹占位卡 / 记录行 / 展开明细 / 归档条 / 删除对话框；桌面 4 列 KPI，<720 变 2 列，<360 再缩一档 KPI 字号；列表不做独立滚动区。
+- 验证：`sgcheck.html` **165 / 165 通过（1700 条断言）**，D14 5 条 / 84 条断言 —— 非法回退、自定义缺失 / 归档、力量容量 / 跑步距离 / 游泳米数 / 自定义平均、首屏 10 条与加载更多、区间切换、删除后列表与 Store 同步、空态趋势隐藏与引导；`check_design` sport × 320/390/834/1440/1920 **0 问题**（修掉 8 处次文本对比度、320 下 `19,988 kg` 溢出 4px）；无头浏览器实跑 14 个状态 × 390/834/1440，控制台 0 错误、横向溢出 0，真实点击删除 3→2；额外用 20 字自定义名 + 8 指标在 390 / 1440 验证标题换行与明细不溢出，Esc 关闭对话框正常。
+- 已知边界：图表区是占位（Phase 14 / 15 接）；`yoga` 记录编辑器仍空态（Phase 15）；当天页仍是 Phase 16 占位；真实浏览器里的删除 / 展开由临时 CDP 脚本验证，未进仓库。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
 
@@ -161,8 +174,8 @@ Phase 12 完成：设置页自定义运动类型管理（颜色 / 图标 / 1–8
 
 ## 下一步
 
-1. **等待**：Phase 12 已完成；等用户发话再开 Phase 13（运动页框架）。
-2. Phase 13 要点：`sport.html` / `assets/page-sport.js` 的趋势墙、分布图与记录列表；按 `type` 与 `customTypeId` 分流；先看 tech-stack 4.5 与 `page-sport.js` 的占位约定。
+1. **等待**：Phase 13 已完成；等用户发话再开 Phase 14（力量专属页图表）。
+2. Phase 14 要点：在 `sport.html` 的占位卡里接 `SL.Charts`，做容量趋势 / 每月组数 / 部位分布 / 动作 Top5 / 表现星级；只调图表组件，聚合仍用 `SL.Stats`；区间切换要联动重算。
 3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10 / D11 / D12 / D13；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务

@@ -19,27 +19,97 @@
     <div class="page">
       <header id="sl-topbar" class="topbar"></header>
 
-      <main id="main" class="main">
-        <section class="page-head">
-          <p class="page-head__eyebrow">
-            <span class="eyebrow-brand">星练</span>
-            <span class="eyebrow-dot">·</span>
-            <span>运动</span>
-          </p>
-          <h1 class="page-head__title" data-sport-title>一种运动，一面墙</h1>
-          <p class="page-head__sub" data-sport-sub>上面是趋势，下面是每一次记录。从看板的运动方块点进来，看到的就是这一项运动的全部。</p>
+      <main id="main" class="main" data-sport-root>
+        <section class="page-head sport-head">
+          <div class="sport-head__main">
+            <p class="page-head__eyebrow">
+              <span class="eyebrow-brand">星练</span>
+              <span class="eyebrow-dot">·</span>
+              <span>运动</span>
+              <span class="eyebrow-dot">·</span>
+              <span data-sport-kind>专属页</span>
+            </p>
+            <div class="sport-head__title-row">
+              <span class="sport-head__mark" data-sport-mark aria-hidden="true"><span data-icon="dumbbell"></span></span>
+              <h1 class="page-head__title" data-sport-title>运动专属页</h1>
+            </div>
+            <p class="page-head__sub" data-sport-sub>上面是趋势，下面是每一次记录。从看板的运动方块点进来，看到的就是这一项运动的全部。</p>
+            <dl class="sport-facts">
+              <div class="sport-fact">
+                <dt>累计</dt>
+                <dd data-sport-total>—</dd>
+              </div>
+              <div class="sport-fact">
+                <dt>最近一次</dt>
+                <dd data-sport-last>—</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="page-head__actions">
+            <a class="btn btn--primary" data-sport-log href="log.html?type=strength">
+              <span data-icon="plus"></span>
+              <span data-sport-log-label>记一次</span>
+            </a>
+          </div>
         </section>
 
-        <section class="card">
+        <div class="sport-archived" data-sport-archived hidden>
+          <span class="sport-archived__mark" data-icon="star"></span>
+          <p class="sport-archived__copy"><strong>这个运动已归档。</strong>记录都还在，取消归档后才会重新出现在记录页和看板。</p>
+          <a class="btn btn--ghost btn--sm" href="settings.html#ct-manager">去设置</a>
+        </div>
+
+        <section class="card sport-trend" data-sport-trend>
           <div class="card__head">
-            <h2 class="card__title"><span data-icon="chart"></span>专属看板</h2>
-            <span class="badge">下一阶段接入</span>
+            <div>
+              <h2 class="card__title"><span data-icon="chart"></span>趋势</h2>
+              <p class="card__hint">图在变，记录不变。先看数字，图表马上来。</p>
+            </div>
+            <div class="seg" role="group" aria-label="时间范围" data-sport-ranges>
+              <button class="seg__btn" type="button" data-action="sport-range" data-range="30d" aria-pressed="true">近 30 天</button>
+              <button class="seg__btn" type="button" data-action="sport-range" data-range="12w" aria-pressed="false">近 12 周</button>
+              <button class="seg__btn" type="button" data-action="sport-range" data-range="ytd" aria-pressed="false">今年</button>
+            </div>
           </div>
+          <div class="sport-range">
+            <p class="sport-range__summary" data-sport-summary>这段时间还没有记录。</p>
+            <span class="badge" data-sport-range-badge>近 30 天</span>
+          </div>
+          <div class="sport-kpis" data-sport-kpis></div>
+          <div class="sport-chart" data-sport-chart>
+            <div class="sport-chart__copy">
+              <span class="sport-chart__icon" data-icon="chart"></span>
+              <p data-sport-chart-copy>这里会放这一项运动的趋势和分布。图表在 Phase 14 / 15 接入。</p>
+              <span class="badge">Phase 14 / 15</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card sport-history" data-sport-history>
+          <div class="card__head">
+            <div>
+              <h2 class="card__title"><span data-icon="list"></span>每次记录</h2>
+              <p class="card__hint" data-sport-count>按时间倒序</p>
+            </div>
+            <span class="card__hint">点一条展开明细，改或删都在里面</span>
+          </div>
+          <ol class="sport-list" data-sport-list></ol>
+          <div class="sport-more" data-sport-more hidden>
+            <button class="btn btn--ghost btn--sm" type="button" data-action="sport-more">加载更多</button>
+            <p class="hint" data-sport-more-hint></p>
+          </div>
+          <div class="sport-empty" data-sport-list-empty hidden></div>
+        </section>
+
+        <section class="card" data-sport-missing hidden>
           <div class="empty">
-            <div class="empty__art" data-art="bread" data-size="md"></div>
-            <p class="empty__title" data-sport-empty-title>从看板的方块进来</p>
-            <p class="empty__desc" data-sport-empty-desc>力量、爬坡、游泳、跑步和自定义运动，每个都有自己的趋势图、分布图和记录列表。</p>
-            <p class="empty__action"><a class="btn btn--ghost btn--sm" data-sport-action href="index.html">回看板</a></p>
+            <div class="empty__art" data-art="curious" data-size="md"></div>
+            <p class="empty__title">这个自定义运动不在了</p>
+            <p class="empty__desc">可能被删除了。去设置里看看还有哪些自定义运动，或者回看板换一项。</p>
+            <p class="empty__action">
+              <a class="btn btn--primary btn--sm" href="settings.html#ct-manager">去设置</a>
+              <a class="btn btn--ghost btn--sm" href="index.html">回看板</a>
+            </p>
           </div>
         </section>
       </main>
@@ -50,8 +120,28 @@
   <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
   <div id="sl-tooltip" class="tooltip" hidden></div>
 
+  <dialog id="sport-delete-dialog" class="dialog sport-dialog" aria-labelledby="sport-delete-title">
+    <form method="dialog" class="dialog__form" novalidate>
+      <div class="dialog__head">
+        <div>
+          <h2 class="dialog__title" id="sport-delete-title">删除这次记录？</h2>
+          <p class="dialog__sub" data-sport-delete-desc>删除后不能恢复，首页统计也会同步更新。</p>
+        </div>
+        <button class="btn btn--ghost btn--sm dialog__close" type="button" data-action="sport-delete-cancel" aria-label="关闭">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-action="sport-delete-cancel">算了</button>
+        <button class="btn btn--danger" type="button" data-action="sport-delete-confirm">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+
   <script defer src="assets/store.js"></script>
+  <script defer src="assets/stats.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/seed.js"></script>
   <script defer src="assets/page-sport.js"></script>
 </body>
 </html>

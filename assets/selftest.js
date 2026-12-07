@@ -3509,6 +3509,320 @@
         })).ok, false, 'select 少于两个选项被拦');
       });
     });
+
+    /* ===== D 段 · 运动专属页（Phase 13） ===== */
+    group('D14 · 运动专属页：类型回退、区间数字、分页展开与删除归档', function () {
+      /* 只搭页面真正读到的节点，不整页复制 sport.html；dialog 在 main 外面 */
+      function sportHost() {
+        const host = document.createElement('div');
+        host.innerHTML = [
+          '<span data-sport-kind></span><h1 data-sport-title></h1><p data-sport-sub></p>',
+          '<span data-sport-mark></span>',
+          '<span data-sport-total></span><span data-sport-last></span>',
+          '<a data-sport-log href="#"><span data-sport-log-label></span></a>',
+          '<div data-sport-archived hidden></div>',
+          '<section data-sport-trend>',
+          '<div data-sport-ranges>',
+          '<button type="button" data-action="sport-range" data-range="30d" aria-pressed="true">近 30 天</button>',
+          '<button type="button" data-action="sport-range" data-range="12w" aria-pressed="false">近 12 周</button>',
+          '<button type="button" data-action="sport-range" data-range="ytd" aria-pressed="false">今年</button>',
+          '</div>',
+          '<p data-sport-summary></p><span data-sport-range-badge></span>',
+          '<div data-sport-kpis></div><p data-sport-chart-copy></p>',
+          '</section>',
+          '<section data-sport-history>',
+          '<p data-sport-count></p><ol data-sport-list></ol>',
+          '<div data-sport-more hidden><button type="button" data-action="sport-more">加载更多</button><p data-sport-more-hint></p></div>',
+          '<div data-sport-list-empty hidden></div>',
+          '</section>',
+          '<section data-sport-missing hidden>这个自定义运动不在了</section>',
+        ].join('');
+        const stage = document.getElementById('sl-selftest-stage') || document.body;
+        stage.appendChild(host);
+        return host;
+      }
+
+      function sportDialog() {
+        const dialog = document.createElement('dialog');
+        dialog.innerHTML = [
+          '<p data-sport-delete-desc></p>',
+          '<button type="button" data-action="sport-delete-cancel">取消</button>',
+          '<button type="button" data-action="sport-delete-confirm">删除</button>',
+        ].join('');
+        document.body.appendChild(dialog);
+        return dialog;
+      }
+
+      function records(host) {
+        return Array.prototype.slice.call(host.querySelectorAll('.sport-record'));
+      }
+
+      test('URL 与类型：非法回退力量、自定义缺失走 missing、归档标记', function () {
+        const parsed = SL.Sport.parseQuery('?type=run&range=12w&empty=1');
+        eq(parsed.typeRaw, 'run', '解析 type');
+        eq(parsed.range, '12w', '解析 range');
+        eq(parsed.empty, true, '解析 empty');
+        eq(SL.Sport.parseQuery('?range=bad').range, '30d', '非法 range 回退 30 天');
+        eq(SL.Sport.parseQuery('?type=RUN').typeRaw, 'run', 'type 统一小写');
+
+        const strength = SL.Sport.resolveType('', '', {});
+        eq(strength.type, 'strength', '缺省类型是力量');
+        eq(strength.fallback, false, '缺省不算回退');
+        const typo = SL.Sport.resolveType('weights', '', {});
+        eq(typo.type, 'strength', '未知类型回退力量');
+        eq(typo.fallback, true, '未知类型标记 fallback');
+        eq(typo.label, '力量', '回退后标题是力量');
+
+        const doc = {
+          customTypes: [{
+            id: 'ct_x', name: '攀岩', color: '#86BE6F', icon: 'mountain', archived: true,
+            metrics: [{ id: 'm_1', name: '难度', unit: '级', type: 'text' }],
+          }],
+        };
+        const custom = SL.Sport.resolveType('custom', 'ct_x', doc);
+        eq(custom.label, '攀岩', '自定义名称');
+        eq(custom.archived, true, '归档标记到 info');
+        eq(custom.logHref, 'log.html?type=custom&customTypeId=ct_x', '自定义记录链接');
+        const missing = SL.Sport.resolveType('custom', 'nope', doc);
+        eq(missing.missing, true, '不存在的自定义标记 missing');
+        eq(missing.label, '自定义运动', 'missing 用通用标题');
+      });
+
+      test('区间数字与摘要：力量容量、跑步距离、游泳米数、自定义平均', function () {
+        const doc = {
+          customTypes: [{
+            id: 'ct_test', name: '羽毛球', color: '#E887B0', icon: 'sparkle',
+            metrics: [{ id: 'm_1', name: '局数', unit: '局', type: 'number' }],
+          }],
+        };
+        const all = fixtureSessions();
+        const strengthInfo = SL.Sport.resolveType('strength', '', doc);
+        const strength = SL.Sport.filterSessions(all, strengthInfo, { today: FIXTURE_TODAY });
+        eq(strength.length, 13, '力量 13 条');
+
+        const s30 = SL.Sport.summarize(strength, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'strength',
+        });
+        eq(s30.count, 6, '30 天力量 6 次');
+        eq(s30.minutes, 420, '30 天力量 420 分');
+        eq(s30.perf, 4, '30 天平均表现 4');
+        eq(s30.key.label, '总容量', '力量看容量');
+        eq(s30.key.value, '6,060', '容量 6,060 kg');
+        eq(s30.key.unit, 'kg', '容量单位');
+
+        const ytd = SL.Sport.summarize(strength, 'ytd', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'strength',
+        });
+        eq(ytd.count, 4, '今年力量 4 次');
+        eq(ytd.minutes, 270, '今年力量 270 分');
+        const twelve = SL.Sport.summarize(strength, '12w', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'strength',
+        });
+        eq(twelve.count, 13, '12 周力量 13 次');
+        eq(twelve.minutes, 870, '12 周力量 870 分');
+
+        const runInfo = SL.Sport.resolveType('run', '', doc);
+        const runs = SL.Sport.filterSessions(all, runInfo, { today: FIXTURE_TODAY });
+        const run30 = SL.Sport.summarize(runs, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'run',
+        });
+        eq(run30.count, 3, '30 天跑步 3 次');
+        eq(run30.minutes, 195, '30 天跑步 195 分');
+        eq(run30.key.value, '18.6', '30 天跑步 18.6 km');
+        eq(run30.key.unit, 'km', '跑步单位 km');
+
+        const swimInfo = SL.Sport.resolveType('swim', '', doc);
+        const swims = SL.Sport.filterSessions(all, swimInfo, { today: FIXTURE_TODAY });
+        const swim30 = SL.Sport.summarize(swims, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'swim',
+        });
+        eq(swim30.count, 1, '30 天游泳 1 次');
+        eq(swim30.key.value, '1500', '游泳按米汇总');
+        eq(swim30.key.unit, 'm', '游泳单位 m');
+
+        const customInfo = SL.Sport.resolveType('custom', 'ct_test', doc);
+        const customs = SL.Sport.filterSessions(all, customInfo, { today: FIXTURE_TODAY });
+        eq(customs.length, 2, '自定义 2 条');
+        const custom30 = SL.Sport.summarize(customs, '30d', {
+          today: FIXTURE_TODAY, weekStartsOn: 1, type: 'custom',
+        });
+        eq(custom30.key.label, '平均每次', '自定义看平均每次');
+        eq(custom30.key.value, '68', '135 分 / 2 次 = 68 分');
+        eq(custom30.key.unit, '分', '平均单位');
+
+        eq(SL.Sport.recordSummary(strength[0], strengthInfo), '胸部 · 2 组 · 940 kg', '力量摘要');
+        eq(SL.Sport.recordSummary(runs[0], runInfo), '6.2 km · 9.4 km/h', '跑步摘要');
+        eq(SL.Sport.recordSummary(swims[0], swimInfo), '1500 m · 自由泳', '游泳摘要');
+        eq(SL.Sport.recordSummary(customs[0], customInfo), '局数 3 局', '自定义摘要');
+
+        const runRows = SL.Sport.detailRows(runs[0], runInfo);
+        assert(runRows.some(function (row) { return row.label === '配速' && row.value === '6\'23"/km'; }), '跑步明细有配速');
+        const swimRows = SL.Sport.detailRows(swims[0], swimInfo);
+        assert(swimRows.some(function (row) { return row.label === '趟数' && row.value === '30 趟'; }), '游泳明细有趟数');
+        const customRows = SL.Sport.detailRows(customs[0], customInfo);
+        assert(customRows.some(function (row) { return row.label === '局数' && row.value === '3 局'; }), '自定义明细有指标');
+
+        const page = SL.Sport.paginate(23, 10);
+        eq(page.shown, 10, '首屏 10 条');
+        eq(page.hasMore, true, '还有更多');
+        eq(page.remaining, 13, '剩余 13 条');
+      });
+
+      test('列表：首屏 10 条、加载更多、展开明细、区间切换', function () {
+        const sessions = [];
+        for (let i = 0; i < 23; i += 1) {
+          sessions.push({
+            id: 'r_' + i,
+            type: 'run',
+            date: SL.Stats.addDays('2026-12-07', -i),
+            startTime: '19:00',
+            durationMin: 40,
+            performance: 4,
+            note: i === 0 ? '清晨的河边' : '',
+            createdAt: 100 - i,
+            detail: { distance: 5, avgSpeed: 10 },
+          });
+        }
+        const host = sportHost();
+        const view = SL.Sport.mount(host, {
+          doc: { settings: { weekStartsOn: 1 }, customTypes: [], sessions: sessions },
+          today: '2026-12-07',
+          search: '?type=run',
+        });
+        try {
+          eq(records(host).length, 10, '首屏渲染 10 条');
+          eq(host.querySelector('.sport-record__summary').textContent, '5.0 km · 10.0 km/h', '列表摘要');
+          eq(host.querySelector('[data-sport-count]').textContent, '共 23 次 · 按时间倒序', '总条数提示');
+          const more = host.querySelector('[data-sport-more]');
+          eq(more.hidden, false, '还有更多按钮');
+          eq(host.querySelector('[data-sport-more-hint]').textContent, '已显示 10 / 23 次', '首屏分页提示');
+
+          more.querySelector('[data-action="sport-more"]').click();
+          eq(records(host).length, 20, '加载到 20 条');
+          eq(host.querySelector('[data-sport-more-hint]').textContent, '已显示 20 / 23 次', '第二次分页提示');
+          host.querySelector('[data-action="sport-more"]').click();
+          eq(records(host).length, 23, '加载到 23 条');
+          eq(host.querySelector('[data-sport-more]').hidden, true, '全部加载后按钮隐藏');
+
+          const first = host.querySelector('.sport-record__head');
+          const detail = first.parentNode.querySelector('.sport-record__detail');
+          eq(detail.hidden, true, '默认收起');
+          first.click();
+          eq(detail.hidden, false, '点击展开');
+          eq(first.getAttribute('aria-expanded'), 'true', 'aria 同步展开');
+          assert(detail.textContent.indexOf('清晨的河边') >= 0, '备注出现在明细');
+          first.click();
+          eq(detail.hidden, true, '再点收起');
+
+          host.querySelector('[data-range="12w"]').click();
+          eq(host.querySelector('[data-range="12w"]').getAttribute('aria-pressed'), 'true', '区间按钮选中');
+          eq(host.querySelector('[data-range="30d"]').getAttribute('aria-pressed'), 'false', '旧区间取消选中');
+          eq(
+            host.querySelector('[data-sport-summary]').textContent,
+            '近 12 周练了 23 次，一共 15 小时 20 分，平均表现 4.0。',
+            '区间摘要跟着切换'
+          );
+        } finally {
+          view.destroy();
+          dropHost(host);
+        }
+      });
+
+      test('删除：确认框删除后列表和统计同步，归档/删除类型切到 missing', function () {
+        withStore({}, function () {
+          const type = SL.Store.addCustomType({
+            name: '羽毛球',
+            color: SL.Settings.COLORS[0],
+            icon: SL.Settings.ICONS[0],
+            metrics: [{ id: 'm_1', name: '局数', unit: '局', type: 'number' }],
+          });
+          SL.Store.addSession({
+            type: 'custom', customTypeId: type.id, date: '2026-12-06', startTime: '19:00',
+            durationMin: 60, performance: 4, detail: { values: { m_1: 3 } },
+          });
+          SL.Store.addSession({
+            type: 'custom', customTypeId: type.id, date: '2026-12-07', startTime: '19:00',
+            durationMin: 90, performance: 5, detail: { values: { m_1: 4 } },
+          });
+
+          const dialog = sportDialog();
+          const host = sportHost();
+          const view = SL.Sport.mount(host, {
+            doc: SL.Store.read(),
+            today: '2026-12-07',
+            search: '?type=custom&id=' + type.id,
+            dialog: dialog,
+          });
+          try {
+            eq(records(host).length, 2, '自定义 2 条记录');
+            host.querySelector('.sport-delete').click();
+            eq(dialog.open, true, '删除确认框打开');
+            assert(dialog.querySelector('[data-sport-delete-desc]').textContent.indexOf('局数 4 局') >= 0, '确认框带记录摘要');
+            dialog.querySelector('[data-action="sport-delete-confirm"]').click();
+            eq(SL.Store.read().sessions.length, 1, '删除后剩 1 条');
+            eq(records(host).length, 1, '列表同步剩 1 条');
+            eq(dialog.open, false, '删除后关闭确认框');
+            eq(view.state.pendingDelete, null, '待删 id 清空');
+
+            eq(host.querySelector('[data-sport-archived]').hidden, true, '未归档不显示横幅');
+            SL.Store.archiveCustomType(type.id, true);
+            view.refresh();
+            eq(host.querySelector('[data-sport-archived]').hidden, false, '归档后显示横幅');
+
+            SL.Store.removeCustomType(type.id, { force: true });
+            view.refresh();
+            eq(host.querySelector('[data-sport-missing]').hidden, false, '类型删除后显示 missing');
+            eq(host.querySelector('[data-sport-trend]').hidden, true, 'missing 隐藏趋势');
+            eq(host.querySelector('[data-sport-history]').hidden, true, 'missing 隐藏历史');
+          } finally {
+            view.destroy();
+            dropHost(host);
+            dialog.remove();
+          }
+        });
+      });
+
+      test('空状态：未知类型回退力量、empty=1 不落种子也显示引导', function () {
+        const fallbackHost = sportHost();
+        const fallback = SL.Sport.mount(fallbackHost, {
+          doc: { settings: {}, customTypes: [], sessions: [] },
+          today: '2026-12-07',
+          search: '?type=weights',
+        });
+        try {
+          eq(fallback.state.info.type, 'strength', '未知类型回退力量');
+          eq(fallbackHost.querySelector('[data-sport-title]').textContent, '力量', '回退后标题');
+          eq(fallbackHost.querySelector('[data-sport-list-empty]').hidden, false, '空状态出现');
+          assert(
+            fallbackHost.querySelector('[data-sport-list-empty]').textContent.indexOf('还没有力量记录') >= 0,
+            '空状态文案匹配类型'
+          );
+        } finally {
+          fallback.destroy();
+          dropHost(fallbackHost);
+        }
+
+        const emptyHost = sportHost();
+        const empty = SL.Sport.mount(emptyHost, {
+          doc: {
+            settings: {},
+            customTypes: [],
+            sessions: fixtureSessions(),
+          },
+          today: '2026-12-07',
+          search: '?type=strength&empty=1',
+        });
+        try {
+          eq(records(emptyHost).length, 0, 'empty=1 不渲染记录');
+          eq(emptyHost.querySelector('[data-sport-trend]').hidden, true, '没有记录时隐藏空趋势');
+          eq(emptyHost.querySelector('[data-sport-list-empty]').hidden, false, 'empty=1 显示引导');
+          eq(emptyHost.querySelector('[data-sport-count]').textContent, '按时间倒序', '空列表提示');
+        } finally {
+          empty.destroy();
+          dropHost(emptyHost);
+        }
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */
