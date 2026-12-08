@@ -260,6 +260,20 @@
     );
   }
 
+  function photosHtml(session) {
+    const ids = Array.isArray(session.photoIds) ? session.photoIds : [];
+    if (!ids.length || !SL.Photos || typeof SL.Photos.get !== 'function') return '';
+    const photos = ids.map(function (id, index) {
+      const data = SL.Photos.get(id);
+      if (!data) return '';
+      return '<button class="day-photo" type="button" data-day-photo="' + esc(id) + '" aria-label="查看第 ' + (index + 1) + ' 张训练照片">' +
+        '<img src="' + esc(data) + '" alt="训练照片 ' + (index + 1) + '" loading="lazy">' +
+      '</button>';
+    }).filter(Boolean);
+    if (!photos.length) return '';
+    return '<div class="day-photos">' + photos.join('') + '</div>';
+  }
+
   function recordHtml(session, state) {
     const info = typeInfo(session);
     const chips = summaryChips(session);
@@ -281,6 +295,7 @@
       (editing ? editFormHtml(session, state.today) : '<div class="day-record__body">' +
         '<dl class="day-detail">' + detailRows(session) + '</dl>' +
         exercisesHtml(session) +
+        photosHtml(session) +
         (session.note ? '<p class="day-note">' + esc(session.note) + '</p>' : '') +
         '<p class="day-record__foot"><span>表现 ' + esc(fmt().stars(session.performance)) + '</span><a class="text-btn" href="' + editLink + '">在记录页打开</a></p>' +
       '</div>') +
@@ -403,6 +418,20 @@
     document.addEventListener('click', function (event) {
       const target = event.target.closest ? event.target : null;
       if (!target) return;
+      const photo = target.closest('[data-day-photo]');
+      if (photo) {
+        event.preventDefault();
+        const data = SL.Photos && typeof SL.Photos.get === 'function' ? SL.Photos.get(photo.getAttribute('data-day-photo')) : null;
+        const dialog = q('#photo-lightbox');
+        const img = q('[data-photo-lightbox-img]', dialog);
+        if (!data || !dialog || !img) {
+          toast('这张照片找不到了，可能被清理过。');
+          return;
+        }
+        img.src = data;
+        if (SL.UI && SL.UI.openDialog) SL.UI.openDialog(dialog);
+        return;
+      }
       const edit = target.closest('[data-day-edit]');
       if (edit) {
         event.preventDefault();
@@ -442,7 +471,11 @@
         pageState.deleteTrigger = null;
         closeDelete();
         if (!id) return;
+        const removedSession = SL.Store.getSession(id);
         SL.Store.removeSession(id);
+        if (removedSession && SL.Photos && typeof SL.Photos.removeMany === 'function') {
+          try { SL.Photos.removeMany(removedSession.photoIds || []); } catch (err) { /* 记录已删，照片清理失败不阻断 */ }
+        }
         pageState.editingId = null;
         render();
         toast('记录已删除');
@@ -485,6 +518,21 @@
         pageState.editingId = null;
         render();
         toast('修改已保存');
+      });
+    }
+
+    const lightbox = q('#photo-lightbox');
+    if (lightbox) {
+      const close = q('[data-photo-lightbox-close]', lightbox);
+      if (close) {
+        close.addEventListener('click', function () { SL.UI.closeDialog(lightbox); });
+      }
+      lightbox.addEventListener('click', function (event) {
+        if (event.target === lightbox) SL.UI.closeDialog(lightbox);
+      });
+      lightbox.addEventListener('close', function () {
+        const img = q('[data-photo-lightbox-img]', lightbox);
+        if (img) img.removeAttribute('src');
       });
     }
 

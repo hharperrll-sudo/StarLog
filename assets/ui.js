@@ -148,6 +148,14 @@
       '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1 1 0 0 0 1 .8h7.2a1 1 0 0 0 1-.8L17.5 7M10 11v5M14 11v5"/>',
     copy:
       '<rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+    shield:
+      '<path d="M12 3l7 3v5c0 4.5-3 7.5-7 10-4-2.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+    table:
+      '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10h17M9 10v9M15 10v9"/>',
+    help:
+      '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.8.4-1.1 1-1.1 2"/><path d="M12 17h.01"/>',
+    lock:
+      '<rect x="4.5" y="10" width="15" height="10" rx="2"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>',
     edit:
       '<path d="M4.5 19.5l4.4-.9L19.4 8.1a2.1 2.1 0 0 0 0-3l-1.5-1.5a2.1 2.1 0 0 0-3 0L4.4 14.1z"/><path d="M13.5 5.5l5 5"/>',
     dumbbell: '<path d="M6.5 8.5v7M4 9.5v5M17.5 8.5v7M20 9.5v5M6.5 12h11"/>',
@@ -216,7 +224,7 @@
   }
 
   /* ---------- 5. 抠图公仔 ---------- */
-  /* 19 张透明底 PNG：14 张角色 + 5 张训练专用。路径集中在这里；页面只写 data-art="magic"。 */
+  /* 22 张透明底 PNG：角色 / 训练专用 / 3 张界面插图。路径集中在这里；页面只写 data-art="magic"。 */
   const ART = SL.CATALOG && SL.CATALOG.artSrc
     ? SL.CATALOG.artSrc
     : {
@@ -239,6 +247,9 @@
         back: 'assets/star/back.png',
         shoulders: 'assets/star/shoulders.png',
         incline: 'assets/star/incline.png',
+        'wish-candy': 'assets/star/wish-candy.png',
+        'photo-smile': 'assets/star/photo-smile.png',
+        'import-slow': 'assets/star/import-slow.png',
       };
 
   /* 按高度分档：每只公仔胖瘦不同，按宽度统一会变形 */
@@ -357,7 +368,7 @@
   ];
 
   /* 运动页 / 当天页都是「从看板点进去的」，导航上仍高亮看板 */
-  const ACTIVE_OF = { sport: 'home', day: 'home' };
+  const ACTIVE_OF = { sport: 'home', day: 'home', import: 'settings' };
 
   function navLinks(active) {
     return NAV.map(

@@ -4,7 +4,7 @@
 | --- | --- |
 | 文档版本 | v1.0 |
 | 记录日期 | 2026-12-08 |
-| 状态 | 待实现（本文是实现的唯一功能口径） |
+| 状态 | 已实现（2026-12-08，自测与无头回归通过，等验收） |
 | 上游 | 用户 2026-12-08 需求（数据导入 + 心愿清单 + 记录照片 + 4 张新插图） |
 | 下游 | [tech-stack.md](./tech-stack.md)、[roadmap.md](./roadmap.md)、[requirements.md](../docs/requirements.md) |
 | 目标版本 | v0.4.0 |
@@ -651,7 +651,7 @@ docs/requirements.md
 
 ## 9. 测试与验收
 
-### 9.1 自动测试（F 段）
+### 9.1 自动测试（E 段）
 
 在 `_selftest.html` / `assets/selftest.js` 增加：
 

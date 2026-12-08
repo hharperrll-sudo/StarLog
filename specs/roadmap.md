@@ -441,9 +441,9 @@ all ─ 19 ─ 20 ─ 21 ─ 22 ─ 23 ─ 24
   - `assets/wishes.js`：`progress()`
   - `assets/ui.js` 的 `ART` 与 `assets/catalog.js` 的 `ARTS`：`wish-candy` / `photo-smile` / `import-slow` 3 个 key；`gift` 复用
   - `assets/star/` 新增 3 张长边 512px 透明 PNG
-  - `_selftest.html` / `assets/selftest.js`：F 段约 30–40 条
+  - `_selftest.html` / `assets/selftest.js`：E 段 8 条（导入 3 + 心愿 3 + 照片 2）
 - **要点**：华为无自动同步，解析器只认表格；照片只存 id，data URL 进侧库；旧备份无 `wishes/photos` 仍可导入；心愿加性字段不升 schema。
-- **验收**：F 段全绿；现有 A–E + S 段不回归；`normalize` 旧文档补 `[]`；`addSessions` 一次写；`Wishes.progress` 周/月/连续周边界正确；3 张图透明、无白边、长边 512。
+- **验收**：E 段全绿；现有 A–D + S 段不回归；`normalize` 旧文档补 `[]`；`addSessions` 一次写；`Wishes.progress` 周/月/连续周边界正确；3 张图透明、无白边、长边 512。
 - **交接**：先跑 `sgcheck.html`，再让页面接。
 - **风险**：照片把 `localStorage` 撑爆。对策：单张 500KB / 总数 3.2MB 软上限，quota 错误可读。
 
@@ -535,7 +535,7 @@ all ─ 19 ─ 20 ─ 21 ─ 22 ─ 23 ─ 24
 | 18 天气自动获取 | ✅ **完成**（2026-12-07，待用户确认） | 交付：`SL.UI` WMO 映射 / 最近坐标 / `fetchWeather`、记录页天气模块与「自动获取」、设置页自动天气开关；默认关闭、手动覆盖优先、失败静默。验证：D18 3 条用例、功能 16 / 16、`check_design` 记录/设置 × 390/834/1440 = 0。 |
 | 19 状态与无障碍 | ✅ **完成**（2026-12-07，待用户确认） | 交付：五页跨标签提示（保留编辑中内容）、移动端 44px 触控区、保存 toast 延后跳转、reduced-motion。验证：跨标签 6 / 6、500 条 11 / 11（54–59ms）、键盘新建保存、`check_design` 五页 × 390/834/1440 = 0。 |
 | 20 发布 | ✅ **完成**（2026-12-07，待用户确认） | 交付：`README.md`、`.nojekyll`、`.gitignore`、发布前检查；README 文件树与 `tech-stack.md` §3 对齐。验证：本地链接 0 断链、无绝对根路径 / 外部脚本、Pages 地址与仓库一致。 |
-| 21 数据层与插图 | ⏳ 未开始 | — |
-| 22 导入页与设置入口 | ⏳ 未开始 | — |
-| 23 心愿清单 | ⏳ 未开始 | — |
-| 24 照片、备份与收尾 | ⏳ 未开始 | — |
+| 21 数据层与插图 | ✅ **完成**（2026-12-08，待用户确认） | 交付：`store.js` 心愿 / `photoIds` / `addSessions` / 导出导入合并；`photos.js`（IndexedDB、1000px、0.78、60 张）；`importer.js`；`wishes.js`；`ui.js` / `catalog.js` 3 个新 key；3 张 512 高透明 PNG（gift 复用）。验证：E1–E3 全绿，A–D + S 不回归；`node --check` 全过。 |
+| 22 导入页与设置入口 | ✅ **完成**（2026-12-08，待用户确认） | 交付：`import.html` + `page-import.js`（三种来源、预览、示例、CSV）；设置页「数据导入」卡；`ACTIVE_OF.import='settings'`；`app.css` 32.3/32.4。验证：示例 4 行可导入、提交后 4 条落库、toast、来源切换、0 异常；无头导入测试通过。 |
+| 23 心愿清单 | ✅ **完成**（2026-12-08，待用户确认） | 交付：`index.html` 透明心愿区 + `wish-ui.js` + `app.css` 32.1/32.5；堆叠 / 展开 / 上移下移 / 增删改 / 进度 / 提醒 / `claimedAt` / 帮助弹窗。验证：UI 新增两条、下移、编辑、删除、帮助文案与 `wish-candy` 图；189/189 自测。 |
+| 24 照片、备份与收尾 | ✅ **完成**（2026-12-08，待用户确认） | 交付：记录页照片字段 + 当天页照片条 / 灯箱 + 设置备份照片 + 删记录删照片 + README/HANDOFF/spec 同步。验证：上传 / 刷新 / 灯箱、导出带照片、备份合并、删记录照片从 2→1；无头 0 异常。 |

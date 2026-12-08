@@ -1585,8 +1585,13 @@
       /* 确认删除后这一行会被重绘掉，不要把焦点还给已经不存在的按钮 */
       state.deleteTrigger = null;
       let removed = false;
+      let removedSession = null;
       try {
+        if (SL.Store && SL.Store.getSession) removedSession = SL.Store.getSession(id);
         removed = SL.Store && SL.Store.removeSession ? SL.Store.removeSession(id) : false;
+        if (removed && removedSession && SL.Photos && typeof SL.Photos.removeMany === 'function') {
+          try { SL.Photos.removeMany(removedSession.photoIds || []); } catch (photoErr) { /* 记录已删，照片清理失败不阻断 */ }
+        }
       } catch (err) {
         if (SL.UI && SL.UI.toast) SL.UI.toast('删除失败，请稍后再试', { tone: 'danger' });
         closeDelete();

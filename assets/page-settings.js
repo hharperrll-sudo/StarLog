@@ -562,9 +562,25 @@
     if (badge) badge.textContent = '每周 ' + (settings.weeklyGoalCount || 4) + ' 次';
   }
 
+  function formatBytes(bytes) {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return value + ' B';
+    if (value < 1024 * 1024) return (value / 1024).toFixed(0) + ' KB';
+    return (value / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function photoStats() {
+    try {
+      return SL.Photos && SL.Photos.stats ? SL.Photos.stats() : { count: 0, bytes: 0 };
+    } catch (err) {
+      return { count: 0, bytes: 0 };
+    }
+  }
+
   function renderBackup() {
     const doc = SL.Store ? SL.Store.read() : { sessions: [], settings: {} };
     const sessions = doc.sessions || [];
+    const photos = photoStats();
     const demos = sessions.filter(function (session) {
       return session.demo;
     }).length;
@@ -580,7 +596,9 @@
       status.textContent = last ? '上次备份：' + formatWhen(last) + (days != null ? '（' + (days === 0 ? '今天' : days + ' 天前') + '）' : '') : '还没有备份过。';
     }
     if (badge) badge.textContent = last ? '已备份' : '待备份';
-    if (count) count.textContent = sessions.length + ' 条记录';
+    if (count) {
+      count.textContent = sessions.length + ' 条记录' + (photos.count ? ' · ' + photos.count + ' 张照片' : '');
+    }
     if (demo) demo.textContent = demos + ' 条示例';
     if (demoBtn) demoBtn.hidden = demos === 0;
     if (reminder) {
@@ -647,9 +665,14 @@
   }
 
   /* 清空 / 替换前自动留一份「后悔药」；失败也不挡住主操作 */
+  function exportText() {
+    const options = SL.Photos && SL.Photos.exportMap ? { photos: SL.Photos.exportMap() } : undefined;
+    return SL.Store.exportText(SL.Store.read(), options);
+  }
+
   function downloadSnapshot(prefix) {
     try {
-      saveFile(SL.Store.exportText(), 'starlog-' + prefix + '-' + SL.Store.exportFileName(new Date()).replace(/^starlog-backup-/, ''));
+      saveFile(exportText(), 'starlog-' + prefix + '-' + SL.Store.exportFileName(new Date()).replace(/^starlog-backup-/, ''));
     } catch (err) {
       /* 下载失败时主操作继续，但用户至少看到过清空确认 */
     }
@@ -657,7 +680,7 @@
 
   function downloadBackup() {
     try {
-      saveFile(SL.Store.exportText(), SL.Store.exportFileName(new Date()));
+      saveFile(exportText(), SL.Store.exportFileName(new Date()));
       SL.Store.updateSettings({ lastBackupAt: new Date().toISOString() });
       renderBackup();
       toast('备份已导出');
@@ -673,7 +696,9 @@
       '<dl class="backup-summary__list">' +
       '<div><dt>记录</dt><dd>' + (summary.sessions || 0) + ' 条</dd></div>' +
       '<div><dt>自定义运动</dt><dd>' + (summary.customTypes || 0) + ' 个</dd></div>' +
-      '<div><dt>示例记录</dt><dd>' + (summary.demoCount || 0) + ' 条</dd></div>' +
+      '<div><dt>心愿</dt><dd>' + (summary.wishes || 0) + ' 个</dd></div>' +
+      '<div><dt>照片</dt><dd>' + (summary.photos || 0) + ' 张</dd></div>' +
+      '<div><dt>照片占用</dt><dd>' + formatBytes(summary.photoBytes || 0) + '</dd></div>' +
       '<div class="is-wide"><dt>日期范围</dt><dd>' + esc(range) + '</dd></div>' +
       '</dl>'
     );
@@ -698,21 +723,37 @@
 
   function applyImport(mode) {
     if (!pendingImport) return;
+    const parsed = pendingImport;
     const error = q('[data-backup-error]');
+    let photoError = null;
+    let merged = null;
     try {
       if (mode === 'replace') {
         downloadSnapshot('pre-import');
-        SL.Store.write(pendingImport.doc);
-        toast('已替换为备份里的数据');
+        SL.Store.write(parsed.doc);
       } else {
-        const merged = SL.Store.merge(SL.Store.read(), pendingImport.doc);
+        merged = SL.Store.merge(SL.Store.read(), parsed.doc);
         SL.Store.write(merged.doc);
-        toast('已合并：新增 ' + merged.stats.added + ' 条，更新 ' + merged.stats.updated + ' 条');
+      }
+      try {
+        if (SL.Photos) {
+          if (mode === 'replace') SL.Photos.replaceMap(parsed.photos || {});
+          else SL.Photos.mergeMap(parsed.photos || {});
+        }
+      } catch (photoErr) {
+        photoError = photoErr;
       }
       pendingImport = null;
       closeImportDialog();
       renderSettings();
       renderManager();
+      if (photoError) {
+        toast('数据已恢复，但照片没存下：' + (photoError.message || photoError), 'danger');
+      } else if (mode === 'replace') {
+        toast('已替换为备份里的数据');
+      } else {
+        toast('已合并：新增 ' + merged.stats.added + ' 条，更新 ' + merged.stats.updated + ' 条' + (merged.stats.wishesAdded ? ' · 心愿 ' + merged.stats.wishesAdded + ' 个' : ''));
+      }
     } catch (err) {
       if (error) {
         error.textContent = '导入失败：' + (err && err.message ? err.message : err);
@@ -844,6 +885,9 @@
         const doc = SL.Store.defaults();
         doc.settings.demoCleared = true;
         SL.Store.write(doc);
+        if (SL.Photos) {
+          try { SL.Photos.clearAll(); } catch (err) { /* 记录已清空；照片残留不影响使用 */ }
+        }
         pendingImport = null;
         closeClearDialog();
         renderSettings();

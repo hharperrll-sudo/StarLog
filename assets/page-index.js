@@ -982,6 +982,7 @@
     renderRecent(model);
     renderDemo();
     syncPeriodButtons();
+    if (SL.WishUI) SL.WishUI.mount();
   }
 
   /* ---------- 12. 事件 ---------- */

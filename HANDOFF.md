@@ -1,11 +1,11 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-07。**Phase 1 已由用户验收通过（done）**；**Phase 2–20 已实现并自测通过，等用户确认**。
+> 更新 2026-12-08。**Phase 1 已由用户验收通过（done）**；**Phase 2–24 已实现并自测通过，等用户确认**。
 
 ## 一句话状态
 
-Phase 20 完成：Phase 18 接入 Open-Meteo 自动天气（默认关闭、手动覆盖优先、定位 / 超时 / 离线都不阻断保存）；Phase 19 补齐移动端 44px 触控区、跨标签页提示、reduced-motion、键盘流程与 500 条记录性能验证；Phase 20 交付 README、`.nojekyll`、`.gitignore` 与发布前检查。全站自测 **175 条用例 / 1794 条断言全绿**。
-Phase 2–20 均已落盘，等待用户验收 / 提交。
+Phase 21–24 完成：数据导入（华为 / CSV / 表格粘贴，预览后导入）、心愿清单（堆叠 / 排序 / 达成提醒 / 领取）、训练照片（上传 / 压缩 / 当天页灯箱 / 随备份走）、4 张新图接入（3 张新增文件 + gift 复用）。全站自测 **189 条用例 / 1845 条断言全绿**；另用无头 Chrome 跑通导入、心愿、照片、备份合并和当天页灯箱。
+Phase 2–24 均已落盘，等待用户验收 / 提交。
 
 ## 已完成
 
@@ -27,7 +27,7 @@ Phase 2–20 均已落盘，等待用户验收 / 提交。
 | 力量 / 有氧 / 自定义图表 | `assets/page-sport.js` + `assets/app.css` 第 29 节 | ✅ Phase 14–15 |
 | 当天页 `SL.Day` | `assets/page-day.js` + `day.html` + `assets/app.css` 第 31 节 | ✅ Phase 16 |
 | 设置数据管理 `SL.Settings` | `assets/page-settings.js` + `settings.html` + `assets/app.css` 第 30 节 | ✅ Phase 17 |
-| 自测运行器（A + B + C + D + S 段） | `assets/selftest.js` | ✅ Phase 2–17 |
+| 自测运行器（A + B + C + D + E + S 段） | `assets/selftest.js` | ✅ Phase 2–24 |
 | 自测页 | `_selftest.html` | ✅ Phase 2 |
 | 开发入口挂自测 | `sgcheck.html` | ✅ Phase 2 |
 | 图表演廊（11 个样例） | `charts.html`（`_charts.html` 为跳转别名） | ✅ Phase 6 / 7 / 8 |
@@ -38,6 +38,9 @@ Phase 2–20 均已落盘，等待用户验收 / 提交。
 | 视觉检查页 / 开发入口 | `_styleguide.html` / `sgcheck.html` | ✅ Phase 1 |
 | 原图 / 抠图按标题改名 | `星星人/星星人原图/`、`星星人/星星人已抠图/` | ✅ |
 | 素材对照表 | `assets/star/MAPPING.md` | ✅ |
+| 导入解析 / 导入页 | `assets/importer.js`、`import.html`、`assets/page-import.js` | ✅ Phase 21–22 |
+| 心愿清单 | `assets/wishes.js`、`assets/wish-ui.js`、`index.html` | ✅ Phase 23 |
+| 训练照片 | `assets/photos.js`、`page-log` / `page-day` / `page-settings`、`app.css` 第 32 节 | ✅ Phase 24 |
 | spec / 文档同步 | `specs/*`、`docs/requirements.md`、`NOTICE.md`、`assets/star/README.md` | ✅ |
 
 ## Phase 2 交付细节（Phase 5 起会直接用）
@@ -178,7 +181,7 @@ Phase 2–20 均已落盘，等待用户验收 / 提交。
 - 天气（Phase 18）：`SL.UI.WEATHER_LABELS` / `WEATHER_CODES` / `mapWmo(code)` / `weatherLabel(code)` / `fetchWeather()`；最近坐标存 `sessionStorage` 键 `starlog.weather.geo.v1`（只保留四舍五入到 2 位小数）；请求 `https://api.open-meteo.com/v1/forecast?latitude=…&longitude=…&current=temperature_2m,weather_code&timezone=auto`，定位 / 请求各 2.5s 超时。`settings.autoWeather` 默认 `false`；关闭时记录页不显示「自动获取」，手动天气照常；手动改动会让进行中的自动请求失效，失败静默，不阻断保存。
 - 跨标签（Phase 19）：`Store.onExternalChange` 已在首页 / 记录 / 运动 / 当天 / 设置页注册；当天页编辑中、设置页目标表单有焦点时只提示不重绘，避免吞掉未保存输入；记录页只提示「保存前请核对」。
 - 触控与动效（Phase 19）：`app.css` 末尾 `@media (max-width: 719.98px)` 把 `.btn--sm` / `.chip` / `.seg__btn` / `.perf-btn` / `.icon-btn` / `.cal-nav__btn` / `.ct-item__actions .btn` / `.link` / `.tip__cta` / `.text-btn` / `.demo-bar__clear` / `.log-type__manage .link` 抬到 44px；`@media (prefers-reduced-motion: reduce)` 统一 `transition-duration: 0.01ms` / `animation-duration: 0.01ms` / `scroll-behavior: auto`，`.art` 去掉滤镜与 transform。
-- 发布（Phase 20）：README 的“本地使用”是双击 `index.html`，不是 `npm run dev`；GitHub Pages 用 `main / root` + `.nojekyll`；文件树与 `specs/tech-stack.md` §3 对齐；`星星人/` 标注为可选素材归档（当前工作区已移除，站点只用 `assets/star/` 14 张）。
+- 发布（Phase 20）：README 的“本地使用”是双击 `index.html`，不是 `npm run dev`；GitHub Pages 用 `main / root` + `.nojekyll`；文件树与 `specs/tech-stack.md` §3 对齐；`星星人/` 标注为可选素材归档（当前工作区已移除，站点只用 `assets/star/` 的 65 个 art key）。
 - 验证：自测 **175 / 175 通过（1794 条断言）**；功能脚本 `/tmp/check_500.py` 11/11、`/tmp/check_crosstab.py` 6/6、天气 16/16、既有 29/29；`check_design` 五页 × 390/834/1440 = 0；控制台 0 错误；键盘新建 → 保存成功；reduced-motion 生效。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
@@ -192,11 +195,22 @@ Phase 2–20 均已落盘，等待用户验收 / 提交。
 - 改 `seed.js` 后先看 `sgcheck.html` 的 S 段（23 条用例 / 756 条断言）。
 
 
+## Phase 21–24 交付细节（2026-12-08）
+
+- **数据层**：`assets/store.js` 新增 `wishes`（最多 12 个）、`MAX_PHOTO_IDS=4`、`addSessions(list)`、`addWish/updateWish/removeWish/reorderWish`；`exportDoc(source, {photos})` 把照片放进 `data.photos`；`parseImport` 解析并校验 `photos`；`merge` 合并心愿。`SCHEMA` 仍为 1，新增字段全部由 normalize 补默认值。
+- **照片库**：`SL.Photos` 用 IndexedDB `starlog.photos.v1`，长边压到 1000px、JPEG 0.78、单张约 3.2MB 上限、最多 60 张；记录里只存 `photoIds`（最多 4 个）。备份 / 清空 / 合并已接 `page-settings`；当天页灯箱用 `#photo-lightbox`。
+- **心愿**：`SL.Wishes.progress(wish, sessions, settings, now)` 纯函数算本周 / 本月 / 累计 / 连续周；`SL.WishUI` 负责首页透明卡、堆叠、展开、排序、增删改、ready 动画、领取和帮助弹窗。达成提醒只做星星人呼吸 / 卡片高亮，不做粒子（mission 约束）。
+- **导入**：`SL.Importer.parse(text, {now})` 支持逗号 / Tab / 多空格 / 引号 CSV / BOM / 多种中文表头和时长写法；`apply` 只写有效行，按「类型 + 开始时间 + 时长」去重。`import.html` 提供华为 / 表格 / CSV 三种来源、预览和示例；设置页有独立「数据导入」卡。
+- **插图**：实际新增 3 个文件（`import-slow.png` 328×512、`photo-smile.png` 341×512、`wish-candy.png` 328×512）；「最棒的礼物」与已有 `assets/star/gift.png` 像素一致，直接复用，`SL.CATALOG.arts` / `SL.UI.ART` 仍是 65 个 key、65 张 PNG。
+- **测试**：E1 导入（3 条）、E2 心愿（3 条）、E3 照片字段与备份（2 条）；`node --check` 全部新脚本；无头 Chrome 验证了设置导出带照片、备份合并、记录页上传、当天页灯箱。
+- **已知边界**：华为运动健康没有网页公开接口，导入是手动导出 / 粘贴，不是自动同步；照片多时备份 JSON 会变大；全站 390 底栏仍沿用 `env(safe-area-inset-bottom)`，headless 里 env=0 会被设计台量出 19px 伸入，真实 iPhone 上由安全区让出。
+
+
 ## 下一步
 
-1. **等待**：Phase 2–20 已全部完成，等用户验收 / 提交。
+1. **等待**：Phase 2–24 已全部完成，等用户验收 / 提交。
 2. 发布：确认 README 的 GitHub Pages 地址、`星星人/` 源图删除是否要随本次提交（当前工作区已删除，站点不依赖）。
-3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10–D13、D18；改 `page-sport.js` 要跑 D14 / D15；改 `page-day.js` 跑 D16；改 `page-settings.js` 跑 D17；不要把示例数据写进自测 fixture。
+3. 改 `seed.js` 要回头看 S 段；改 `charts.js` 要回头看 D 段与 `charts.html`；改 `page-log.js` 要回头看 D10–D13、D18；改 `page-sport.js` 要跑 D14 / D15；改 `page-day.js` 跑 D16；改 `page-settings.js` 跑 D17 / E3；改 `store.js` / `importer.js` / `wishes.js` 跑 E1–E3；不要把示例数据写进自测 fixture。
 
 ## 待确认 / 已知债务
 

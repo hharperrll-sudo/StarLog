@@ -83,6 +83,10 @@
     'ui-log': { src: 'assets/star/ui-log.png', kind: 'ui', label: '记录' },
     'ui-mail': { src: 'assets/star/ui-mail.png', kind: 'ui', label: '等你的来信' },
     'ui-phone': { src: 'assets/star/ui-phone.png', kind: 'ui', label: '等你电话' },
+
+    'wish-candy': { src: 'assets/star/wish-candy.png', kind: 'ui', label: '星星糖', sub: '心愿提示' },
+    'photo-smile': { src: 'assets/star/photo-smile.png', kind: 'scene', label: '笑一个吧', sub: '照片' },
+    'import-slow': { src: 'assets/star/import-slow.png', kind: 'scene', label: '慢一点', sub: '导入' },
   };
 
   /* ---------- 2. 力量部位 → 可选主图 ---------- */
