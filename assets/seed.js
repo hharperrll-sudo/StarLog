@@ -7,10 +7,10 @@
 
    口径来自 specs/roadmap.md 的 Phase 5 与 specs/tech-stack.md 第 4 节：
    - 固定种子的伪随机（mulberry32 + 固定 SEED）：同一天生成两次，id 与数值完全一致，截图稳定；
-   - 覆盖 5 个内置类型 + 1 个自定义类型（羽毛球），时间跨 10 周、最远 69 天前、最近就是今天；
+   - 覆盖 6 个内置类型（含羽毛球），时间跨 10 周、最远 69 天前、最近就是今天；
    - 每条记录 demo: true；settings.demoCleared 为真时不再自动灌（清过就不再回来）；
    - 库里已经有记录（真实记录或上次灌的示例）时一律不灌，避免污染与重复；
-   - 清除示例 = 删掉 demo: true 的记录 + 没人在用的示例自定义类型，然后写 demoCleared。
+   - 清除示例 = 删掉 demo: true 的记录，然后写 demoCleared；用户自己的自定义类型不动。
 
    三条设计取舍（为什么这么写）：
    1. 计划表（PLAN）手写、只有数值走随机：类型 / 部位 / 跨度必须是可断言的事实，
@@ -28,7 +28,6 @@
   const SEED_VERSION = '0.1.0';
   const RNG_SEED = 20251205; // 固定种子：日期钉在同一天，两次生成完全一样
   const WEEKS = 10;
-  const CUSTOM_TYPE_ID = 'ct_demo_badminton';
 
   /* 天气码按「常见程度」重复放几遍，取出来才像真的（晴 / 多云占大头，雨雾少一点）。
      枚举本身以 store.js 的 WEATHER_CODES 为准，这里只决定出现频率。 */
@@ -92,7 +91,7 @@
     incline: ['18:30', '19:20', '20:00'],
     swim: ['12:30', '13:00', '19:20'],
     yoga: ['12:10', '18:30', '20:10'],
-    custom: ['19:00', '20:00', '20:30'],
+    badminton: ['19:00', '20:00', '20:30'],
   };
 
   /* 每种运动的时长 / 热量 / 心率范围，按常识给（不是随机到离谱的数字） */
@@ -102,10 +101,20 @@
     incline: { minutes: [40, 60], calories: [300, 430], hr: [138, 158] },
     swim: { minutes: [40, 55], calories: [340, 500], hr: [132, 152] },
     yoga: { minutes: [50, 60], calories: [170, 260], hr: [92, 112] },
-    custom: { minutes: [60, 90], calories: [380, 600], hr: [118, 142] },
+    badminton: { minutes: [60, 90], calories: [380, 600], hr: [118, 142] },
   };
 
   const YOGA_COURSES = ['流瑜伽 60 分钟', '普拉提器械 50 分钟', '阴瑜伽 75 分钟', '基础垫上 45 分钟'];
+
+  /* 地点按运动类型给一个常见场景，按序号轮换，不消耗随机数（保持示例数据完全确定） */
+  const PLACES = {
+    strength: ['社区健身房', '公司健身房', '楼下铁馆'],
+    run: ['奥森公园', '河边绿道', '小区外环'],
+    incline: ['健身房跑步机', '公司跑步机'],
+    swim: ['社区泳池', '体育馆泳池'],
+    yoga: ['瑜伽馆', '家里客厅'],
+    badminton: ['社区球馆', '公司羽毛球馆'],
+  };
 
   /* ---------- 1. 计划表：34 条，10 周 -------------------------------- */
   /* daysAgo = 距今天数（0 = 今天）。每 7 天为一个周桶，每个桶至少 3 条，
@@ -122,7 +131,7 @@
     { daysAgo: 11, type: 'swim' },
     { daysAgo: 14, type: 'strength', part: 'legs' },
     { daysAgo: 16, type: 'run', variant: 'long' },
-    { daysAgo: 18, type: 'custom' },
+    { daysAgo: 18, type: 'badminton' },
     { daysAgo: 20, type: 'strength', part: 'core' },
     { daysAgo: 21, type: 'strength', part: 'shoulders' },
     { daysAgo: 23, type: 'yoga', style: 'machine' },
@@ -132,7 +141,7 @@
     { daysAgo: 32, type: 'incline' },
     { daysAgo: 35, type: 'strength', part: 'arms' },
     { daysAgo: 37, type: 'run', variant: 'tempo' },
-    { daysAgo: 39, type: 'custom' },
+    { daysAgo: 39, type: 'badminton' },
     { daysAgo: 40, type: 'run', variant: 'easy' },
     { daysAgo: 42, type: 'strength', part: 'chest' },
     { daysAgo: 44, type: 'yoga', style: 'mat' },
@@ -142,27 +151,11 @@
     { daysAgo: 53, type: 'swim' },
     { daysAgo: 56, type: 'strength', part: 'shoulders' },
     { daysAgo: 58, type: 'incline' },
-    { daysAgo: 60, type: 'custom' },
+    { daysAgo: 60, type: 'badminton' },
     { daysAgo: 63, type: 'strength', part: 'back' },
     { daysAgo: 65, type: 'run', variant: 'easy' },
     { daysAgo: 67, type: 'yoga', style: 'mat' },
   ];
-
-  /* 自定义类型：羽毛球。指标和 detail.values 的键一一对应（m_1 / m_2 / m_3）。
-     demo: true 是给「清除示例」认的标记（未知字段 store 会原样保留）。 */
-  const CUSTOM_TYPE = {
-    id: CUSTOM_TYPE_ID,
-    name: '羽毛球',
-    color: '#E887B0',
-    icon: 'target',
-    archived: false,
-    demo: true,
-    metrics: [
-      { id: 'm_1', name: '局数', unit: '局', type: 'number' },
-      { id: 'm_2', name: '手感', unit: '', type: 'select', options: ['顺', '一般', '差'] },
-      { id: 'm_3', name: '对手', unit: '', type: 'text' },
-    ],
-  };
 
   /* 少量备注，让记录列表不像模板生成器 */
   const NOTES = {
@@ -303,14 +296,12 @@
     if (plan.type === 'yoga') {
       return { style: plan.style || 'mat', course: pick(YOGA_COURSES, rnd) };
     }
-    /* custom：键必须和 CUSTOM_TYPE.metrics 的 id 对上 */
-    return {
-      values: {
-        m_1: randInt(2, 5, rnd),
-        m_2: pick(['顺', '一般', '差'], rnd),
-        m_3: pick(['老王', '阿哲', '球友 A'], rnd),
-      },
-    };
+    if (plan.type === 'badminton') {
+      const a = randInt(17, 21, rnd);
+      const b = randInt(14, 19, rnd);
+      return { rounds: randInt(3, 5, rnd), score: a + ':' + b };
+    }
+    return {};
   }
 
   function weatherOf(rnd) {
@@ -341,10 +332,11 @@
     return {
       id: 'demo_' + pad2(index + 1) + '_' + type,
       type: type,
-      customTypeId: type === 'custom' ? CUSTOM_TYPE_ID : null,
+      customTypeId: null,
       date: date,
       startTime: startTime,
       durationMin: durationMin,
+      location: PLACES[type] ? PLACES[type][index % PLACES[type].length] : '',
       calories: randInt(profile.calories[0], profile.calories[1], rnd),
       avgHr: avgHr,
       maxHr: Math.min(200, avgHr + randInt(16, 34, rnd)),
@@ -377,7 +369,7 @@
       return buildSession(plan, today, rnd, index);
     });
     sessions.sort(compareSessions);
-    return { customTypes: [clone(CUSTOM_TYPE)], sessions: sessions };
+    return { customTypes: [], sessions: sessions };
   }
 
   /* ---------- 6. 首访自动灌 ------------------------------------------- */
@@ -409,7 +401,7 @@
   }
 
   /* ---------- 7. 清除示例 --------------------------------------------- */
-  /* 只删 demo: true 的记录；示例自定义类型（demo: true）在没有记录引用时一起删掉，
+  /* 只删 demo: true 的记录；历史版本里的示例自定义类型（demo: true）在没有记录引用时一起删掉，
      用户自己的类型（没有 demo 标记）永远不动。清完写 demoCleared，刷新不再自动生成。 */
   function clear() {
     const store = SL.Store;
@@ -464,16 +456,10 @@
     PLAN: PLAN.map(function (plan) {
       return Object.assign({}, plan);
     }),
-    CUSTOM_TYPE_ID: CUSTOM_TYPE_ID,
 
     build: build,
     ensure: ensure,
     clear: clear,
     demoCount: demoCount,
-
-    /* 示例自定义类型的副本（自测与设置页只读） */
-    customType: function () {
-      return clone(CUSTOM_TYPE);
-    },
   };
 })();

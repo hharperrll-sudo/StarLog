@@ -52,6 +52,24 @@
   --c-run-soft: rgba(158, 133, 230, .16);
   --c-custom: #E887B0;
   --c-custom-soft: rgba(232, 135, 176, .16);
+  --c-hike: #7FAE8D;
+  --c-hike-soft: rgba(127, 174, 141, .16);
+  --c-cycle: #D9A05B;
+  --c-cycle-soft: rgba(217, 160, 91, .16);
+  --c-climb: #C98B6B;
+  --c-climb-soft: rgba(201, 139, 107, .16);
+  --c-jump: #D9B24C;
+  --c-jump-soft: rgba(217, 178, 76, .16);
+  --c-stretch: #8FB8C9;
+  --c-stretch-soft: rgba(143, 184, 201, .16);
+  --c-basketball: #E07A4F;
+  --c-basketball-soft: rgba(224, 122, 79, .16);
+  --c-tennis: #A6BD5B;
+  --c-tennis-soft: rgba(166, 189, 91, .16);
+  --c-badminton: #7FA7E0;
+  --c-badminton-soft: rgba(127, 167, 224, .16);
+  --c-yoga: #B79BDB;
+  --c-yoga-soft: rgba(183, 155, 219, .16);
 
   /* ---------- 语义 ---------- */
   --ok: #4FBB94;
