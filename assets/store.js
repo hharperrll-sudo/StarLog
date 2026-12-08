@@ -20,6 +20,8 @@
   const KEY = 'starlog.v1';
   const SCHEMA = 1;
   const PROBE_KEY = 'starlog.probe';
+  /* 记录后的点亮仪式是一次性 UI 标记，单独放，不进主文档，丢了也不影响任何记录 */
+  const REVEAL_KEY = 'starlog.reveal';
   const BROKEN_PREFIX = 'starlog.broken.';
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
   const MAX_NOTE = 2000;
@@ -736,6 +738,60 @@
     return clone(doc.settings);
   }
 
+  /* ---------- 6.5 记录后的点亮仪式 ---------- */
+  /* 新记录落库时写一个日期；看板第一次打开读到后，让捕星人挥棒点亮那颗星。
+     用独立小键而不是文档字段：它不参与导入导出，也不值得为它升 schema。 */
+  function markReveal(date) {
+    const ymd = normalizeDate(date);
+    const store = getStorage();
+    if (!ymd || !store) return false;
+    try {
+      store.setItem(REVEAL_KEY, JSON.stringify({ date: ymd, at: Date.now() }));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function peekReveal() {
+    const store = getStorage();
+    if (!store) return null;
+    let raw = null;
+    try {
+      raw = store.getItem(REVEAL_KEY);
+    } catch (err) {
+      return null;
+    }
+    if (!raw) return null;
+    try {
+      const data = JSON.parse(raw);
+      const date = normalizeDate(data && data.date);
+      if (!date) {
+        store.removeItem(REVEAL_KEY);
+        return null;
+      }
+      return { date: date, at: num(data.at, 0) };
+    } catch (err) {
+      try {
+        store.removeItem(REVEAL_KEY);
+      } catch (ignore) {
+        /* 清不掉就算了，下次读到仍旧走这里 */
+      }
+      return null;
+    }
+  }
+
+  function clearReveal() {
+    const store = getStorage();
+    if (!store) return false;
+    try {
+      store.removeItem(REVEAL_KEY);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
   function getCustomType(id) {
     const found = read().customTypes.filter(function (type) {
       return type.id === id;
@@ -1139,6 +1195,9 @@
     removeSession: removeSession,
     getSession: getSession,
     updateSettings: updateSettings,
+    markReveal: markReveal,
+    peekReveal: peekReveal,
+    clearReveal: clearReveal,
 
     addCustomType: addCustomType,
     updateCustomType: updateCustomType,

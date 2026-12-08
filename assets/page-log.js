@@ -1774,6 +1774,22 @@
     return SL.Store.addSession(patch);
   }
 
+  /* 只有「新记下的一天」才值得点亮：同一天的第二条不会让星星再亮一次。
+     示例数据不算数——默认的 34 条演示里今天本来就有一条，不能因此吞掉真实的第一条。
+     仪式标记写失败不能拦住保存后的跳转。 */
+  function markRevealAfterSave(session) {
+    if (!session || !session.date || pageState.editing) return;
+    if (!SL.Store || typeof SL.Store.markReveal !== 'function') return;
+    try {
+      const sameDay = SL.Store.read().sessions.filter(function (item) {
+        return item.date === session.date && item.demo !== true;
+      }).length;
+      if (sameDay === 1) SL.Store.markReveal(session.date);
+    } catch (err) {
+      /* 标记丢了顶多不播动画，不能影响记录本身 */
+    }
+  }
+
   function errorNode(form, name) {
     return q('[data-error-for="' + name + '"]', form);
   }
@@ -1943,7 +1959,8 @@
       const submit = q('[data-log-submit]', form);
       if (submit) submit.disabled = true;
       try {
-        save(values, pageState.id);
+        const saved = save(values, pageState.id);
+        markRevealAfterSave(saved);
         const target = returnHref(values.type, values.customTypeId);
         if (SL.UI && SL.UI.toast) {
           SL.UI.toast(pageState.editing ? '已保存修改' : '已记下这一次', {

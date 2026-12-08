@@ -1387,6 +1387,133 @@ dialog::backdrop {
   line-height: 1.5;
 }
 
+/* ---------- 18.6 记录后的点亮小仪式 ---------- */
+/* 捕星人挥棒 → 金色碎光聚到棒尖、再飞向那颗星 → 星星亮起；全部只动 transform/opacity */
+.week__catcher {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  transform-origin: 50% 92%;
+  will-change: transform;
+}
+
+.week__catcher.is-waving {
+  animation: catcher-swing 1.05s var(--ease) both;
+}
+
+.week__wand-glow {
+  position: absolute;
+  left: 12%;
+  top: 27%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 240, 195, .95) 0%,
+    rgba(255, 196, 120, .55) 42%,
+    rgba(255, 170, 90, 0) 72%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.week__catcher.is-waving .week__wand-glow {
+  animation: wand-glow 1.05s ease-out both;
+}
+
+.week__stars li.is-reveal-target .week__face {
+  animation: reveal-wait 1.15s ease-in-out infinite;
+}
+
+.week__face {
+  position: relative;
+}
+
+.week__stars li.is-lit .week__face .face {
+  animation: star-lit 720ms var(--ease-spring) both;
+}
+
+.week__burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 140%;
+  height: 140%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 236, 178, .95) 0%,
+    rgba(255, 193, 120, .45) 45%,
+    rgba(255, 170, 90, 0) 72%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(.2);
+}
+
+.week__stars li.is-lit .week__burst {
+  animation: star-burst 760ms ease-out both;
+}
+
+.week__fx {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.week__spark {
+  position: absolute;
+  display: block;
+  line-height: 0;
+  transform-origin: center;
+  filter: drop-shadow(0 0 2px rgba(255, 224, 160, .95)) drop-shadow(0 0 7px rgba(255, 170, 80, .8));
+  will-change: transform, opacity;
+}
+
+.week__spark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes catcher-swing {
+  0% { transform: rotate(0deg) translateY(0); }
+  10% { transform: rotate(-11deg) translateY(-2px); }
+  26% { transform: rotate(8deg) translateY(-3px); }
+  44% { transform: rotate(-6deg) translateY(-1px); }
+  62% { transform: rotate(4deg) translateY(-2px); }
+  80% { transform: rotate(-1.5deg) translateY(0); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+
+@keyframes wand-glow {
+  0% { opacity: 0; transform: scale(.4); }
+  16% { opacity: .9; transform: scale(1.15); }
+  52% { opacity: .55; transform: scale(.95); }
+  100% { opacity: 0; transform: scale(.6); }
+}
+
+@keyframes reveal-wait {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+@keyframes star-lit {
+  0% { transform: scale(.55); filter: brightness(1.8) saturate(1.2); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1); filter: none; }
+}
+
+@keyframes star-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+  30% { opacity: .95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.8); }
+}
+
 /* 卡片右侧的图位：窄屏折到下一行，图缩小一档 */
 .card--art {
   display: flex;

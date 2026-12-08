@@ -1341,6 +1341,64 @@
       });
     });
 
+    group('A10 · 记录后的点亮标记', function () {
+      test('标记能读回，且不碰主文档', function () {
+        withStore(null, function (fake) {
+          eq(S.markReveal('2026-12-08'), true, '写标记成功');
+          const got = S.peekReveal();
+          eq(got.date, '2026-12-08', '日期原样读回');
+          assert(typeof got.at === 'number' && got.at > 0, 'at 是正数时间戳');
+          assert(fake.getItem('starlog.reveal') !== null, '标记写在独立小键里');
+          eq(fake.getItem('starlog.v1'), null, '不创建 / 不修改主文档');
+        });
+      });
+
+      test('非法日期不写，也不会覆盖已有标记', function () {
+        withStore(null, function () {
+          S.markReveal('2026-12-08');
+          eq(S.markReveal('2026-13-40'), false, '不存在的日期被拒绝');
+          eq(S.markReveal(''), false, '空串被拒绝');
+          eq(S.peekReveal().date, '2026-12-08', '旧标记保持不变');
+        });
+      });
+
+      test('清除后读不到，重复清除也不报错', function () {
+        withStore(null, function () {
+          S.markReveal('2026-12-08');
+          eq(S.clearReveal(), true, '清除成功');
+          eq(S.peekReveal(), null, '清除后读不到');
+          eq(S.clearReveal(), true, '重复清除仍是成功');
+        });
+      });
+
+      test('坏 JSON / 坏日期读取时自愈删掉', function () {
+        withStore(null, function (fake) {
+          fake.setItem('starlog.reveal', 'broken{');
+          eq(S.peekReveal(), null, '坏 JSON 返回 null');
+          eq(fake.getItem('starlog.reveal'), null, '坏 JSON 被清掉');
+          fake.setItem('starlog.reveal', JSON.stringify({ date: '2026-02-31' }));
+          eq(S.peekReveal(), null, '不存在的日期返回 null');
+          eq(fake.getItem('starlog.reveal'), null, '坏日期被清掉');
+        });
+      });
+
+      test('storage 不可用时写读清都安全返回', function () {
+        withStore({ failAll: true }, function () {
+          eq(S.markReveal('2026-12-08'), false, '写失败返回 false');
+          eq(S.peekReveal(), null, '读失败返回 null');
+          eq(S.clearReveal(), false, '清除失败返回 false');
+        });
+      });
+
+      test('同一天再标记会覆盖上一条', function () {
+        withStore(null, function () {
+          S.markReveal('2026-12-08');
+          S.markReveal('2026-12-09');
+          eq(S.peekReveal().date, '2026-12-09', '以最后一次为准');
+        });
+      });
+    });
+
     group('B1 · 区间与跨年日期', function () {
       test('四种区间的起止与天数', function () {
         const ST = SL.Stats;

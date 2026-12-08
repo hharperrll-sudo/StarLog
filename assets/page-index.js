@@ -74,6 +74,15 @@
   const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
   const TONES = ['astar', 'tuanzi', 'shanshan'];
 
+  /* 记录后的点亮仪式：延迟一点，让页面先落定，再让捕星人挥棒 */
+  const REVEAL_DELAY = 380;
+  const REVEAL_LIGHT_AT = 1450;
+  const REVEAL_CLEAN_AT = 2600;
+  const SPARK_SVG =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M12 0l2.8 9.2L24 12l-9.2 2.8L12 24l-2.8-9.2L0 12l9.2-2.8z" fill="currentColor"/>' +
+    '<circle cx="12" cy="12" r="2.6" fill="#fff9ec"/></svg>';
+
   /* 页面只初始化一次；重复调 init 直接返回同一个 state */
   let appState = null;
 
@@ -278,6 +287,36 @@
   }
 
   /* ---------- 3. 本周星图 ---------- */
+  /* 记录后第一次看板才有的一次性仪式；?reveal=1 是设计预览钩子，不读也不清标记 */
+  function resolveReveal(options) {
+    const opts = options || {};
+    if (opts.emptyPreview) return null;
+    let date = null;
+    let preview = false;
+
+    if (opts.params && typeof opts.params.has === 'function' && opts.params.has('reveal')) {
+      const raw = String(opts.params.get('reveal') || '').trim();
+      date = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : opts.today;
+      preview = true;
+    } else if (SL.Store && typeof SL.Store.peekReveal === 'function') {
+      const pending = SL.Store.peekReveal();
+      if (pending && pending.date) date = pending.date;
+    }
+
+    if (!date) return null;
+    /* 记录补到上一周、或日期在未来时，周卡上没有那颗星，安静跳过 */
+    if (date < opts.weekStart || date > opts.weekEnd || date > opts.today) {
+      if (!preview && SL.Store && typeof SL.Store.clearReveal === 'function') SL.Store.clearReveal();
+      return null;
+    }
+    return { date: date, preview: preview, played: false };
+  }
+
+  function revealWeekday(date) {
+    const parsed = SL.Stats.parseYmd(date);
+    return parsed ? WEEK_CN[parsed.getDay()] : '';
+  }
+
   function renderWeek(model) {
     const card = q('week-card');
     if (!card) return;
@@ -286,6 +325,15 @@
     const goal = model.goal;
     const pct = Math.min(100, goal ? (count / goal) * 100 : 0);
     const streak = model.streakWeeks;
+
+    let reveal = appState && appState.reveal && !appState.reveal.played ? appState.reveal : null;
+    /* 记录如果在看板打开前被删掉，就不该再点亮一颗没有记录的星 */
+    if (reveal && !model.weekDays[reveal.date]) {
+      reveal.played = true;
+      if (!reveal.preview && SL.Store && typeof SL.Store.clearReveal === 'function') SL.Store.clearReveal();
+      reveal = null;
+    }
+    const revealDate = reveal ? reveal.date : null;
 
     let footTitle;
     let footSub;
@@ -311,10 +359,17 @@
       const parsed = SL.Stats.parseYmd(date);
       const done = !!model.weekDays[date];
       const isToday = date === model.today;
+      const willReveal = date === revealDate;
       const weekday = parsed ? WEEK_CN[parsed.getDay()] : '';
+      const classes = [];
+      if (isToday) classes.push('is-today');
+      if (willReveal) classes.push('is-reveal-target');
       faces.push(
-        '<li' + (isToday ? ' class="is-today"' : '') + ' aria-label="周' + weekday + '，' + (done ? '已练' : '未练') + '">' +
-          '<span class="week__face">' + SL.UI.starFace(done ? 'done' : 'rest', { tone: TONES[i % 3] }) + '</span>' +
+        '<li' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') +
+          ' data-date="' + date + '"' +
+          (willReveal ? ' data-reveal-target="true" data-tone="' + TONES[i % 3] + '"' : '') +
+          ' aria-label="周' + weekday + '，' + (willReveal ? '待点亮' : (done ? '已练' : '未练')) + '">' +
+          '<span class="week__face">' + SL.UI.starFace(done && !willReveal ? 'done' : 'rest', { tone: TONES[i % 3] }) + '</span>' +
           '<span class="week__day" aria-hidden="true">' + weekday + '</span>' +
         '</li>'
       );
@@ -336,11 +391,195 @@
       '</div>' +
       '<ol class="week__stars" aria-label="本周训练 ' + model.trainedDays + ' 天，共 7 天">' + faces.join('') + '</ol>' +
       '<div class="week__foot">' +
-        '<span class="week__art" aria-hidden="true">' + SL.UI.art('dreamcatcher', { size: 'sm' }) + '</span>' +
+        '<span class="week__art week__catcher' + (revealDate ? ' is-waiting' : '') + '" aria-hidden="true">' +
+          SL.UI.art('dreamcatcher', { size: 'sm' }) +
+          '<span class="week__wand-glow"></span>' +
+        '</span>' +
         '<div class="week__foot-copy"><p class="week__foot-title">' + esc(footTitle) + '</p><p class="week__foot-sub">' + esc(footSub) + '</p></div>' +
-      '</div>';
+      '</div>' +
+      '<p class="sr-only" role="status" aria-live="polite" data-reveal-status></p>';
 
     SL.UI.hydrateArt(card);
+    if (revealDate) scheduleReveal(card);
+  }
+
+  /* ---------- 3.5 捕星人挥棒 + 星光点亮 ---------- */
+  function scheduleReveal(card) {
+    const reveal = appState && appState.reveal;
+    if (!reveal || reveal.played) return;
+    const target = card.querySelector('[data-reveal-target]');
+    if (!target) {
+      reveal.played = true;
+      return;
+    }
+    reveal.played = true;
+    /* 先清标记：动画播到一半刷新也不会二次重播 */
+    if (!reveal.preview && SL.Store && typeof SL.Store.clearReveal === 'function') {
+      SL.Store.clearReveal();
+    }
+    const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (reduce) {
+      catcherReady(card);
+      window.setTimeout(function () {
+        lightStar(target, card, reveal.date);
+      }, 80);
+      return;
+    }
+    card.classList.add('is-revealing');
+    window.setTimeout(function () {
+      playReveal(card, target, reveal.date);
+    }, REVEAL_DELAY);
+  }
+
+  function playReveal(card, target, date) {
+    if (!target || !document.documentElement.contains(target)) return;
+    const catcher = card.querySelector('.week__catcher');
+    const status = card.querySelector('[data-reveal-status]');
+    const weekday = revealWeekday(date);
+    if (status) {
+      status.textContent = '捕星人挥起了星棒，星光正飞向' + (date === appState.today ? '今天' : '周' + weekday) + '的星星。';
+    }
+    if (!catcher) {
+      lightStar(target, card, date);
+      return;
+    }
+
+    catcher.classList.add('is-waving');
+    const img = catcher.querySelector('img');
+    const tip = wandTipOf(img || catcher);
+    const face = target.querySelector('.week__face');
+    const targetRect = (face || target).getBoundingClientRect();
+    const targetPoint = {
+      x: targetRect.left + targetRect.width / 2,
+      y: targetRect.top + targetRect.height / 2,
+    };
+
+    const fx = document.createElement('div');
+    fx.className = 'week__fx';
+    fx.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(fx);
+
+    const colors = ['#FFD98A', '#FFAE5E', '#FFF7E2'];
+    for (let i = 0; i < 18; i += 1) spawnCharge(fx, tip, i, colors[i % colors.length]);
+    for (let i = 0; i < 14; i += 1) spawnFlight(fx, tip, targetPoint, i, colors[i % colors.length]);
+
+    window.setTimeout(function () {
+      lightStar(target, card, date);
+    }, REVEAL_LIGHT_AT);
+
+    window.setTimeout(function () {
+      catcher.classList.remove('is-waving');
+      catcher.classList.remove('is-waiting');
+      card.classList.remove('is-revealing');
+      if (fx.parentNode) fx.parentNode.removeChild(fx);
+    }, REVEAL_CLEAN_AT);
+  }
+
+  function catcherReady(card) {
+    const catcher = card.querySelector('.week__catcher');
+    if (catcher) catcher.classList.remove('is-waiting');
+  }
+
+  function wandTipOf(img) {
+    let rect = img.getBoundingClientRect();
+    if (rect.width < 20) {
+      const holder = img.closest ? img.closest('.week__catcher') : null;
+      const box = holder ? holder.getBoundingClientRect() : rect;
+      return { x: box.left + 10, y: box.top + 24 };
+    }
+    /* dreamcatcher.png 里星棒尖端约在图片的 12% / 27% */
+    return { x: rect.left + rect.width * 0.12, y: rect.top + rect.height * 0.27 };
+  }
+
+  function makeSpark(fx, x, y, size, color) {
+    const spark = document.createElement('span');
+    spark.className = 'week__spark';
+    spark.innerHTML = SPARK_SVG;
+    spark.style.left = x + 'px';
+    spark.style.top = y + 'px';
+    spark.style.width = size + 'px';
+    spark.style.height = size + 'px';
+    spark.style.color = color;
+    fx.appendChild(spark);
+    return spark;
+  }
+
+  function spawnCharge(fx, origin, index, color) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 10 + Math.random() * 26;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist - 4;
+    const spark = makeSpark(fx, origin.x, origin.y, 7 + Math.random() * 7, color);
+    spark.animate(
+      [
+        { transform: 'translate(-50%, -50%) translate3d(0, 0, 0) scale(.15)', opacity: 0 },
+        {
+          offset: 0.32,
+          transform: 'translate(-50%, -50%) translate3d(' + dx * 0.45 + 'px,' + dy * 0.45 + 'px, 0) scale(1)',
+          opacity: 1,
+        },
+        {
+          transform: 'translate(-50%, -50%) translate3d(' + dx + 'px,' + dy + 'px, 0) scale(.2)',
+          opacity: 0,
+        },
+      ],
+      { duration: 520 + Math.random() * 260, delay: index * 34, easing: 'ease-out', fill: 'both' }
+    );
+  }
+
+  function spawnFlight(fx, origin, target, index, color) {
+    const control = {
+      x: origin.x + (target.x - origin.x) * 0.65 + (Math.random() * 20 - 10),
+      y: Math.min(origin.y, target.y) - 48 - Math.random() * 22,
+    };
+    const spark = makeSpark(fx, origin.x, origin.y, 9 + Math.random() * 8, color);
+    const frames = [];
+    const steps = 12;
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const swing = Math.sin(t * Math.PI * 2 + index) * 5 * (1 - t);
+      const x = quadratic(origin.x, control.x, target.x, t) - origin.x + swing;
+      const y = quadratic(origin.y, control.y, target.y, t) - origin.y;
+      const base = t < 0.18 ? 0.2 + (t / 0.18) * 0.9 : 1.1 - (t - 0.18) * 0.35;
+      const shimmer = 0.78 + Math.abs(Math.sin(t * Math.PI * 4 + index)) * 0.38;
+      frames.push({
+        offset: t,
+        transform:
+          'translate(-50%, -50%) translate3d(' + x + 'px,' + y + 'px, 0) scale(' + base * shimmer + ') rotate(' +
+          t * 220 + 'deg)',
+        opacity: t === 0 ? 0 : t > 0.82 ? Math.max(0, (1 - t) / 0.18) : 1,
+      });
+    }
+    spark.animate(frames, {
+      duration: 680 + Math.random() * 150,
+      delay: 70 + index * 48,
+      easing: 'linear',
+      fill: 'both',
+    });
+  }
+
+  function quadratic(a, b, c, t) {
+    const u = 1 - t;
+    return u * u * a + 2 * u * t * b + t * t * c;
+  }
+
+  function lightStar(target, card, date) {
+    if (!target || !document.documentElement.contains(target)) return;
+    const face = target.querySelector('.week__face');
+    const tone = target.getAttribute('data-tone') || TONES[0];
+    if (face) {
+      face.innerHTML = SL.UI.starFace('done', { tone: tone }) + '<span class="week__burst" aria-hidden="true"></span>';
+    }
+    target.classList.add('is-lit');
+    target.classList.remove('is-reveal-target');
+    target.removeAttribute('data-reveal-target');
+    const weekday = revealWeekday(date);
+    target.setAttribute('aria-label', '周' + weekday + '，已练');
+    const status = card.querySelector('[data-reveal-status]');
+    if (status) {
+      status.textContent =
+        '捕星人挥了挥星棒，' + (date === appState.today ? '今天' : '周' + weekday) + '的星星亮了。';
+    }
   }
 
   /* ---------- 4. 四个数字 ---------- */
@@ -822,6 +1061,8 @@
     const settings = parsed.settings;
     const today = SL.Stats.todayYmd();
     const weekStartsOn = settings.weekStartsOn === 0 ? 0 : 1;
+    const weekStart = SL.Stats.weekStart(today, weekStartsOn);
+    const weekEnd = SL.Stats.addDays(weekStart, 6);
     const goalValue = Math.round(Number(settings.weeklyGoalCount));
     const goal = isFinite(goalValue) && goalValue >= 1 && goalValue <= 7 ? goalValue : 4;
     const minutesValue = Math.round(Number(settings.weeklyGoalMinutes));
@@ -841,6 +1082,13 @@
       weekStartsOn: weekStartsOn,
       goal: goal,
       goalMinutes: goalMinutes,
+      reveal: resolveReveal({
+        params: params,
+        today: today,
+        weekStart: weekStart,
+        weekEnd: weekEnd,
+        emptyPreview: emptyPreview,
+      }),
       month: today.slice(0, 7),
       period: 'month',
       demoCount: emptyPreview ? 0 : (SL.Seed && typeof SL.Seed.demoCount === 'function'
@@ -870,11 +1118,28 @@
           appState.goalMinutes = isFinite(nextMinutes) && nextMinutes >= 0 ? nextMinutes : 180;
           appState.weekStartsOn = fresh.settings.weekStartsOn === 0 ? 0 : 1;
           appState.demoCount = appState.emptyPreview ? 0 : (SL.Seed && typeof SL.Seed.demoCount === 'function' ? SL.Seed.demoCount(fresh.doc) : 0);
-          appState.sessions = appState.emptyPreview ? [] : fresh.sessions
-            .filter(function (session) {
-              return session && /^\d{4}-\d{2}-\d{2}$/.test(String(session.date || '')) && session.date <= appState.today;
-            })
-            .sort(compareSessions);
+          appState.sessions = appState.emptyPreview
+            ? []
+            : fresh.sessions
+                .filter(function (session) {
+                  return session && /^\d{4}-\d{2}-\d{2}$/.test(String(session.date || '')) && session.date <= appState.today;
+                })
+                .sort(compareSessions);
+          const nextToday = SL.Stats.todayYmd();
+          if (nextToday !== appState.today) {
+            appState.today = nextToday;
+            appState.month = nextToday.slice(0, 7);
+          }
+          /* 在别的标签页记完再切回来，也算「第一次看板」 */
+          const nextWeekStart = SL.Stats.weekStart(appState.today, appState.weekStartsOn);
+          const pendingReveal = resolveReveal({
+            params: null,
+            today: appState.today,
+            weekStart: nextWeekStart,
+            weekEnd: SL.Stats.addDays(nextWeekStart, 6),
+            emptyPreview: appState.emptyPreview,
+          });
+          if (pendingReveal) appState.reveal = pendingReveal;
           renderAll();
           if (SL.UI) SL.UI.toast('另一个标签页更新了数据');
         } catch (err) {
