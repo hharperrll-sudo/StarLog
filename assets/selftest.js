@@ -2844,24 +2844,17 @@
         },
       ];
 
-      test('一天 4 种运动 → 3 个色点 + +1，aria 与 tooltip 列全部', function () {
+      test('一天 4 种运动 → 2 个类型标签 + +2，aria 列全部', function () {
         const host = chartHost(320);
-        const tip = document.getElementById('sl-tooltip');
         try {
           const handle = SL.Charts.calendar(host, { month: '2026-01', today: '2026-01-18', days: FOUR });
           const day = host.querySelector('a.cal__day[data-date="2026-01-09"]');
-          eq(day.querySelectorAll('.cal__dot').length, 3, '最多 3 个色点');
-          eq(day.querySelector('.cal__more').textContent, '+1', '第 4 种显示 +1');
+          eq(day.querySelectorAll('.cal__tag').length, 2, '最多 2 个类型标签');
+          eq(day.querySelector('.cal__more').textContent, '+2', '其余类型显示 +2');
           assert(day.className.indexOf('has-items') >= 0, '有记录的日子带 has-items');
           ['力量', '跑步', '游泳', '爬坡'].forEach(function (label) {
             assert(day.getAttribute('aria-label').indexOf(label) >= 0, 'aria-label 含「' + label + '」');
           });
-          day.dispatchEvent(new Event('pointermove', { bubbles: true }));
-          eq(tip.hidden, false, 'hover 出 tooltip');
-          assert(tip.textContent.indexOf('1 月 9 日') >= 0, 'tooltip 带日期，实际 ' + tip.textContent);
-          assert(tip.textContent.indexOf('爬坡') >= 0, 'tooltip 不受 3 个点限制，列出全部');
-          day.dispatchEvent(new Event('pointerleave', { bubbles: true }));
-          eq(tip.hidden, true, '移开收起 tooltip');
           handle.destroy();
         } finally {
           dropHost(host);
@@ -4101,6 +4094,8 @@
             '<button data-backup-demo hidden></button><span data-backup-badge></span>',
           ].join('');
           (document.getElementById('sl-selftest-stage') || document.body).appendChild(host);
+          const realStats = SL.Photos && SL.Photos.stats;
+          if (SL.Photos) SL.Photos.stats = function () { return { count: 0, bytes: 0 }; };
           try {
             SL.Settings.renderBackup();
             assert(host.querySelector('[data-backup-status]').textContent.indexOf('上次备份') === 0, '有上次备份时间');
@@ -4112,6 +4107,7 @@
             eq(host.querySelector('[data-backup-reminder]').hidden, false, '超过 14 天提醒');
             assert(host.querySelector('[data-backup-reminder]').textContent.indexOf('6 条记录') > 0, '提醒带记录数');
           } finally {
+            if (SL.Photos && realStats) SL.Photos.stats = realStats;
             host.remove();
           }
         });
@@ -4172,6 +4168,148 @@
         });
       });
     });
+
+    group('E1 · 导入：华为 / CSV / 表格文本', function () {
+      test('华为式表头：时长、热量、心率、备注都能识别，重复行被跳过', function () {
+        return withStore({}, function () {
+          const text = [
+            '日期,运动类型,运动时长,总消耗热量,平均心率,备注',
+            '2026-12-01,户外跑步,00:35:00,320,145,晨跑',
+            '2026-12-02,力量训练,45分钟,210,110,',
+            '2026-12-02,力量训练,45分钟,210,110,',
+          ].join('\n');
+          const parsed = SL.Importer.parse(text);
+          eq(parsed.summary.total, 3, '应有 3 行数据');
+          eq(parsed.summary.importable, 2, '应导入 2 条');
+          eq(parsed.summary.duplicates, 1, '第 3 行应判为重复');
+          eq(parsed.rows[0].type, 'run', '户外跑步映射成 run');
+          eq(parsed.rows[0].durationMin, 35, '00:35:00 解析成 35 分钟');
+          eq(parsed.rows[0].calories, 320, '热量识别');
+          eq(parsed.rows[0].note, '晨跑', '备注识别');
+          eq(parsed.rows[1].type, 'strength', '力量训练映射成 strength');
+          eq(parsed.rows[1].durationMin, 45, '中文分钟识别');
+        });
+      });
+
+      test('列顺序变化 + 引号里的逗号 + 未知类型降级', function () {
+        const text = [
+          '运动类型\t日期\t开始时间\t结束时间\t距离(公里)\t备注',
+          '户外骑行\t2026-12-03\t08:00\t09:10\t24.5\t"沿江，逆风"',
+          '飞盘\t2026-12-04\t18:00\t18:40\t\t第一次',
+        ].join('\n');
+        const parsed = SL.Importer.parse(text);
+        eq(parsed.sessions.length, 2, '两条都应能导入');
+        eq(parsed.rows[0].durationMin, 70, '用开始/结束时间算时长');
+        eq(parsed.rows[0].note, '沿江，逆风', '引号内逗号不拆列');
+        eq(parsed.rows[0].session.detail.distance, 24.5, '距离进 detail');
+        eq(parsed.rows[1].status, 'unknownType', '未知类型给出提示');
+        eq(parsed.rows[1].type, 'strength', '未知类型按兜底类型 strength 导入');
+      });
+
+      test('apply 只写有效行，失败输入不会动存储', function () {
+        return withStore({}, function () {
+          const parsed = SL.Importer.parse([
+            '日期,运动类型,运动时长',
+            '2026-12-05,瑜伽,40',
+          ].join('\n'));
+          const added = SL.Importer.apply(parsed);
+          eq(added.length, 1, '写入 1 条');
+          eq(S.read().sessions.length, 1, '存储里 1 条');
+          eq(S.read().sessions[0].demo, false, '导入的记录不是示例');
+          throws(function () { SL.Importer.apply({ sessions: [] }); }, 'Error', '空数据应拒绝');
+          eq(S.read().sessions.length, 1, '拒绝后不写存储');
+        });
+      });
+    });
+
+    group('E2 · 心愿：进度、排序、CRUD', function () {
+      test('按本周次数计算，达到目标后 ready', function () {
+        const wish = { goal: { metric: 'count', value: 2, period: 'week' } };
+        const sessions = [
+          { date: '2026-12-07', durationMin: 30, demo: false },
+          { date: '2026-12-08', durationMin: 45, demo: false },
+        ];
+        const info = SL.Wishes.progress(wish, sessions, { weekStartsOn: 1 }, new Date(2026, 11, 8));
+        eq(info.current, 2, '本周 2 次');
+        eq(info.ratio, 1, '进度拉满');
+        eq(info.status, 'ready', '可以领取');
+        eq(SL.Wishes.textOf(info), '可以领取', '文案正确');
+      });
+
+      test('按分钟计算、连续周、已领取状态', function () {
+        const sessions = [
+          { date: '2026-12-07', durationMin: 60, demo: false },
+          { date: '2026-12-08', durationMin: 50, demo: false },
+        ];
+        const minutes = SL.Wishes.progress(
+          { goal: { metric: 'minutes', value: 120, period: 'week' } },
+          sessions,
+          { weekStartsOn: 1 },
+          new Date(2026, 11, 8)
+        );
+        eq(minutes.current, 110, '本周 110 分钟');
+        eq(minutes.status, 'active', '还差 10 分钟');
+        const streak = SL.Wishes.progress(
+          { goal: { metric: 'streak', value: 1 } },
+          sessions,
+          { weekStartsOn: 1 },
+          new Date(2026, 11, 8)
+        );
+        eq(streak.current, 1, '连续 1 周');
+        const claimed = SL.Wishes.progress(
+          { goal: { metric: 'count', value: 1, period: 'week' }, claimedAt: 1 },
+          sessions,
+          { weekStartsOn: 1 },
+          new Date(2026, 11, 8)
+        );
+        eq(claimed.status, 'claimed', '已领取');
+      });
+
+      test('CRUD：默认值、排序、修改、删除、上限', function () {
+        return withStore({}, function () {
+          const first = S.addWish({ title: '新耳机', reward: '跑步 2 次', goal: { metric: 'count', value: 2 } });
+          const second = S.addWish({ title: '新书', reward: '读完 3 次', goal: { metric: 'count', value: 3, period: 'month' } });
+          eq(S.read().wishes.length, 2, '两个心愿');
+          eq(S.read().wishes[0].title, '新书', '后加的心愿排在最上面');
+          S.reorderWish(first.id, -1);
+          eq(S.read().wishes[0].id, first.id, '上移生效');
+          eq(S.read().wishes[0].goal.period, 'week', '默认本周');
+          S.updateWish(first.id, { title: '降噪耳机' });
+          eq(S.getWish(first.id).title, '降噪耳机', '修改生效');
+          S.removeWish(second.id);
+          eq(S.read().wishes.length, 1, '删除生效');
+          for (let i = 0; i < S.MAX_WISHES; i += 1) {
+            try { S.addWish({ title: '备选 ' + i, reward: '奖励', goal: { metric: 'count', value: 1 } }); } catch (err) { /* 上限内 */ }
+          }
+          throws(function () {
+            S.addWish({ title: '多出来的', reward: '奖励', goal: { metric: 'count', value: 1 } });
+          }, 'Error', '超过上限应拒绝');
+        });
+      });
+    });
+
+    group('E3 · 照片字段与备份', function () {
+      test('normalize 只保留合法、最多 4 个 photoIds', function () {
+        const doc = S.normalize({
+          sessions: [{
+            id: 's1', type: 'run', date: '2026-12-08', startTime: '08:00', durationMin: 30,
+            photoIds: ['p1', '', 'p2', '../bad', 'p3', 'p4'],
+          }],
+        });
+        eq(doc.sessions[0].photoIds.join(','), 'p1,p2,p3,p4', '过滤空值并截到 4 个');
+      });
+
+      test('exportText 能带照片，parseImport 能把照片带回来', function () {
+        return withStore({}, function () {
+          S.addSessions([{ type: 'run', date: '2026-12-08', startTime: '08:00', durationMin: 30, photoIds: ['p1'] }]);
+          const text = S.exportText(S.read(), { photos: { p1: 'data:image/jpeg;base64,AAAA' } });
+          const parsed = S.parseImport(text);
+          eq(parsed.ok, true, '备份可解析');
+          eq(parsed.photos.p1, 'data:image/jpeg;base64,AAAA', '照片回到 parsed.photos');
+          eq(parsed.doc.sessions[0].photoIds[0], 'p1', 'photoIds 保留');
+        });
+      });
+    });
   }
 
   /* ---------- 4. 渲染 ---------- */
@@ -4199,7 +4337,7 @@
     const left = element('div');
     left.appendChild(element('h2', 'card__title', '自测结果'));
     left.appendChild(
-      element('p', 'card__hint', 'A–D + S 段自测，跑在内存 storage 与临时容器里，不碰真实记录。')
+      element('p', 'card__hint', 'A–E + S 段自测，跑在内存 storage 与临时容器里，不碰真实记录。')
     );
     /* 结果很长（36 组），给一段跳到各段的快捷入口，免得从头滚到尾 */
     const index = element('nav', 'selftest__index');
@@ -4210,6 +4348,7 @@
       ['C1', 'C 建议'],
       ['D1', 'D 图表'],
       ['S1', 'S 示例'],
+      ['E1', 'E 新功能'],
     ].forEach(function (pair) {
       const link = element('a', null, pair[1]);
       link.href = '#sl-g-' + pair[0];
@@ -4275,18 +4414,6 @@
       section.appendChild(list);
       card.appendChild(section);
     });
-
-    /* 后面几段还不存在，明确写「待接入」，不伪装成通过 */
-    const later = element('div', 'selftest__group');
-    later.appendChild(element('h3', 'selftest__gtitle', '后续段落'));
-    const laterList = element('ul', 'selftest__later');
-    [
-      'E 段 · 导出 → 清空 → 导入往返（Phase 17）',
-    ].forEach(function (text) {
-      laterList.appendChild(element('li', null, text + '：待接入'));
-    });
-    later.appendChild(laterList);
-    card.appendChild(later);
 
     container.appendChild(card);
   }

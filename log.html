@@ -159,20 +159,11 @@
                   </button>
                 </div>
                 <div class="log-grid log-weather__grid">
-                  <label class="field" for="log-weather-code">
+                  <div class="field log-weather__pick">
                     <span class="label">天气状况</span>
-                    <select class="input" id="log-weather-code" data-weather-code>
-                      <option value="">不填</option>
-                      <option value="clear">晴</option>
-                      <option value="partly">多云</option>
-                      <option value="cloudy">阴</option>
-                      <option value="overcast">闷 / 霾</option>
-                      <option value="rain">雨</option>
-                      <option value="storm">雷雨</option>
-                      <option value="snow">雪</option>
-                      <option value="fog">雾</option>
-                    </select>
-                  </label>
+                    <div class="weather-picker" data-weather-picker role="group" aria-label="天气状况"></div>
+                    <span class="hint">选一个最接近的；自动获取会帮你选。</span>
+                  </div>
                   <label class="field" for="log-weather-temp">
                     <span class="label">气温</span>
                     <span class="unit-input">
@@ -464,6 +455,29 @@
                 </div>
               </div>
 
+              <section class="field log-photos" aria-labelledby="log-photos-label">
+                <div class="log-photos__head">
+                  <div>
+                    <span class="label" id="log-photos-label">留几张照片 <span class="label__optional">可选</span></span>
+                    <p class="hint">自己的、健身房的、同行的人，都可以。照片只留在这台设备。</p>
+                  </div>
+                  <span class="badge" data-photo-count>0 / 4</span>
+                </div>
+                <div class="log-photos__body">
+                  <div class="log-photos__grid" data-photo-grid>
+                    <button class="log-photo-add" type="button" data-photo-add>
+                      <span class="log-photo-add__plus" aria-hidden="true"></span>
+                      <span class="log-photo-add__label">加照片</span>
+                    </button>
+                  </div>
+                  <div class="log-photos__mascot" aria-hidden="true">
+                    <img src="assets/star/photo-smile.png" width="341" height="512" alt="" loading="lazy" decoding="async">
+                  </div>
+                </div>
+                <input data-photo-input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                <p class="hint log-photos__hint" data-photo-hint>最多 4 张；添加时会压到长边 1000px，少占一点空间。</p>
+              </section>
+
               <p class="log-form__status" data-log-status role="alert" hidden></p>
 
               <div class="log-actions">
@@ -485,6 +499,7 @@
   <script defer src="assets/catalog.js"></script>
   <script defer src="assets/store.js"></script>
   <script defer src="assets/ui.js"></script>
+  <script defer src="assets/photos.js"></script>
   <script defer src="assets/page-log.js"></script>
 </body>
 </html>

@@ -40,7 +40,7 @@
 
           <div class="hero__actions">
             <a class="btn btn--primary btn--with-art" href="log.html"><span class="btn__art" data-art="ui-log" data-size="sm" aria-hidden="true"></span>记录一次</a>
-            <a class="btn btn--ghost btn--with-art" href="settings.html"><span class="btn__art" data-art="ui-goal" data-size="sm" aria-hidden="true"></span>设个目标</a>
+            <button class="btn btn--ghost btn--with-art" type="button" data-goal-open><span class="btn__art" data-art="ui-goal" data-size="sm" aria-hidden="true"></span>设个目标</button>
           </div>
         </section>
 
@@ -110,6 +110,7 @@
             </div>
             <p class="cal__summary" id="cal-summary">—</p>
             <div id="calendar"></div>
+            <div id="cal-popover" class="cal-popover" hidden></div>
           </section>
 
           <section class="card card--fill" aria-labelledby="parts-title">
@@ -123,6 +124,30 @@
             <div id="parts-body"></div>
           </section>
         </div>
+
+        <section class="wish" id="wishlist" aria-labelledby="wish-title">
+          <div class="wish-visual" aria-hidden="true">
+            <img class="wish-art" src="assets/star/gift.png" width="376" height="512" alt="" loading="lazy" decoding="async">
+          </div>
+          <div class="wish-body">
+            <div class="wish-head">
+              <div class="wish-copy">
+                <p class="wish-eyebrow">心愿清单 · WISH LIST</p>
+                <h2 class="wish-title" id="wish-title">坚持住，你最想要的那个礼物，正在来的路上。</h2>
+                <p class="wish-sub">把想要的东西写下来，达成目标，就去把它带回家。</p>
+              </div>
+              <div class="wish-tools">
+                <button class="wish-iconbtn" type="button" data-wish-action="help" aria-label="心愿清单怎么用">
+                  <span aria-hidden="true">?</span>
+                </button>
+                <button class="btn btn--ghost btn--sm" type="button" data-wish-action="add" id="wish-add">写一个心愿</button>
+                <button class="btn btn--ghost btn--sm" type="button" id="wish-expand" hidden>展开全部</button>
+              </div>
+            </div>
+            <div id="wish-alert" hidden></div>
+            <div class="wish-stack" id="wish-stack" aria-live="polite"></div>
+          </div>
+        </section>
 
         <section class="card freq" aria-labelledby="freq-title">
           <div class="card__head">
@@ -181,6 +206,128 @@
     </div>
   </dialog>
 
+  <dialog id="goal-dialog" class="dialog goal-dialog" aria-labelledby="goal-dialog-title">
+    <div class="goal-dialog__art" aria-hidden="true">
+      <img src="assets/star/thinker.png" width="234" height="512" alt="" loading="lazy" decoding="async">
+    </div>
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="goal-dialog-title">定个小目标</h2>
+      <button class="icon-btn" type="button" data-goal-close aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <form class="settings-form goal-form" data-goal-form novalidate>
+      <div class="dialog__body">
+        <p class="hint">目标只影响看板提示，和设置页共用同一份数据。</p>
+        <label class="field">
+          <span class="label">每周练几次</span>
+          <span class="settings-input">
+            <input class="input" type="number" inputmode="numeric" min="1" max="14" step="1" data-goal-count>
+            <span class="settings-input__unit">次 / 周</span>
+          </span>
+        </label>
+        <label class="field">
+          <span class="label">每周练多久</span>
+          <span class="settings-input">
+            <input class="input" type="number" inputmode="numeric" min="0" max="10080" step="10" data-goal-minutes>
+            <span class="settings-input__unit">分钟 / 周</span>
+          </span>
+        </label>
+        <label class="field">
+          <span class="label">一周从哪天开始</span>
+          <select class="input" data-goal-week-start>
+            <option value="1">周一</option>
+            <option value="0">周日</option>
+          </select>
+        </label>
+        <label class="settings-switch">
+          <span class="settings-switch__copy">
+            <span class="label">记录时自动带出天气</span>
+            <span class="hint">关闭后记录页不显示「自动获取」；手动选择始终可用。</span>
+          </span>
+          <input type="checkbox" data-goal-auto-weather>
+          <span class="settings-switch__track" aria-hidden="true"></span>
+        </label>
+        <p class="field__error" data-goal-error role="alert" hidden></p>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-goal-close>取消</button>
+        <button class="btn btn--primary" type="submit">保存目标</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="wish-dialog" class="dialog wish-dialog" aria-labelledby="wish-dialog-title">
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="wish-dialog-title">写一个心愿</h2>
+      <button class="icon-btn" type="button" data-wish-cancel aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <form id="wish-form" class="wish-form">
+      <div class="dialog__body">
+        <label class="field">
+          <span class="label">我想要 <span class="label__req">*</span></span>
+          <input class="input" id="wish-title-input" type="text" maxlength="40" placeholder="一双新的跑鞋 / 去看海 / 吃顿好的" required>
+          <span class="hint">写具体一点，拿到的时候会更开心。</span>
+        </label>
+        <label class="field">
+          <span class="label">达成后奖励自己 <span class="label__req">*</span></span>
+          <input class="input" id="wish-reward-input" type="text" maxlength="40" placeholder="比如：周末去海边住一晚" required>
+        </label>
+        <div class="wish-form__row">
+          <label class="field">
+            <span class="label">怎么算达成</span>
+            <select class="input" id="wish-metric-input">
+              <option value="count">练几次</option>
+              <option value="minutes">练多少分钟</option>
+              <option value="streak">连续多少周</option>
+            </select>
+          </label>
+          <label class="field" id="wish-period-row">
+            <span class="label">周期</span>
+            <select class="input" id="wish-period-input">
+              <option value="week">本周</option>
+              <option value="month">本月</option>
+              <option value="all">不限时间</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">目标数字</span>
+            <input class="input" id="wish-value-input" type="number" inputmode="numeric" min="1" max="999" step="1" value="4">
+          </label>
+        </div>
+        <p class="wish-form__preview" id="wish-dialog-preview">还差 4 次</p>
+        <p class="hint">只统计你自己的训练记录，示例数据不算；达成后可以在这里领取礼物。</p>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--ghost" type="button" data-wish-cancel>取消</button>
+        <button class="btn btn--primary" type="submit" id="wish-save">保存心愿</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="wish-help" class="dialog wish-help" aria-labelledby="wish-help-title">
+    <div class="dialog__head">
+      <h2 class="dialog__title" id="wish-help-title">心愿怎么用？</h2>
+      <button class="icon-btn" type="button" data-wish-help-close aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <div class="dialog__body wish-help__body">
+      <img class="wish-help__art" src="assets/star/wish-candy.png" width="328" height="512" alt="" loading="lazy">
+      <p>对自己好一点！你想要什么都可以往这里写，作为你自律的奖励，当你达到你设定的目标，星星人会提醒你来领取奖品的哦～</p>
+    </div>
+  </dialog>
+
+  <dialog id="wish-celebrate" class="dialog wish-celebrate" aria-labelledby="wish-celebrate-title">
+    <div class="wish-celebrate__art" aria-hidden="true">
+      <img src="assets/star/gift.png" width="376" height="512" alt="" loading="lazy">
+    </div>
+    <div class="dialog__head dialog__head--center">
+      <h2 class="dialog__title" id="wish-celebrate-title">心愿达成</h2>
+    </div>
+    <p class="wish-celebrate__body">「<strong id="wish-celebrate-name">心愿</strong>」的礼物可以领了。<br>星星人提醒你：答应自己的事，要做到。</p>
+    <div class="dialog__foot dialog__foot--center">
+      <button class="btn btn--ghost" type="button" data-wish-celebrate-look>先看看</button>
+      <button class="btn btn--primary" type="button" data-wish-celebrate-go>去领取</button>
+    </div>
+  </dialog>
+
   <script defer src="assets/catalog.js"></script>
   <script defer src="assets/store.js"></script>
   <script defer src="assets/stats.js"></script>
@@ -188,6 +335,8 @@
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/charts.js"></script>
   <script defer src="assets/seed.js"></script>
+  <script defer src="assets/wishes.js"></script>
+  <script defer src="assets/wish-ui.js"></script>
   <script defer src="assets/page-index.js"></script>
 </body>
 </html>

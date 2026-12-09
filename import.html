@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>导入数据 · 星练 Starlog</title>
+  <meta name="description" content="把华为运动健康、CSV 或表格里的训练记录粘贴进星练，预览后一次导入，不用一条条补。">
+  <meta name="theme-color" content="#F6F2E6">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body data-page="import">
+  <a class="skip" href="#main">跳到内容</a>
+
+  <div class="app">
+    <aside id="sl-rail" class="rail" aria-label="主导航"></aside>
+
+    <div class="page">
+      <header id="sl-topbar" class="topbar"></header>
+
+      <main id="main" class="main">
+        <section class="page-head">
+          <p class="page-head__eyebrow">
+            <span class="eyebrow-brand">星练</span>
+            <span class="eyebrow-dot">·</span>
+            <span>数据导入</span>
+          </p>
+          <h1 class="page-head__title">把训练记录搬进来</h1>
+          <p class="page-head__sub">从华为运动健康、CSV 或表格里复制一段记录，粘进来，预览没问题再导入。不用一条条补，也不会联网。</p>
+        </section>
+
+        <section class="card import-intro" aria-labelledby="import-intro-title">
+          <div class="import-intro__visual" aria-hidden="true">
+            <img class="import-intro__art" src="assets/star/import-slow.png" width="367" height="512" alt="" loading="eager" decoding="async">
+          </div>
+          <div class="import-intro__body">
+            <p class="import-eyebrow">华为运动健康 · CSV · 表格</p>
+            <h2 class="import-intro__title" id="import-intro-title">不是自动同步，但只差一次粘贴。</h2>
+            <p class="import-intro__copy">华为运动健康没有面向这个网页的公开接口，星练也没有云端。把 App 里的运动记录导出，或直接在表格里全选复制，粘到下面就行。</p>
+            <ul class="import-points">
+              <li><span data-icon="shield"></span><span><b>只在本机处理</b><span>不上传，不需要账号</span></span></li>
+              <li><span data-icon="table"></span><span><b>华为、Excel 都能认</b><span>逗号、Tab、多空格都行</span></span></li>
+              <li><span data-icon="check"></span><span><b>先预览再导入</b><span>重复的自动跳过</span></span></li>
+            </ul>
+          </div>
+        </section>
+
+        <div class="import-layout">
+          <section class="card import-card" aria-labelledby="import-card-title">
+            <div class="card__head">
+              <div>
+                <h2 class="card__title" id="import-card-title"><span data-icon="upload"></span>粘贴记录</h2>
+                <p class="card__hint" data-import-hint>在华为运动健康里选「运动记录」，复制整段表格；没有导出按钮就全选复制。</p>
+              </div>
+              <span class="badge" data-import-badge>待导入</span>
+            </div>
+
+            <div class="seg import-source" role="tablist" aria-label="数据来源">
+              <button class="seg__btn is-active" type="button" role="tab" aria-selected="true" data-import-source="huawei">华为运动健康</button>
+              <button class="seg__btn" type="button" role="tab" aria-selected="false" data-import-source="table">粘贴表格</button>
+              <button class="seg__btn" type="button" role="tab" aria-selected="false" data-import-source="file">CSV 文件</button>
+            </div>
+
+            <form id="import-form" class="import-form" novalidate>
+              <label class="field import-paste">
+                <span class="label">把表格粘在这里</span>
+                <textarea class="input import-textarea" data-import-text rows="8" spellcheck="false" placeholder="日期	运动类型	运动时长	总消耗热量	平均心率
+2026-12-01	户外跑步	00:35:00	320	145
+2026-12-02	力量训练	45 分钟	210	110"></textarea>
+                <span class="hint">第一行要有表头（日期、运动类型、运动时长）。没有表头也能试，但可能认不出列。</span>
+              </label>
+
+              <p class="import-error" data-import-error role="alert" hidden></p>
+
+              <div class="import-actions">
+                <button class="btn btn--primary" type="submit" data-import-submit disabled>预览并导入</button>
+                <button class="btn btn--ghost" type="button" data-import-sample>填一段示例</button>
+                <label class="btn btn--ghost import-file" data-import-file-label hidden>
+                  <span data-icon="upload"></span>
+                  <span>选择 CSV</span>
+                  <input type="file" accept=".csv,.tsv,text/csv,text/plain" data-import-file>
+                </label>
+              </div>
+            </form>
+
+            <section class="import-preview" data-import-preview hidden aria-live="polite">
+              <div class="import-preview__head">
+                <div>
+                  <p class="import-preview__eyebrow">预览</p>
+                  <h3 class="import-preview__title" data-import-preview-title>可以导入 0 条</h3>
+                </div>
+                <span class="badge badge--gold" data-import-rows>0 行</span>
+              </div>
+              <div class="import-stats" data-import-stats></div>
+              <p class="import-warning" data-import-warning hidden></p>
+              <div class="table-wrap import-table-wrap">
+                <table class="import-table">
+                  <thead>
+                    <tr><th>日期</th><th>运动</th><th>时长</th><th>备注</th><th>状态</th></tr>
+                  </thead>
+                  <tbody data-import-table-body></tbody>
+                </table>
+              </div>
+              <p class="hint">导入后会追加到现有记录，不会覆盖；重复的记录会自动跳过。</p>
+            </section>
+          </section>
+
+          <aside class="card import-guide" aria-labelledby="import-guide-title">
+            <div class="card__head">
+              <div>
+                <h2 class="card__title" id="import-guide-title"><span data-icon="help"></span>怎么拿到记录</h2>
+                <p class="card__hint">三种来源，选一个顺手的。</p>
+              </div>
+            </div>
+            <ol class="import-steps">
+              <li>
+                <span class="import-steps__num">1</span>
+                <div><b>华为运动健康</b><p>打开「运动记录」，选一次或一段记录，找「导出 / 分享」；找不到就长按表格全选复制。</p></div>
+              </li>
+              <li>
+                <span class="import-steps__num">2</span>
+                <div><b>Excel / 表格</b><p>选中表头和内容，直接复制。逗号、Tab、两个以上空格都能分开列。</p></div>
+              </li>
+              <li>
+                <span class="import-steps__num">3</span>
+                <div><b>CSV 文件</b><p>点「CSV 文件」选一份，或把文件内容粘进来。支持 UTF-8 和常见中文表头。</p></div>
+              </li>
+            </ol>
+            <div class="import-tip">
+              <span data-icon="sparkle"></span>
+              <p>识别不了时，先看预览里的「状态」列：<b>缺日期</b>、<b>缺时长</b>的行不会导入，改一下再试。</p>
+            </div>
+            <a class="link import-back" href="settings.html"><span data-icon="arrow-left"></span>返回设置</a>
+          </aside>
+        </div>
+
+        <section class="card import-privacy" aria-labelledby="import-privacy-title">
+          <div>
+            <h2 class="card__title" id="import-privacy-title"><span data-icon="lock"></span>数据只留在这台设备</h2>
+            <p class="card__hint">解析和保存都在浏览器里完成，不上传、不联网。导入前建议先去设置导出一份备份。</p>
+          </div>
+          <a class="btn btn--ghost btn--sm" href="settings.html#backup">去备份</a>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <nav id="sl-tabbar" class="tabbar" aria-label="底部导航"></nav>
+  <div id="sl-toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="sl-tooltip" class="tooltip" hidden></div>
+
+  <script defer src="assets/catalog.js"></script>
+  <script defer src="assets/store.js"></script>
+  <script defer src="assets/photos.js"></script>
+  <script defer src="assets/ui.js"></script>
+  <script defer src="assets/seed.js"></script>
+  <script defer src="assets/importer.js"></script>
+  <script defer src="assets/page-import.js"></script>
+</body>
+</html>

@@ -260,29 +260,86 @@
     };
   }
 
+  const PART_SHORT = {
+    back: '背',
+    chest: '胸',
+    shoulders: '肩',
+    arms: '手',
+    core: '腹',
+    legs: '臀',
+  };
+
+  function sortParts(parts) {
+    return (Array.isArray(parts) ? parts : [])
+      .filter(function (part, index, list) {
+        return PART_ORDER.indexOf(part) >= 0 && list.indexOf(part) === index;
+      })
+      .sort(function (a, b) {
+        return PART_ORDER.indexOf(a) - PART_ORDER.indexOf(b);
+      });
+  }
+
+  function strengthTag(parts) {
+    const list = sortParts(parts);
+    if (!list.length) return '力量';
+    if (list.length === 1) {
+      return (list[0] === 'legs' ? '臀腿' : PART_LABELS[list[0]]) + '力量';
+    }
+    return list.map(function (part) { return PART_SHORT[part]; }).join('') + '力量';
+  }
+
+  function shortTag(text) {
+    const value = String(text || '训练');
+    return value.length > 4 ? value.slice(0, 4) : value;
+  }
+
   function calendarDaysOf(sessions) {
     const byDate = Object.create(null);
     sessions.forEach(function (session) {
       if (!session || !session.date || !session.type) return;
       const info = typeInfo(session.type, session.customTypeId);
       const list = byDate[session.date] || (byDate[session.date] = []);
-      const found = list.find(function (item) {
-        return item.key === info.key;
-      });
-      if (found) {
-        found.count += 1;
-        found.label = info.label + ' ×' + found.count;
-      } else {
-        list.push({ key: info.key, type: session.type, label: info.label, color: info.color, count: 1 });
+      let item = list.find(function (entry) { return entry.key === info.key; });
+      if (!item) {
+        item = {
+          key: info.key,
+          type: session.type,
+          label: info.label,
+          color: info.color,
+          count: 0,
+          durationMin: 0,
+          parts: [],
+          art: info.logo || info.art || '',
+        };
+        list.push(item);
+      }
+      item.count += 1;
+      item.durationMin += Math.max(0, Number(session.durationMin) || 0);
+      if (session.type === 'strength' && session.detail && Array.isArray(session.detail.parts)) {
+        item.parts = sortParts(item.parts.concat(session.detail.parts));
       }
     });
     return Object.keys(byDate).map(function (date) {
-      return {
-        date: date,
-        items: byDate[date].map(function (item) {
-          return { type: item.type, label: item.label, color: item.color };
-        }),
-      };
+      const items = byDate[date].map(function (item) {
+        const next = {
+          type: item.type,
+          label: item.label,
+          color: item.color,
+          durationMin: item.durationMin,
+          tag: shortTag(item.label),
+          art: item.art || 'magic',
+        };
+        if (item.type === 'strength') {
+          const parts = sortParts(item.parts);
+          next.label = parts.length ? '力量 · ' + parts.map(partLabel).join(' / ') : '力量';
+          next.tag = strengthTag(parts);
+          next.art = SL.CATALOG && SL.CATALOG.defaultArt
+            ? SL.CATALOG.defaultArt('strength', { parts: parts })
+            : (item.art || 'magic');
+        }
+        return next;
+      });
+      return { date: date, items: items };
     });
   }
 
@@ -661,6 +718,8 @@
     const summary = q('cal-summary');
     if (summary) summary.innerHTML = active ? '有 <b>' + active + '</b> 天训练' : '这个月还没有记录';
 
+    hideCalendarPopover();
+
     appState.calendar = SL.Charts.calendar(host, {
       month: appState.month,
       today: model.today,
@@ -670,6 +729,171 @@
       },
       aria: '训练日历，' + label + '，有 ' + active + ' 天记录',
     });
+  }
+
+  /* ---------- 5.1 日历：悬停 / 点按的当天小卡 ---------- */
+  let calPopTimer = 0;
+
+  function touchMode() {
+    return !!(window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches);
+  }
+
+  function calendarDayOf(date) {
+    const days = appState && appState.model && appState.model.calendarDays;
+    if (!Array.isArray(days)) return null;
+    return days.find(function (day) { return day.date === date; }) || null;
+  }
+
+  function popoverHtml(day, isTouch) {
+    const parsed = SL.Stats.parseYmd(day.date);
+    const weekday = parsed ? WEEK_CN[parsed.getDay()] : '';
+    const dateText = parsed
+      ? (parsed.getMonth() + 1) + ' 月 ' + parsed.getDate() + ' 日 · 周' + weekday
+      : day.date;
+    const items = Array.isArray(day.items) ? day.items : [];
+    const total = items.reduce(function (sum, item) { return sum + (Number(item.durationMin) || 0); }, 0);
+    const totalText = total > 0 ? SL.UI.fmt.dur(total) : '时长未填';
+    const rows = items.length
+      ? items.map(function (item) {
+          const src = SL.CATALOG && SL.CATALOG.artSrc ? SL.CATALOG.artSrc[item.art] : '';
+          return '<li class="cal-pop__row">' +
+            (src
+              ? '<img class="cal-pop__art" src="' + esc(src) + '" width="30" height="30" alt="" loading="lazy" decoding="async">'
+              : '<span class="cal-pop__dot" style="--dot:' + esc(item.color) + '" aria-hidden="true"></span>') +
+            '<span class="cal-pop__label">' + esc(item.label) + '</span>' +
+            '<span class="cal-pop__dur">' + (item.durationMin > 0 ? esc(SL.UI.fmt.dur(item.durationMin)) : '—') + '</span>' +
+          '</li>';
+        }).join('')
+      : '<li class="cal-pop__empty">这天还没有记录</li>';
+    return '<div class="cal-pop__head">' +
+        '<div><p class="cal-pop__date">' + esc(dateText) + '</p>' +
+        '<p class="cal-pop__total">当日共 ' + esc(totalText) + '</p></div>' +
+        (isTouch
+          ? '<a class="cal-pop__more" href="day.html?date=' + encodeURIComponent(day.date) + '">查看详情</a>'
+          : '') +
+      '</div>' +
+      '<ul class="cal-pop__list">' + rows + '</ul>';
+  }
+
+  function positionCalPopover(anchor) {
+    const pop = q('cal-popover');
+    if (!pop || !anchor || pop.hidden) return;
+    const rect = anchor.getBoundingClientRect();
+    const gap = 8;
+    const width = pop.offsetWidth || 280;
+    const height = pop.offsetHeight || 180;
+    const viewW = window.innerWidth || 0;
+    const viewH = window.innerHeight || 0;
+    let left = rect.left + rect.width / 2 - width / 2;
+    left = Math.max(8, Math.min(left, viewW - width - 8));
+    let top = rect.bottom + gap;
+    if (top + height > viewH - 8) top = Math.max(8, rect.top - height - gap);
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
+  }
+
+  function showCalendarPopover(date, anchor) {
+    const pop = q('cal-popover');
+    const day = calendarDayOf(date);
+    if (!pop || !day) return;
+    window.clearTimeout(calPopTimer);
+    const isTouch = touchMode();
+    pop.innerHTML = popoverHtml(day, isTouch);
+    pop.hidden = false;
+    pop.classList.toggle('is-sheet', isTouch);
+    if (isTouch) {
+      pop.removeAttribute('style');
+    } else {
+      positionCalPopover(anchor);
+    }
+    pop.setAttribute('data-date', date);
+  }
+
+  function hideCalendarPopover() {
+    const pop = q('cal-popover');
+    if (!pop) return;
+    pop.hidden = true;
+    pop.classList.remove('is-sheet');
+    pop.removeAttribute('data-date');
+  }
+
+  function bindCalendarPopover() {
+    const host = q('calendar');
+    const pop = q('cal-popover');
+    if (!host || !pop) return;
+    let lastDate = '';
+
+    host.addEventListener('mouseover', function (event) {
+      if (touchMode()) return;
+      const cell = event.target.closest ? event.target.closest('.cal__day[data-date]') : null;
+      if (!cell || !host.contains(cell)) return;
+      if (pop.contains(event.relatedTarget)) return;
+      const date = cell.getAttribute('data-date');
+      if (!date) return;
+      lastDate = date;
+      showCalendarPopover(date, cell);
+    });
+
+    host.addEventListener('mouseout', function (event) {
+      if (touchMode()) return;
+      const cell = event.target.closest ? event.target.closest('.cal__day[data-date]') : null;
+      if (!cell) return;
+      if (event.relatedTarget && (cell.contains(event.relatedTarget) || pop.contains(event.relatedTarget))) return;
+      window.clearTimeout(calPopTimer);
+      calPopTimer = window.setTimeout(hideCalendarPopover, 90);
+    });
+
+    pop.addEventListener('pointerenter', function () {
+      window.clearTimeout(calPopTimer);
+    });
+    pop.addEventListener('pointerleave', function () {
+      if (!touchMode()) hideCalendarPopover();
+    });
+
+    host.addEventListener('focusin', function (event) {
+      if (touchMode()) return;
+      const cell = event.target.closest ? event.target.closest('.cal__day[data-date]') : null;
+      if (cell) showCalendarPopover(cell.getAttribute('data-date'), cell);
+    });
+
+    host.addEventListener('focusout', function () {
+      if (!touchMode()) window.setTimeout(hideCalendarPopover, 90);
+    });
+
+    host.addEventListener('click', function (event) {
+      if (!touchMode()) return;
+      const more = event.target.closest ? event.target.closest('.cal-pop__more') : null;
+      if (more) return;
+      const cell = event.target.closest ? event.target.closest('.cal__day[data-date]') : null;
+      if (!cell) return;
+      const date = cell.getAttribute('data-date');
+      if (!calendarDayOf(date)) {
+        hideCalendarPopover();
+        return;
+      }
+      if (pop.hidden || pop.getAttribute('data-date') !== date) {
+        event.preventDefault();
+        showCalendarPopover(date, cell);
+      } else {
+        event.preventDefault();
+        hideCalendarPopover();
+      }
+    });
+
+    document.addEventListener('pointerdown', function (event) {
+      if (!touchMode() || pop.hidden) return;
+      if (pop.contains(event.target)) return;
+      if (event.target.closest && event.target.closest('.cal__day[data-date]')) return;
+      hideCalendarPopover();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') hideCalendarPopover();
+    });
+
+    window.addEventListener('scroll', function () {
+      if (!touchMode() && !pop.hidden) hideCalendarPopover();
+    }, true);
   }
 
   function shiftMonth(delta) {
@@ -982,6 +1206,7 @@
     renderRecent(model);
     renderDemo();
     syncPeriodButtons();
+    if (SL.WishUI) SL.WishUI.mount();
   }
 
   /* ---------- 12. 事件 ---------- */
@@ -991,7 +1216,102 @@
     else if (dialog) dialog.removeAttribute('open');
   }
 
+  function goalSettings() {
+    return appState && appState.settings ? appState.settings : {};
+  }
+
+  function fillGoalDialog() {
+    const dialog = q('goal-dialog');
+    if (!dialog) return;
+    const form = dialog.querySelector('[data-goal-form]');
+    if (!form) return;
+    const settings = goalSettings();
+    const count = form.querySelector('[data-goal-count]');
+    const minutes = form.querySelector('[data-goal-minutes]');
+    const weekStart = form.querySelector('[data-goal-week-start]');
+    const autoWeather = form.querySelector('[data-goal-auto-weather]');
+    if (count) count.value = settings.weeklyGoalCount != null ? settings.weeklyGoalCount : 4;
+    if (minutes) minutes.value = settings.weeklyGoalMinutes != null ? settings.weeklyGoalMinutes : 180;
+    if (weekStart) weekStart.value = settings.weekStartsOn === 0 ? '0' : '1';
+    if (autoWeather) autoWeather.checked = settings.autoWeather !== false;
+    const error = form.querySelector('[data-goal-error]');
+    if (error) {
+      error.textContent = '';
+      error.hidden = true;
+    }
+  }
+
+  function openGoalDialog() {
+    const dialog = q('goal-dialog');
+    if (!dialog) return;
+    fillGoalDialog();
+    if (SL.UI && typeof SL.UI.openDialog === 'function') SL.UI.openDialog(dialog);
+    else dialog.setAttribute('open', '');
+  }
+
+  function closeGoalDialog() {
+    const dialog = q('goal-dialog');
+    if (!dialog) return;
+    if (SL.UI && typeof SL.UI.closeDialog === 'function') SL.UI.closeDialog(dialog);
+    else dialog.removeAttribute('open');
+  }
+
+  function saveGoalDialog(event) {
+    event.preventDefault();
+    const dialog = q('goal-dialog');
+    const form = dialog.querySelector('[data-goal-form]');
+    if (!form) return;
+    const count = parseInt(form.querySelector('[data-goal-count]').value, 10);
+    const minutes = parseInt(form.querySelector('[data-goal-minutes]').value, 10);
+    const weekStart = form.querySelector('[data-goal-week-start]');
+    const autoWeather = form.querySelector('[data-goal-auto-weather]');
+    const weekStartsOn = weekStart && weekStart.value === '0' ? 0 : 1;
+    const error = form.querySelector('[data-goal-error]');
+    const fail = function (message) {
+      if (error) {
+        error.textContent = message;
+        error.hidden = false;
+      }
+      return false;
+    };
+    if (!isFinite(count) || count < 1 || count > 14) return fail('每周次数要填 1–14 之间的整数。');
+    if (!isFinite(minutes) || minutes < 0 || minutes > 10080) return fail('每周分钟要填 0–10080 之间的整数。');
+    try {
+      appState.settings = SL.Store.updateSettings({
+        weeklyGoalCount: count,
+        weeklyGoalMinutes: minutes,
+        weekStartsOn: weekStartsOn,
+        autoWeather: !autoWeather || autoWeather.checked,
+      }) || appState.settings;
+      appState.doc = SL.Store.read();
+      appState.goal = count;
+      appState.goalMinutes = minutes;
+      appState.weekStartsOn = weekStartsOn;
+    } catch (err) {
+      return fail('保存失败：' + (err && err.message ? err.message : '存储不可用'));
+    }
+    closeGoalDialog();
+    renderAll();
+    if (SL.UI && typeof SL.UI.toast === 'function') SL.UI.toast('目标已保存');
+    return true;
+  }
+
   function bindEvents() {
+    const goalForm = document.querySelector('[data-goal-form]');
+    if (goalForm) goalForm.addEventListener('submit', saveGoalDialog);
+    qa('[data-goal-open]').forEach(function (button) {
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        openGoalDialog();
+      });
+    });
+    qa('[data-goal-close]').forEach(function (button) {
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        closeGoalDialog();
+      });
+    });
+
     const prev = q('cal-prev');
     const next = q('cal-next');
     if (prev) prev.addEventListener('click', function () { shiftMonth(-1); });
@@ -1101,6 +1421,7 @@
     appState.customTypes = Array.isArray(doc.customTypes) ? doc.customTypes : [];
 
     bindEvents();
+    bindCalendarPopover();
     renderAll();
 
     if (SL.Store && typeof SL.Store.onExternalChange === 'function') {

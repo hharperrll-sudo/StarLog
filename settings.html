@@ -33,28 +33,11 @@
           <div class="page-head__art" data-art="curious" data-size="md" aria-hidden="true"></div>
         </section>
 
-        <section id="ct-manager" class="card ct-manager" aria-labelledby="ct-title">
-          <div class="card__head ct-manager__head">
-            <h2 id="ct-title" class="card__title"><span class="card__title-art" data-art="ui-custom" data-size="sm" aria-hidden="true"></span>自定义运动</h2>
-            <span class="badge" data-ct-count>0 个</span>
-            <button class="btn btn--primary btn--sm" type="button" data-ct-add>
-              <span data-icon="plus"></span>新建类型
-            </button>
-          </div>
-          <p class="card__hint mt-2">名称、颜色、图标和指标都由你定。指标建好后会出现在记录页，填过的指标不能直接删。</p>
-          <div class="ct-list" data-ct-list></div>
-          <div class="empty ct-empty" data-ct-empty hidden>
-            <div class="empty__art" data-art="ui-custom" data-size="sm"></div>
-            <p class="empty__title">还没有自定义运动</p>
-            <p class="empty__desc">比如羽毛球：记局数、手感和对手；攀岩：记线路难度和尝试次数。</p>
-            <p class="empty__action">
-              <button class="btn btn--primary btn--sm" type="button" data-ct-add>新建第一个</button>
-            </p>
-          </div>
-        </section>
-
-        <div class="grid grid--2 mt-5">
+        <div class="grid grid--2 settings-layout mt-5">
           <section class="card settings-goals">
+            <div class="settings-goal-art" aria-hidden="true">
+              <img src="assets/star/thinker.png" width="234" height="512" alt="" loading="lazy" decoding="async">
+            </div>
             <div class="card__head">
               <h2 class="card__title"><span class="card__title-art" data-art="ui-target" data-size="sm" aria-hidden="true"></span>训练目标</h2>
               <span class="badge" data-goals-badge>每周</span>
@@ -98,6 +81,25 @@
             </form>
           </section>
 
+          <section id="ct-manager" class="card ct-manager" aria-labelledby="ct-title">
+            <div class="card__head ct-manager__head">
+              <h2 id="ct-title" class="card__title"><span class="card__title-art" data-art="ui-custom" data-size="sm" aria-hidden="true"></span>自定义运动</h2>
+              <span class="badge" data-ct-count>0 个</span>
+              <button class="btn btn--primary btn--sm" type="button" data-ct-add>
+                <span data-icon="plus"></span>新建类型
+              </button>
+            </div>
+            <p class="card__hint mt-2">名称、颜色、图标和指标都由你定。指标建好后会出现在记录页，填过的指标不能直接删。</p>
+            <div class="ct-list" data-ct-list></div>
+            <div class="empty ct-empty" data-ct-empty hidden>
+              <p class="empty__title">还没有自定义运动</p>
+              <p class="empty__desc">比如羽毛球：记局数、手感和对手；攀岩：记线路难度和尝试次数。</p>
+              <p class="empty__action">
+                <button class="btn btn--primary btn--sm" type="button" data-ct-add>新建第一个</button>
+              </p>
+            </div>
+          </section>
+
           <section class="card settings-backup" id="backup">
             <div class="card__head">
               <h2 class="card__title"><span data-icon="download"></span>数据与备份</h2>
@@ -112,10 +114,6 @@
               <button class="btn btn--primary btn--sm" type="button" data-backup-export>
                 <span data-icon="download"></span>导出备份
               </button>
-              <button class="btn btn--ghost btn--sm" type="button" data-backup-import>
-                <span data-icon="upload"></span>导入备份
-              </button>
-              <input type="file" accept=".json,application/json" data-backup-file hidden>
             </div>
             <div class="settings-meta">
               <span class="settings-meta__counts">
@@ -125,7 +123,33 @@
               </span>
               <button class="text-btn" type="button" data-backup-demo>清除示例记录</button>
             </div>
+
+            <div class="settings-import settings-import--inline" aria-labelledby="settings-import-title">
+              <div class="settings-import__art" aria-hidden="true">
+                <img src="assets/star/import-slow.png" width="367" height="512" alt="" loading="lazy" decoding="async">
+              </div>
+              <div class="settings-import__body">
+                <div class="card__head">
+                  <div>
+                    <h3 class="card__title" id="settings-import-title">数据导入</h3>
+                    <p class="card__hint">华为运动健康、CSV、Excel 表格，都能一次搬进来。</p>
+                  </div>
+                  <span class="badge">华为 / CSV</span>
+                </div>
+                <p class="settings-import__lede">华为没有面向网页的自动同步接口；在 App 里导出记录，回到这里粘贴一次，整段训练就能补上。不用一条条手记。</p>
+                <ol class="settings-import__steps" aria-label="导入三步">
+                  <li><span>1</span>导出记录</li>
+                  <li><span>2</span>粘贴表格</li>
+                  <li><span>3</span>预览确认</li>
+                </ol>
+                <div class="settings-import__foot">
+                  <a class="btn btn--primary btn--sm" href="import.html">开始导入<span data-icon="chevron-right"></span></a>
+                  <span class="hint">只解析文本，不上传、不联网。</span>
+                </div>
+              </div>
+            </div>
           </section>
+
         </div>
 
         <section class="card settings-danger mt-5">
@@ -134,13 +158,6 @@
             <p class="card__hint mt-3">记录、自定义运动和设置都会删掉，只留一个空文档。清空前先导出备份；这一步不能撤销。</p>
           </div>
           <button class="btn btn--danger btn--sm" type="button" data-backup-clear>清空全部数据</button>
-        </section>
-
-        <section class="card mt-5">
-          <div>
-            <h2 class="card__title"><span data-icon="pin"></span>数据在哪里</h2>
-            <p class="card__hint mt-3">所有记录都存在这台设备的浏览器里，不上传、不联网。清缓存或换设备前，记得先导出备份。</p>
-          </div>
         </section>
       </main>
     </div>
@@ -240,6 +257,7 @@
 
   <script defer src="assets/catalog.js"></script>
   <script defer src="assets/store.js"></script>
+  <script defer src="assets/photos.js"></script>
   <script defer src="assets/ui.js"></script>
   <script defer src="assets/seed.js"></script>
   <script defer src="assets/page-settings.js"></script>

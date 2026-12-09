@@ -1,14 +1,16 @@
 # 星练 Starlog · 技术方案
 
 > 状态：已定稿，作为实现的唯一技术口径。任何改动先改这份文档，再改代码。
+>
+> 新功能（2026-12-08）：数据导入、心愿清单、训练照片见 [data-import-wishlist-photos.md](./data-import-wishlist-photos.md)。本文只记录与之相关的技术契约增量。
 
 ## 0. TL;DR
 
 - **纯静态站点**：HTML + CSS + 原生 JS，零依赖、零构建、零外链；唯一的大资源是本地标题字体。
-- **5 个页面** + 3 个开发用页面（自测页、图表画廊、视觉基线），通过相对路径互链。
-- **角色**：`星星人/星星人原图/` 的实拍图，用户已用修图软件**抠成透明底**放在 `星星人/星星人已抠图/`；选中的 14 张改名落到 `assets/star/`，清单在 `SL.UI.ART`，对应关系在 `assets/star/MAPPING.md`；40px 小头像用照着照片画的 `starFace`。
+- **6 个页面** + 3 个开发用页面（自测页、图表画廊、视觉基线），通过相对路径互链。
+- **角色**：`星星人/星星人原图/` 的实拍图，用户已用修图软件**抠成透明底**放在 `星星人/星星人已抠图/`；选中的 14 张改名落到 `assets/star/`，清单在 `SL.UI.ART`，对应关系在 `assets/star/MAPPING.md`；40px 小头像用照着照片画的 `starFace`。2026-12-08 另启用 4 张界面图（心愿主图 / 提示 / 照片 / 导入），其中「最棒的礼物」复用已有 `gift`，实际新增 3 个文件，不算运动主图。
 - **字体**：标题用站酷快乐体（本地 856KB woff2），正文用系统栈。
-- **数据**：`localStorage` 单文档，版本化 + JSON 导出/导入 + 合并逻辑。
+- **数据**：`localStorage` 主文档 + 照片侧库，版本化 + JSON 导出/导入 + 合并逻辑。
 - **图表**：手写 SVG（折线 / 柱状 / 环形）+ 原生 HTML 网格（日历 / 方块），无图表库。
 - **部署**：GitHub Pages，`user.github.io/repo/` 子路径下可直接运行。
 - **兼容**：Chrome / Edge 111+、Safari 16.4+、Firefox 113+；不使用 `oklch`、`color-mix`、`:has`、ES Module。
@@ -19,11 +21,11 @@
 
 | 决策 | 采用 | 理由 | 否决的方案 |
 | --- | --- | --- | --- |
-| 应用形态 | 多页静态站（5 个 HTML） | Pages 直接可跑、无路由服务端要求、每屏可独立验收 | SPA + hash 路由（首屏更重，check_design 难逐屏量） |
-| 框架 | 无 | 5 个页面、状态简单；省去构建链；用户可自己改 | React / Vue / Vite（本机 shell 无法执行 node，无法构建） |
+| 应用形态 | 多页静态站（6 个 HTML） | Pages 直接可跑、无路由服务端要求、每屏可独立验收 | SPA + hash 路由（首屏更重，check_design 难逐屏量） |
+| 框架 | 无 | 6 个页面、状态简单；省去构建链；用户可自己改 | React / Vue / Vite（本机 shell 无法执行 node，无法构建） |
 | 模块方式 | 经典 `<script defer>` + `window.SL` | `file://` 双击可用；无 CORS 问题 | ES Module（`file://` 下被 CORS 拦） |
 | 样式 | 手写 CSS + 自定义属性 | 完全可控、体积小、无编译 | Tailwind（需要构建）、CSS-in-JS |
-| 数据 | `localStorage` 单文档 | 数据量小、同步 API、易于导出 | IndexedDB（复杂且无必要）、后端 |
+| 数据 | `localStorage` 主文档 + 照片侧库 | 数据量小、同步 API、易于导出 | IndexedDB（复杂且无必要）、后端 |
 | 图表 | 手写 SVG + 原生网格（日历） | 视觉与设计系统一致、可访问、体积小 | Chart.js / ECharts（体积大、风格难统一） |
 | 图标 | 内联 SVG symbol 表（JS 注入） | 离线可用、`file://` 下不裂、换色方便 | 外链 sprite（`file://` 失败）、图标字体 |
 | 标题字体 | 站酷快乐体（本地 856KB woff2） | 用户指定可爱风格；单字重，只给展示层 | 系统字（不够可爱）、外链字体（离线不可用） |
@@ -61,6 +63,7 @@ fitness-log/
 ├─ sport.html                 运动专属页（?type=）
 ├─ day.html                   当天记录（?date=）
 ├─ settings.html              设置
+├─ import.html                数据导入（华为 / CSV / 表格）
 ├─ _selftest.html             自测页（不上画布、不发布导航）
 ├─ charts.html                 图表画廊（不上画布；设计台量不到下划线页面，所以用普通文件名）
 ├─ _charts.html                图表画廊的别名，跳到 charts.html（保留旧文件名）
@@ -75,13 +78,18 @@ fitness-log/
 │  ├─ ui.js
 │  ├─ charts.js
 │  ├─ seed.js
+│  ├─ photos.js               照片压缩 / 侧库读写（starlog.photos.v1）
+│  ├─ importer.js             华为 / CSV / 表格解析（纯函数）
+│  ├─ wishes.js               心愿进度（纯函数）
+│  ├─ wish-ui.js              首页心愿区、弹窗、排序、领取
 │  ├─ selftest.js             开发用自测运行器（_selftest.html 与 sgcheck.html 共用，不进用户页面）
 │  ├─ page-index.js
 │  ├─ page-log.js
 │  ├─ page-sport.js
 │  ├─ page-day.js
 │  ├─ page-settings.js
-│  ├─ star/                   抠好的透明底公仔（14 张，页面引用这里）
+│  ├─ page-import.js
+│  ├─ star/                   抠好的透明底公仔与界面插图（22 张，页面引用这里）
 │  │  ├─ README.md            文件名 / 抠图要求 / 两张改图的说明
 │  │  └─ MAPPING.md           key ↔ 中文名 ↔ 文件名 对照表（素材同名对应）
 │  └─ favicon.svg
@@ -93,6 +101,7 @@ fitness-log/
 ├─ specs/mission.md
 ├─ specs/tech-stack.md
 ├─ specs/roadmap.md
+├─ specs/data-import-wishlist-photos.md
 ├─ .gitignore
 ├─ .nojekyll
 ├─ NOTICE.md                     素材与版权声明（实拍图个人使用，不公开分发）
@@ -111,7 +120,15 @@ fitness-log/
 <script defer src="assets/page-xxx.js"></script>
 ```
 
-开发页（`_selftest.html` / `sgcheck.html`）挂 `store.js` → `stats.js` → `rules.js` → `ui.js` → `charts.js` → `seed.js` → `selftest.js`。
+页面增量（2026-12-08）：
+
+- 首页：`catalog → store → stats → rules → ui → charts → seed → wishes → wish-ui → page-index`
+- 记录页：`catalog → store → ui → photos → page-log`
+- 当天页：`catalog → store → stats → rules → ui → photos → page-day`
+- 设置页：`catalog → store → ui → photos → page-settings`
+- 导入页：`catalog → store → ui → importer → page-import`
+
+开发页（`_selftest.html` / `sgcheck.html`）挂 `store.js` → `stats.js` → `rules.js` → `ui.js` → `charts.js` → `seed.js` → `photos.js` → `importer.js` → `wishes.js` → `selftest.js`。
 自测运行器单独成文件，是因为设计台把下划线开头的 HTML 当片段、拍不到截图，`sgcheck.html`（无下划线）要挂同一套用例才能自动核对；用例本身只写一份。
 
 `defer` 保证按书写顺序执行、且在 DOM 解析完后执行。页面脚本只暴露一个 `init()`，由自身在 `DOMContentLoaded` 后调用。
@@ -127,7 +144,8 @@ fitness-log/
   v: 1,
   settings: { ... },
   customTypes: [ ... ],
-  sessions: [ ... ]
+  sessions: [ ... ],
+  wishes: [ ... ]
 }
 ```
 
@@ -137,6 +155,9 @@ fitness-log/
 | `settings` | object | 见 4.2 |
 | `customTypes` | array | 用户自定义运动类型，见 4.4 |
 | `sessions` | array | 训练记录，见 4.3，按 `date` + `startTime` 倒序展示 |
+| `wishes` | array | 心愿清单，顺序即优先级，见 4.7 |
+
+照片不放在主文档，单独存 `starlog.photos.v1`；`session.photoIds` 只存引用。
 
 ### 4.2 settings
 
@@ -167,6 +188,7 @@ fitness-log/
   performance: 4,                // 1–5 星
   weather: { code: "cloudy", tempC: 18, auto: true },
   note: "",
+  photoIds: [],                  // 最多 4 个照片 id，见 4.8
   demo: false,                   // 示例数据标记
   createdAt: 1759411200000,
   updatedAt: 1759411200000,
@@ -233,6 +255,38 @@ fitness-log/
 
 > 枚举的 `id` 永久稳定（写进存储），中文标签只在渲染层映射。改文案不迁移数据。
 
+### 4.7 wish
+
+```js
+{
+  id: 'w_1759...',
+  title: '我想买一双跑鞋',
+  reward: '给自己买那双跑鞋',
+  goal: { metric: 'count', period: 'week', value: 4 },
+  createdAt: 1765...,
+  updatedAt: 1765...,
+  notifiedAt: null,
+  claimedAt: null
+}
+```
+
+约束：
+
+- 最多 12 个，数组顺序即优先级；新增插到最前。
+- `title` / `reward` 1–40 字。
+- `metric`：`count` 次数 / `minutes` 分钟 / `streak` 连续周。
+- `period`：`week` 本周 / `month` 本月 / `all` 不限；`streak` 忽略 `period`。
+- `value`：次数/分钟 1–999；连续周 1–52。
+- 编辑后目标变化则清空 `notifiedAt` / `claimedAt`，重新进入进行中。
+- 加性字段，不升 `v`；旧文档 normalize 补 `[]`。
+
+### 4.8 照片侧库
+
+- 键：`starlog.photos.v1`，值：`{ [id]: dataUrl }`。
+- 只接受 `data:image/(jpeg|png|webp);base64,`。
+- 每条记录最多 4 个 `photoIds`；独立压缩参数见 [data-import-wishlist-photos.md](./data-import-wishlist-photos.md) 第 4.3 节。
+- 备份时由设置页读取侧库，写入导出的 `data.photos`；恢复/合并/清空按 feature spec 处理。
+
 ---
 
 ## 5. 派生指标定义（必须按此实现，否则图表口径会漂）
@@ -259,7 +313,8 @@ fitness-log/
 
 ### 6.1 键与版本
 
-- 存储键：`starlog.v1`（键带版本，字段里也有 `v`，双保险）。
+- 主文档键：`starlog.v1`（键带版本，字段里也有 `v`，双保险）。
+- 照片侧库键：`starlog.photos.v1`，只存压缩后的 data URL；主文档损坏不连带删照片，照片坏条目逐条跳过。
 - 读取时：解析失败 → 把原始字符串另存为 `starlog.broken.<timestamp>` → 用默认空文档继续 → 顶部提示「本地数据损坏，已另存一份」。
 - `v` 小于当前版本 → 走迁移函数链（`migrate_0_to_1`…），迁移逐级执行、幂等。
 - 未知字段保留，不静默丢弃。
@@ -283,16 +338,22 @@ fitness-log/
   "data": {
     "settings": { "...": "..." },
     "customTypes": [],
-    "sessions": []
+    "sessions": [],
+    "wishes": [],
+    "photos": { "ph_xxx": "data:image/jpeg;base64,..." }
   }
 }
 ```
 
+- 旧备份没有 `wishes` / `photos` 仍可被 `parseImport` 解析；`photos` 只在导出时由设置页从侧库注入，`Store.exportDoc` 本身保持纯函数。
+- 照片会让备份变大；超过 10MB 导入上限时提示先减少照片或分两次导出。
+
 ### 6.4 导入
 
 - 接受两种输入：带 `app/schema` 外壳的导出文件，或裸的 `data` 对象（便于手工编辑）。
-- 校验：`sessions` 必须是数组；每条至少有 `id / type / date`；`customTypes` 数组；`settings` 对象（缺字段用默认值补齐）。
+- 校验：`sessions` 必须是数组；每条至少有 `id / type / date`；`customTypes` / `wishes` 数组；`settings` 对象（缺字段用默认值补齐）；`photos` 对象逐条校验 data URL。
 - 大小上限 10MB；解析失败或校验失败 → 返回 `{ ok:false, errors:[...] }`，逐条列出原因，不是笼统的「导入失败」。
+- 注意：按用户要求，JSON 备份的导入按钮已移除，当前只保留导出留档；华为/表格训练记录走 `import.html` 的 `SL.Importer`，不是这个入口。`parseImport` / `merge` 仍保留在数据层与自测中。
 - 导入前展示预览：`N 条记录 / M 个自定义类型 / 日期范围`，再让用户选：
   - **替换**：整份覆盖（先自动导出一份当前数据）。
   - **合并**：调用 `merge(current, incoming)`。
@@ -307,9 +368,10 @@ merge(a, b) -> {
 ```
 
 - 按 `sessions[].id` 对齐：只有一边 → 取之；两边都有 → 取 `updatedAt` 更新的；相同 → 保留 `a`。
-- `customTypes` 同理（同样带 `updatedAt`）。
+- `customTypes` / `wishes` 同理（同样带 `updatedAt`）；心愿合并后按左数组顺序、右侧新增追加。
 - `settings` 取 `b` 中非 `null/undefined` 的字段覆盖 `a`。
 - `demo: true` 的记录不参与「新增」计数，但仍按 id 去重。
+- 照片按 id 合并；同 id 以 `a` 为准（照片不可变）。
 - 合并函数纯函数、不改入参，便于自测。
 
 ### 6.6 示例数据（`seed.js`）
@@ -319,7 +381,7 @@ merge(a, b) -> {
 - `SL.Seed.clear()` → `{ removed, kept, customTypeRemoved, reason }`：只删 `demo: true` 的记录；示例自定义类型（带 `demo: true`）在没有记录引用时一起删；写完置 `settings.demoCleared = true`。
 - `SL.Seed.demoCount(doc)` → number：给设置页判断要不要显示「清除示例」。
 - id 形如 `demo_01_run`，不与 `s_<毫秒>_<4 位>` 撞；`createdAt` / `updatedAt` 由 `date + startTime` 反推，不依赖 `Date.now()`。
-- 五页在 Phase 8 才真正调用 `ensure()`；本 phase 只在 `_selftest.html` / `sgcheck.html` 里跑 S 段。
+- 六页在 Phase 8 才真正调用 `ensure()`；本 phase 只在 `_selftest.html` / `sgcheck.html` 里跑 S 段。
 
 ---
 
@@ -403,6 +465,7 @@ SL.Charts.calendar(el, {
 | `sport.html` | `?type=strength\|incline\|swim\|run\|custom`；`&id=ct_xxx` | 运动专属页；无参数默认力量 |
 | `day.html` | `?date=YYYY-MM-DD`；缺省今天 | 当天记录 |
 | `settings.html` | — | 设置 |
+| `import.html` | — | 数据导入（华为 / CSV / 表格），导航高亮“设置” |
 
 - 所有链接用相对路径（`index.html`，不是 `/index.html`），确保 Pages 子路径可用。
 - `?ref=` 只接受同站页面白名单（`index.html` / `sport.html` / `day.html`），防止开放跳转。
@@ -532,7 +595,7 @@ SL.UI.ART = {
   magic:       'assets/star/magic.png',        // 可爱魔法 · 首页主场景
   sunny:       'assets/star/sunny.png',        // 有你就是晴天 · 天气
   dreamcatcher:'assets/star/dreamcatcher.png', // 梦境捕手 · 本周目标
-  gift:        'assets/star/gift.png',         // 最棒的礼物 · 最近记录空状态
+  gift:        'assets/star/gift.png',         // 最棒的礼物 · 最近记录空状态 / 心愿清单
   letter:      'assets/star/letter.png',       // 手写的礼物 · 记录页
   fortune:     'assets/star/fortune.png',      // 幸运饼干 · 训练建议
   hug:         'assets/star/hug.png',          // 大大的拥抱 · 当天页
@@ -542,13 +605,18 @@ SL.UI.ART = {
   cheers:      'assets/star/cheers.png',       // 干杯（原道具版，存档）
   curious:     'assets/star/curious.png',      // 保持好奇 · 设置页
   lightup:     'assets/star/lightup.png',      // 点亮（原道具版，存档）
-  yoga:        'assets/star/yoga.png'          // 敞开心扉 · 普拉提·瑜伽
+  yoga:        'assets/star/yoga.png',         // 敞开心扉 · 普拉提·瑜伽
   // 训练专用：按练的部位换人（2026-12-05 补）
   chest:       'assets/star/chest.png',        // 绳索练胸 · 胸部力量
   legs:        'assets/star/legs.png',         // 壶铃练腿 · 臀腿
   back:        'assets/star/back.png',         // 绳索练背 · 背部
   shoulders:   'assets/star/shoulders.png',    // 哑铃练肩 · 肩膀
-  incline:     'assets/star/incline.png'       // 爬坡（单独一张，2026-12-05 换代，无水印）
+  incline:     'assets/star/incline.png',      // 爬坡（单独一张，2026-12-05 换代，无水印）
+  // 界面插图：2026-12-08 启用，不进入运动选择器
+  // 最棒的礼物复用已有的 gift，不重复入库
+  'wish-candy':'assets/star/wish-candy.png',   // 星星糖 · 心愿提示
+  'photo-smile':'assets/star/photo-smile.png', // 笑一个吧 · 照片上传
+  'import-slow':'assets/star/import-slow.png'  // 慢一点 · 数据导入
 };
 ```
 
@@ -572,7 +640,7 @@ SL.UI.ART = {
 - `.nojekyll` 防止 Jekyll 处理带下划线的文件（`_selftest.html`）。
 - 性能预算：CSS+JS ≤ 120KB（未压缩）；外加标题字体 856KB（唯一大资源）；首屏无外部请求；500 条记录下列表渲染 ≤ 100ms（分页 10 条）。
 - 字体失败时退回系统圆体栈，布局不依赖字体度量；`@font-face` 已带 `font-display: swap`。
-- 图片：`favicon.svg` + `assets/star/` 里 19 张**透明底**公仔（用户抠好的：14 个角色 + 5 张训练专用），全部 `loading="lazy"`、显式宽高，首屏只预加载 hero 那一张。`星星人/` 整个目录（57 张原图约 60MB + 59 张已抠图）只做素材源，**不进部署包、不被页面引用**。
+- 图片：`favicon.svg` + `assets/star/` 里 22 张**透明底**公仔/插图（14 个角色 + 5 张训练专用 + 3 张界面插图；`最棒的礼物` 复用已有 `gift`），全部 `loading="lazy"`、显式宽高，首屏只预加载 hero 那一张。3 张界面插图缩到长边 512px 后再入库。`星星人/` 整个目录（57 张原图约 60MB + 59 张已抠图）只做素材源，**不进部署包、不被页面引用**。
 
 ---
 
@@ -580,8 +648,9 @@ SL.UI.ART = {
 
 - 无账号、无上传、无埋点、无第三方脚本。
 - 唯一的外部请求：启用自动天气时，向 `api.open-meteo.com` 发送四舍五入到 2 位小数的经纬度；不带任何用户数据；可在设置里关闭。
-- 导入的 JSON 只在本机解析；限制 10MB；不执行其中任何内容。
-- XSS：所有用户可控字符串（动作名、备注、类型名、指标名、选项值）必须 `esc()`；属性值用 `esc()` 的同时加引号。
+- 导入的 JSON / 表格只在本机解析；JSON 限制 10MB；不执行其中任何内容。
+- 照片只以 data URL 存在本机，不上传；导入的 `photos` 只做前缀校验，不执行。
+- XSS：所有用户可控字符串（动作名、备注、类型名、指标名、选项值、心愿名、奖励）必须 `esc()`；属性值用 `esc()` 的同时加引号。
 - 外链一律 `rel="noopener"`；不打开 `javascript:` 链接。
 
 ---
@@ -596,7 +665,8 @@ SL.UI.ART = {
 | 示例数据层 | S 段（用例在 `assets/selftest.js`，固定「今天」= 2026-01-18） | 34 条 / 10 周 / 6 类型 / 两次生成一致 / 首访才灌 / 清除只删 demo / 能喂 B·C 段 |
 | 图表层 | D 段 + `charts.html` 画廊 | 节点数量、单点、空数据、重绘、tooltip、0 值、整圆切片；日历的行数 / 补灰 / 今天 / 点击 / Tab / `+N` |
 | 导入导出 | E 段 | 往返一致、合并去重、畸形文件被拒 |
-| 视觉 | `check_design` + `look_design` | 390 / 834 / 1440 三档，5 个页面 + 变体 |
+| 新增功能 | E 段（`importer.js` / `wishes.js` / `photos.js` / store 扩展） | 表头识别、日期/时长/单位、重复键、兜底类型、心愿进度、照片校验与上限、备份往返 |
+| 视觉 | `check_design` + `look_design` | 390 / 834 / 1440 三档，6 个页面 + 变体 |
 | 交互 | 手动清单（每个 phase 的验收） | 记录、编辑、删除、切月、切区间、导入导出 |
 
 自测页结果渲染成「PASS / FAIL」大字列表，失败项带断言消息（实际值 / 期望值），用截图核对。
@@ -659,9 +729,10 @@ create policy "own doc" on starlog_docs
 1. **本机 shell 无法执行 node / git**，所以没有自动化浏览器测试，也没有 CI；交互路径需要人工点一遍。GitHub 仓库创建与 push 需要用户执行。
 2. **抠图已由用户用修图软件做好**（`星星人/星星人已抠图/`），**不需要图像通道**；原先计划的两处改道具（干杯→哑铃、点亮→绳索 + 瑜伽垫）已于 2026-12-05 取消，对应场景改由新增的训练专用图（`chest` / `legs` / `back` / `shoulders` / `incline`）承担。所以这个项目当前**不依赖任何生成式图像服务**。
 3. 单机数据：换设备、换域名、清缓存都需要导出/导入。
-4. `localStorage` 上限约 5MB；按每周 3 条、10 年约 1.5k 条估算 < 1MB，够用。超出时提示导出。
+4. `localStorage` 上限约 5MB；按每周 3 条、10 年约 1.5k 条估算 < 1MB，够用。照片侧库软上限 3.2MB（约 60 张压缩图），两者共享同一 origin 配额；超出时提示先导出或删照片。
 5. 仅浅色主题；暗色要重写 tokens 并重新校一遍对比度。
-6. 没有账号，所以没有「多人共用一台设备」的数据隔离。
-7. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
-8. 抠图与改图都是原图的派生物，**只在本机自用**，不商用、不公开分发；公开部署前必须换成原创图。`星星人/` 整个目录（原图约 60MB + 已抠图约 30MB）不进部署包；`assets/star/` 只放选中的 14 张。7 天小头像的 `starFace` 是照着脸本地手绘的 SVG 近似。
-9. 标题字体 856KB，首次加载会多一次请求；只影响首屏字形，不影响数据。
+6. 华为运动健康不提供面向本页面的自动同步；只能导出/复制后到 `import.html` 粘贴。Health Kit 接入需要 Android 应用、开发者资质与 OAuth，不属于本期。
+7. 没有账号，所以没有「多人共用一台设备」的数据隔离。
+8. 天气依赖 Open-Meteo 可用性；失败时手动选择，不影响记录。
+9. 抠图与改图都是原图的派生物，**只在本机自用**，不商用、不公开分发；公开部署前必须换成原创图。`星星人/` 整个目录（原图约 60MB + 已抠图约 30MB）不进部署包；`assets/star/` 只放页面用图：14 张角色 + 5 张训练专用 + 3 张界面插图（22 个角色 / 场景 key），加上运动物品与多角度主图共 65 张 PNG；2026-12-09 又加入「思想者」、8 张天气图标、固定器械 / 绳索 2 张图标，共 76 张 PNG；`最棒的礼物` 复用 `gift`。7 天小头像的 `starFace` 是照着脸本地手绘的 SVG 近似。
+10. 标题字体 856KB，首次加载会多一次请求；只影响首屏字形，不影响数据。

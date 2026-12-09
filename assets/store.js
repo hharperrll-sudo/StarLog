@@ -26,6 +26,12 @@
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
   const MAX_NOTE = 2000;
   const MAX_LOCATION = 60;
+  const MAX_WISHES = 12;
+  const MAX_PHOTO_IDS = 4;
+  const WISH_METRICS = ['count', 'minutes', 'streak'];
+  const WISH_PERIODS = ['week', 'month', 'all'];
+  /* 照片本体不进主文档，但备份里会带 data URL；只收这几种可显示的格式 */
+  const PHOTO_DATA_RE = /^data:image\/(?:jpeg|jpg|png|webp);base64,/i;
 
   /* 枚举的 id 永久稳定（写进存储），中文标签只在渲染层映射（tech-stack 4.6） */
   const CATALOG = SL.CATALOG || null;
@@ -191,7 +197,7 @@
   }
 
   function defaultDoc() {
-    return { v: SCHEMA, settings: defaultSettings(), customTypes: [], sessions: [] };
+    return { v: SCHEMA, settings: defaultSettings(), customTypes: [], sessions: [], wishes: [] };
   }
 
   /* ---------- 3. normalize：补全缺字段、过滤非法枚举、去重 id ---------- */
@@ -348,6 +354,11 @@
     out.weather = normalizeWeather(raw.weather);
     out.note = str(raw.note).slice(0, MAX_NOTE);
     out.location = str(raw.location).replace(/\s+/g, ' ').trim().slice(0, MAX_LOCATION);
+    const photoIds = (Array.isArray(raw.photoIds) ? raw.photoIds : [])
+      .map(function (id) { return str(id).trim(); })
+      .filter(function (id) { return /^[A-Za-z0-9_-]{1,80}$/.test(id); })
+      .filter(function (id, index, list) { return list.indexOf(id) === index; });
+    out.photoIds = photoIds.slice(0, MAX_PHOTO_IDS);
     out.demo = bool(raw.demo, false);
     out.createdAt = num(raw.createdAt, NaN);
     if (!isFinite(out.createdAt)) out.createdAt = Date.now();
@@ -417,6 +428,34 @@
     return out;
   }
 
+  function normalizeWish(raw) {
+    if (!isObj(raw)) return null;
+    const title = str(raw.title).replace(/\s+/g, ' ').trim().slice(0, 40);
+    const reward = str(raw.reward).replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!title || !reward) return null;
+    const srcGoal = isObj(raw.goal) ? raw.goal : {};
+    const metric = oneOf(srcGoal.metric, WISH_METRICS, 'count');
+    /* 连续周没有“本周 / 本月”的概念，周期固定为不限 */
+    const period = metric === 'streak' ? 'all' : oneOf(srcGoal.period, WISH_PERIODS, 'week');
+    const maxValue = metric === 'streak' ? 52 : 999;
+    const value = intIn(srcGoal.value, 1, maxValue, 1);
+    const now = Date.now();
+    const out = clone(raw);
+    out.id = str(raw.id).trim() || uniqId('w');
+    out.title = title;
+    out.reward = reward;
+    out.goal = { metric: metric, period: period, value: value };
+    out.createdAt = num(raw.createdAt, NaN);
+    if (!isFinite(out.createdAt)) out.createdAt = now;
+    out.updatedAt = num(raw.updatedAt, NaN);
+    if (!isFinite(out.updatedAt)) out.updatedAt = out.createdAt;
+    out.notifiedAt = num(raw.notifiedAt, NaN);
+    if (!isFinite(out.notifiedAt)) out.notifiedAt = null;
+    out.claimedAt = num(raw.claimedAt, NaN);
+    if (!isFinite(out.claimedAt)) out.claimedAt = null;
+    return out;
+  }
+
   /* 同 id 的两条只留一条：留 updatedAt 更新的（和合并规则一致，别把新数据丢掉） */
   function dedupeById(list) {
     const seen = Object.create(null);
@@ -451,6 +490,11 @@
         .map(normalizeSession)
         .filter(Boolean)
     );
+    src.wishes = dedupeById(
+      (Array.isArray(raw && raw.wishes) ? raw.wishes : [])
+        .map(normalizeWish)
+        .filter(Boolean)
+    ).slice(0, MAX_WISHES);
     return src;
   }
 
@@ -546,6 +590,11 @@
   }
 
   function recoverBroken(store, text, reason) {
+    /* 同一条坏原文只归档一次：读 → 写之间会再次 read，不能每次读都复制一份 */
+    if (state.recovered && state.recovered.text === text) {
+      state.doc = defaultDoc();
+      return clone(state.doc);
+    }
     const key = BROKEN_PREFIX + Date.now();
     let saved = false;
     try {
@@ -562,6 +611,7 @@
       at: Date.now(),
       chars: text.length,
       saved: saved,
+      text: text,
     };
     if (window.console) {
       window.console.warn('[starlog] 本地数据损坏（' + reason + '），已另存一份：' + (saved ? key : '另存也失败了'));
@@ -695,6 +745,37 @@
     return clone(session);
   }
 
+  function addSessions(list) {
+    if (!Array.isArray(list) || !list.length) return [];
+    const doc = read();
+    const now = Date.now();
+    const added = [];
+    list.forEach(function (partial, index) {
+      const seed = mergeDefined(
+        {
+          id: uniqId('s'),
+          date: todayYmd(),
+          startTime: nowTime(),
+          durationMin: 0,
+          performance: 3,
+          createdAt: now + index,
+          updatedAt: now + index,
+        },
+        partial
+      );
+      const session = normalizeSession(seed);
+      if (!session) return;
+      if (doc.sessions.some(function (item) { return item.id === session.id; })) {
+        session.id = uniqId('s');
+      }
+      added.push(session);
+    });
+    if (!added.length) throw new Error('没有可导入的有效记录');
+    doc.sessions = added.concat(doc.sessions);
+    write(doc);
+    return clone(added);
+  }
+
   function updateSession(id, patch) {
     const doc = read();
     const index = doc.sessions.findIndex(function (session) {
@@ -731,11 +812,95 @@
     return found ? clone(found) : null;
   }
 
+  function getWish(id) {
+    const found = read().wishes.filter(function (wish) {
+      return wish.id === id;
+    })[0];
+    return found ? clone(found) : null;
+  }
+
   function updateSettings(patch) {
     const doc = read();
     doc.settings = mergeDefined(doc.settings, patch);
     write(doc);
     return clone(doc.settings);
+  }
+
+  function addWish(partial) {
+    const doc = read();
+    if (doc.wishes.length >= MAX_WISHES) throw new Error('最多只能放 ' + MAX_WISHES + ' 个心愿');
+    const now = Date.now();
+    const seed = mergeDefined(
+      {
+        id: uniqId('w'),
+        title: '',
+        reward: '',
+        goal: { metric: 'count', period: 'week', value: 1 },
+        createdAt: now,
+        updatedAt: now,
+        notifiedAt: null,
+        claimedAt: null,
+      },
+      partial
+    );
+    const wish = normalizeWish(seed);
+    if (!wish) throw new Error('心愿和奖励都要填写（各 1–40 字）');
+    if (doc.wishes.some(function (item) { return item.id === wish.id; })) wish.id = uniqId('w');
+    doc.wishes.unshift(wish);
+    write(doc);
+    return clone(wish);
+  }
+
+  function updateWish(id, patch) {
+    const doc = read();
+    const index = doc.wishes.findIndex(function (wish) {
+      return wish.id === id;
+    });
+    if (index < 0) return null;
+    const base = doc.wishes[index];
+    const merged = mergeDefined(base, patch);
+    merged.id = base.id;
+    merged.createdAt = base.createdAt;
+    merged.updatedAt = nextStamp(base);
+    const nextGoal = normalizeWish(merged);
+    if (!nextGoal) throw new Error('心愿和奖励都要填写（各 1–40 字）');
+    const changed =
+      nextGoal.goal.metric !== base.goal.metric ||
+      nextGoal.goal.period !== base.goal.period ||
+      nextGoal.goal.value !== base.goal.value;
+    if (changed) {
+      merged.notifiedAt = null;
+      merged.claimedAt = null;
+    }
+    const wish = normalizeWish(merged);
+    doc.wishes[index] = wish;
+    write(doc);
+    return clone(wish);
+  }
+
+  function removeWish(id) {
+    const doc = read();
+    const before = doc.wishes.length;
+    doc.wishes = doc.wishes.filter(function (wish) {
+      return wish.id !== id;
+    });
+    if (doc.wishes.length === before) return false;
+    write(doc);
+    return true;
+  }
+
+  function reorderWish(id, delta) {
+    const doc = read();
+    const index = doc.wishes.findIndex(function (wish) {
+      return wish.id === id;
+    });
+    if (index < 0) return false;
+    const target = Math.max(0, Math.min(doc.wishes.length - 1, index + (delta < 0 ? -1 : 1)));
+    if (target === index) return false;
+    const moved = doc.wishes.splice(index, 1)[0];
+    doc.wishes.splice(target, 0, moved);
+    write(doc);
+    return true;
   }
 
   /* ---------- 6.5 记录后的点亮仪式 ---------- */
@@ -905,8 +1070,39 @@
     );
   }
 
-  function exportDoc(source) {
+  function sanitizePhotoMap(raw, stats) {
+    const out = {};
+    if (!isObj(raw)) {
+      if (stats) stats.invalid += 1;
+      return out;
+    }
+    let count = 0;
+    Object.keys(raw).forEach(function (id) {
+      const key = str(id).trim();
+      const data = raw[id];
+      if (!key || typeof data !== 'string' || !PHOTO_DATA_RE.test(data)) {
+        if (stats) stats.invalid += 1;
+        return;
+      }
+      if (count >= 200) {
+        if (stats) stats.invalid += 1;
+        return;
+      }
+      out[key] = data;
+      count += 1;
+    });
+    return out;
+  }
+
+  function photoBytes(map) {
+    return Object.keys(map).reduce(function (sum, id) {
+      return sum + byteLength(map[id]);
+    }, 0);
+  }
+
+  function exportDoc(source, options) {
     const doc = normalize(source || read());
+    const photos = sanitizePhotoMap(options && options.photos, null);
     return {
       app: 'starlog',
       schema: SCHEMA,
@@ -915,32 +1111,38 @@
         settings: clone(doc.settings),
         customTypes: clone(doc.customTypes),
         sessions: clone(doc.sessions),
+        wishes: clone(doc.wishes),
+        photos: photos,
       },
     };
   }
 
-  function exportText(source) {
-    return JSON.stringify(exportDoc(source), null, 2);
+  function exportText(source, options) {
+    return JSON.stringify(exportDoc(source, options), null, 2);
   }
 
   function exportFileName(date) {
     return 'starlog-backup-' + ymd(date || new Date()) + '.json';
   }
 
-  function summarize(doc) {
+  function summarize(doc, photoMap) {
     const dates = doc.sessions
       .map(function (session) {
         return session.date;
       })
       .sort();
+    const photos = isObj(photoMap) ? photoMap : {};
     return {
       sessions: doc.sessions.length,
       customTypes: doc.customTypes.length,
+      wishes: doc.wishes.length,
       demoCount: doc.sessions.filter(function (session) {
         return session.demo;
       }).length,
       dateFrom: dates.length ? dates[0] : null,
       dateTo: dates.length ? dates[dates.length - 1] : null,
+      photos: Object.keys(photos).length,
+      photoBytes: photoBytes(photos),
     };
   }
 
@@ -951,7 +1153,14 @@
     const errors = [];
     const fail = function (extra) {
       const list = errors.concat(extra || []);
-      return { ok: false, errors: list.slice(0, 20), errorsTotal: list.length, doc: null, summary: null };
+      return {
+        ok: false,
+        errors: list.slice(0, 20),
+        errorsTotal: list.length,
+        doc: null,
+        photos: {},
+        summary: null,
+      };
     };
 
     let text = input;
@@ -1020,11 +1229,30 @@
       if (data.settings != null && !isObj(data.settings)) {
         errors.push('settings 不是对象');
       }
+      if (data.wishes != null && !Array.isArray(data.wishes)) {
+        errors.push('wishes 不是数组');
+      }
+      if (data.photos != null && !isObj(data.photos)) {
+        errors.push('photos 不是对象');
+      }
     }
 
     if (errors.length) return fail();
-    const doc = normalize(data);
-    return { ok: true, errors: [], errorsTotal: 0, doc: doc, summary: summarize(doc) };
+    const photoStats = { invalid: 0 };
+    const photos = isObj(data) ? sanitizePhotoMap(data.photos, photoStats) : {};
+    /* photos 是侧库，不属于主文档；normalize 前摘掉，别把 data URL 写进 starlog.v1 */
+    const clean = isObj(data) ? clone(data) : {};
+    delete clean.photos;
+    const doc = normalize(clean);
+    return {
+      ok: true,
+      errors: [],
+      errorsTotal: 0,
+      doc: doc,
+      photos: photos,
+      photoErrors: photoStats.invalid,
+      summary: summarize(doc, photos),
+    };
   }
 
   /* 按 id 对齐：一边有就留着；两边都有取 updatedAt 新的（相同就留 a）；
@@ -1083,6 +1311,9 @@
       typesAdded: 0,
       typesUpdated: 0,
       typesKept: 0,
+      wishesAdded: 0,
+      wishesUpdated: 0,
+      wishesKept: 0,
     };
     const doc = clone(left);
     doc.v = SCHEMA;
@@ -1097,6 +1328,11 @@
       updated: 'typesUpdated',
       kept: 'typesKept',
     }, stats);
+    doc.wishes = mergeList(left.wishes, right.wishes, {
+      added: 'wishesAdded',
+      updated: 'wishesUpdated',
+      kept: 'wishesKept',
+    }, stats).slice(0, MAX_WISHES);
     doc.settings = mergeSettings(left.settings, right.settings);
     return { doc: doc, stats: stats };
   }
@@ -1162,6 +1398,10 @@
     SCHEMA: SCHEMA,
     MAX_IMPORT_BYTES: MAX_IMPORT_BYTES,
     MAX_LOCATION: MAX_LOCATION,
+    MAX_WISHES: MAX_WISHES,
+    MAX_PHOTO_IDS: MAX_PHOTO_IDS,
+    WISH_METRICS: WISH_METRICS,
+    WISH_PERIODS: WISH_PERIODS,
     TYPES: TYPES,
     PARTS: PARTS,
     STROKES: STROKES,
@@ -1191,10 +1431,18 @@
     migrate: migrate,
 
     addSession: addSession,
+    addSessions: addSessions,
     updateSession: updateSession,
     removeSession: removeSession,
     getSession: getSession,
+    getWish: getWish,
     updateSettings: updateSettings,
+    addWish: addWish,
+    updateWish: updateWish,
+    removeWish: removeWish,
+    reorderWish: reorderWish,
+    normalizeWish: normalizeWish,
+    sanitizePhotoMap: sanitizePhotoMap,
     markReveal: markReveal,
     peekReveal: peekReveal,
     clearReveal: clearReveal,

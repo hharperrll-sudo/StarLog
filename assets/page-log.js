@@ -45,6 +45,7 @@
   const REF_PATTERN = /^(?:index|sport|day)\.html(?:[?#][^"'\s\\]*)?$/;
 
   let pageState = null;
+  let photoState = { ids: [], added: [], original: [], saved: true, busy: false };
 
   function warn(message) {
     if (window.console && typeof window.console.warn === 'function') {
@@ -1371,6 +1372,45 @@
     return code || '';
   }
 
+  function weatherArt(code) {
+    if (!code || !SL.CATALOG || !SL.CATALOG.artSrc) return '';
+    return SL.CATALOG.artSrc['weather-' + code] || '';
+  }
+
+  function weatherPickerHtml(current) {
+    const codes = weatherCodes();
+    const entries = [{ code: '', label: '不填', art: '' }].concat(codes.map(function (code) {
+      return { code: code, label: weatherText(code), art: weatherArt(code) };
+    }));
+    return '<input type="hidden" data-weather-code value="' + escText(current || '') + '">' +
+      entries.map(function (entry) {
+        return '<button class="weather-chip' + (entry.code ? '' : ' weather-chip--none') + '" type="button"' +
+          ' data-weather-value="' + escText(entry.code) + '" aria-pressed="false"' +
+          ' aria-label="' + escText(entry.label || '不填') + '">' +
+          (entry.art ? '<img class="weather-chip__art" src="' + escText(entry.art) + '" width="32" height="32" alt="" loading="lazy" decoding="async">' : '') +
+          '<span class="weather-chip__label">' + escText(entry.label) + '</span>' +
+        '</button>';
+      }).join('');
+  }
+
+  function syncWeatherPicker(form) {
+    const input = q('[data-weather-code]', form);
+    const code = input ? String(input.value || '') : '';
+    qa('[data-weather-value]', form).forEach(function (button) {
+      button.setAttribute('aria-pressed', button.getAttribute('data-weather-value') === code ? 'true' : 'false');
+    });
+  }
+
+  function renderWeatherPicker(form) {
+    const host = q('[data-weather-picker]', form);
+    if (!host) return;
+    const current = form.__weather && form.__weather.code
+      ? form.__weather.code
+      : (q('[data-weather-code]', form) ? q('[data-weather-code]', form).value : '');
+    host.innerHTML = weatherPickerHtml(current);
+    syncWeatherPicker(form);
+  }
+
   function readWeather(form) {
     const select = q('[data-weather-code]', form);
     const tempInput = q('[data-weather-temp]', form);
@@ -1390,7 +1430,9 @@
     const tempInput = q('[data-weather-temp]', form);
     const data = weather || {};
     const code = weatherCodes().indexOf(data.code) >= 0 ? data.code : '';
+    form.__weather = data;
     if (select && select.value !== code) select.value = code;
+    syncWeatherPicker(form);
     if (tempInput) tempInput.value = isFinite(Number(data.tempC)) && data.tempC !== null && data.tempC !== '' ? String(data.tempC) : '';
     form.setAttribute('data-weather-source', data.auto === true ? 'true' : 'false');
   }
@@ -1429,6 +1471,7 @@
     if (!block) return;
     const button = q('[data-weather-auto]', form);
     const status = q('[data-weather-status]', form);
+    renderWeatherPicker(form);
     syncWeatherAuto(form);
 
     function markManual() {
@@ -1464,12 +1507,148 @@
       });
     }
 
+    qa('[data-weather-value]', form).forEach(function (chip) {
+      chip.addEventListener('click', function (event) {
+        event.preventDefault();
+        const input = q('[data-weather-code]', form);
+        if (input) input.value = chip.getAttribute('data-weather-value') || '';
+        syncWeatherPicker(form);
+        markManual();
+      });
+    });
+
     form.addEventListener('change', function (event) {
       if (event.target.closest && event.target.closest('[data-weather-block]')) markManual();
     });
     form.addEventListener('input', function (event) {
       if (event.target.matches && event.target.matches('[data-weather-temp]')) markManual();
     });
+  }
+
+  function photoIdsOf(value) {
+    const out = [];
+    (Array.isArray(value) ? value : []).forEach(function (id) {
+      const key = String(id || '').trim();
+      if (key && out.indexOf(key) < 0) out.push(key);
+    });
+    return out.slice(0, 4);
+  }
+
+  function photoAddHtml() {
+    return '<button class="log-photo-add" type="button" data-photo-add' +
+      (photoState.busy ? ' disabled' : '') + '>' +
+      '<span class="log-photo-add__plus" aria-hidden="true"></span>' +
+      '<span class="log-photo-add__label">' + (photoState.busy ? '处理中…' : '加照片') + '</span>' +
+    '</button>';
+  }
+
+  function renderPhotos(form) {
+    const grid = q('[data-photo-grid]', form);
+    if (!grid) return;
+    const count = q('[data-photo-count]', form);
+    const hint = q('[data-photo-hint]', form);
+    const ids = photoState.ids;
+    const cards = ids.map(function (id, index) {
+      const data = SL.Photos && typeof SL.Photos.get === 'function' ? SL.Photos.get(id) : null;
+      return '<figure class="log-photo" data-photo-id="' + escText(id) + '">' +
+        (data
+          ? '<img src="' + escText(data) + '" alt="训练照片 ' + (index + 1) + '">'
+          : '<span class="log-photo__missing">照片找不到了</span>') +
+        '<button class="log-photo__remove" type="button" data-photo-remove="' + escText(id) + '" aria-label="移除第 ' + (index + 1) + ' 张照片">×</button>' +
+      '</figure>';
+    });
+    if (ids.length < 4) cards.push(photoAddHtml());
+    grid.innerHTML = cards.join('');
+    if (count) count.textContent = ids.length + ' / 4';
+    if (hint) {
+      hint.textContent = photoState.busy
+        ? '正在压缩照片，大图会多等一两秒…'
+        : ids.length >= 4
+          ? '已经放满 4 张；保存后会跟这次记录一起出现。'
+          : '最多 4 张；添加时会压到长边 1000px，少占一点空间。';
+    }
+  }
+
+  function setPhotoIds(form, value) {
+    photoState.ids = photoIdsOf(value);
+    photoState.original = photoState.ids.slice();
+    photoState.added = [];
+    photoState.saved = true;
+    photoState.busy = false;
+    renderPhotos(form);
+  }
+
+  function addPhotoFiles(form, files) {
+    if (!SL.Photos) {
+      if (SL.UI && SL.UI.toast) SL.UI.toast('照片模块没有加载，刷新再试', { tone: 'danger' });
+      return;
+    }
+    const list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    const room = 4 - photoState.ids.length;
+    if (room <= 0) {
+      if (SL.UI && SL.UI.toast) SL.UI.toast('一次最多 4 张，先移除一张再添加', { tone: 'warn' });
+      return;
+    }
+    const chosen = list.slice(0, room);
+    if (list.length > room && SL.UI && SL.UI.toast) {
+      SL.UI.toast('只加了前 ' + room + ' 张，一次最多 4 张', { tone: 'warn' });
+    }
+    photoState.busy = true;
+    renderPhotos(form);
+    const tasks = chosen.reduce(function (chain, file) {
+      return chain.then(function () {
+        return SL.Photos.put(file).then(function (id) {
+          photoState.ids.push(id);
+          photoState.added.push(id);
+          photoState.saved = false;
+          renderPhotos(form);
+        }, function (err) {
+          if (SL.UI && SL.UI.toast) {
+            SL.UI.toast(err && err.message ? err.message : '这张照片没有加上', { tone: 'danger' });
+          }
+        });
+      });
+    }, Promise.resolve());
+    tasks.then(function () {
+      photoState.busy = false;
+      renderPhotos(form);
+    }, function () {
+      photoState.busy = false;
+      renderPhotos(form);
+    });
+  }
+
+  function cleanupUnsavedPhotos() {
+    if (!photoState || photoState.saved || !photoState.added.length) return;
+    if (SL.Photos && typeof SL.Photos.removeMany === 'function') {
+      try { SL.Photos.removeMany(photoState.added); } catch (err) { /* 清理失败不影响页面 */ }
+    }
+    photoState.added = [];
+    photoState.saved = true;
+  }
+
+  function bindPhotos(form) {
+    const input = q('[data-photo-input]', form);
+    const grid = q('[data-photo-grid]', form);
+    if (!input || !grid) return;
+    grid.addEventListener('click', function (event) {
+      const add = event.target.closest ? event.target.closest('[data-photo-add]') : null;
+      if (add) {
+        input.click();
+        return;
+      }
+      const remove = event.target.closest ? event.target.closest('[data-photo-remove]') : null;
+      if (!remove) return;
+      const id = remove.getAttribute('data-photo-remove');
+      photoState.ids = photoState.ids.filter(function (item) { return item !== id; });
+      renderPhotos(form);
+    });
+    input.addEventListener('change', function () {
+      addPhotoFiles(form, input.files);
+      input.value = '';
+    });
+    window.addEventListener('pagehide', cleanupUnsavedPhotos);
   }
 
   function readForm(form) {
@@ -1501,6 +1680,7 @@
       note: valueOf(form, 'note'),
       weather: readWeather(form),
       art: form.__artKey || '',
+      photoIds: photoState.ids.slice(),
       customTypeId: type === 'custom' ? (activeCustomType(form) ? activeCustomType(form).id : null) : null,
       detail: detail,
     };
@@ -1636,6 +1816,7 @@
     setInput(form, 'maxHr', source.maxHr);
     setInput(form, 'note', source.note || '');
     setNoteOpen(form, !!(source.note && String(source.note).trim()), false);
+    setPhotoIds(form, source.photoIds);
     setPerformance(form, source.performance == null ? 3 : source.performance);
     setMood(form, source.mood);
     if (type === 'strength') {
@@ -1766,12 +1947,24 @@
     } else if (values.detail) {
       patch.detail = values.detail;
     }
+    let saved;
     if (id) {
       const updated = SL.Store.updateSession(id, patch);
       if (!updated) throw new Error('这条记录不在了');
-      return updated;
+      saved = updated;
+    } else {
+      saved = SL.Store.addSession(patch);
     }
-    return SL.Store.addSession(patch);
+    photoState.saved = true;
+    const dropped = photoState.original.filter(function (photoId) {
+      return (saved.photoIds || []).indexOf(photoId) < 0;
+    });
+    if (dropped.length && SL.Photos && typeof SL.Photos.removeMany === 'function') {
+      try { SL.Photos.removeMany(dropped); } catch (err) { /* 照片清理失败不影响记录保存 */ }
+    }
+    photoState.original = (saved.photoIds || []).slice();
+    photoState.added = [];
+    return saved;
   }
 
   /* 只有「新记下的一天」才值得点亮：同一天的第二条不会让星星再亮一次。
@@ -2300,6 +2493,7 @@
     recentPlaces(form);
     fillExerciseNames(form);
     bindWeather(form);
+    bindPhotos(form);
     if (SL.Store.onExternalChange) {
       SL.Store.onExternalChange(function () {
         if (SL.UI) SL.UI.toast('另一个标签页更新了数据，保存前请核对');
