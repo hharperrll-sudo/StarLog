@@ -1485,9 +1485,7 @@
   function photoAddHtml() {
     return '<button class="log-photo-add" type="button" data-photo-add' +
       (photoState.busy ? ' disabled' : '') + '>' +
-      '<span class="log-photo-add__art" aria-hidden="true">' +
-        '<img src="assets/star/photo-smile.png" width="341" height="512" alt="" loading="lazy" decoding="async">' +
-      '</span>' +
+      '<span class="log-photo-add__plus" aria-hidden="true"></span>' +
       '<span class="log-photo-add__label">' + (photoState.busy ? '处理中…' : '加照片') + '</span>' +
     '</button>';
   }

@@ -454,8 +454,8 @@ all ─ 19 ─ 20 ─ 21 ─ 22 ─ 23 ─ 24
 **目标**：用户能从设置页进 `import.html`，粘贴华为/表格数据，看到预览后导入。
 
 - **依赖**：Phase 21
-- **交付**：`import.html`、`assets/page-import.js`、`settings.html` 数据导入卡、`page-settings.json`、`assets/app.css` 32.3/32.4、`assets/ui.js` 的 `ACTIVE_OF.import='settings'`
-- **要点**：来源三选一只改提示；表头占位示例；CSV 文件读入 textarea；预览 6 列 + 汇总 + 错误；未知类型兜底；成功态；设置页“导入备份”改名“恢复备份”，清空说明加照片/心愿。
+- **交付**：`import.html`、`assets/page-import.js`、`settings.html`「数据与备份」卡内的数据导入段、`page-settings.json`、`assets/app.css` 32.3/32.4、`assets/ui.js` 的 `ACTIVE_OF.import='settings'`
+- **要点**：来源三选一只改提示；表头占位示例；CSV 文件读入 textarea；预览 6 列 + 汇总 + 错误；未知类型兜底；成功态；设置页数据导入并入「数据与备份」卡，移除 JSON 备份导入按钮，清空说明加照片/心愿。
 - **验收**：6 行样例 4 可导入 2 跳过；再导入全跳过且按钮禁用；未知类型按兜底导入；缺日期/时长标行号；手机预览表横向滚动；控制台 0 错误。
 - **交接**：导入只调用 `SL.Importer` + `Store.addSessions`，不碰备份入口。
 - **风险**：华为表头变化。对策：别名表 + 用户可先改表头；识别失败明确报错。
@@ -536,6 +536,6 @@ all ─ 19 ─ 20 ─ 21 ─ 22 ─ 23 ─ 24
 | 19 状态与无障碍 | ✅ **完成**（2026-12-07，待用户确认） | 交付：五页跨标签提示（保留编辑中内容）、移动端 44px 触控区、保存 toast 延后跳转、reduced-motion。验证：跨标签 6 / 6、500 条 11 / 11（54–59ms）、键盘新建保存、`check_design` 五页 × 390/834/1440 = 0。 |
 | 20 发布 | ✅ **完成**（2026-12-07，待用户确认） | 交付：`README.md`、`.nojekyll`、`.gitignore`、发布前检查；README 文件树与 `tech-stack.md` §3 对齐。验证：本地链接 0 断链、无绝对根路径 / 外部脚本、Pages 地址与仓库一致。 |
 | 21 数据层与插图 | ✅ **完成**（2026-12-08，待用户确认） | 交付：`store.js` 心愿 / `photoIds` / `addSessions` / 导出导入合并；`photos.js`（IndexedDB、1000px、0.78、60 张）；`importer.js`；`wishes.js`；`ui.js` / `catalog.js` 3 个新 key；3 张 512 高透明 PNG（gift 复用）。验证：E1–E3 全绿，A–D + S 不回归；`node --check` 全过。 |
-| 22 导入页与设置入口 | ✅ **完成**（2026-12-08，待用户确认） | 交付：`import.html` + `page-import.js`（三种来源、预览、示例、CSV）；设置页「数据导入」卡；`ACTIVE_OF.import='settings'`；`app.css` 32.3/32.4。验证：示例 4 行可导入、提交后 4 条落库、toast、来源切换、0 异常；无头导入测试通过。 |
+| 22 导入页与设置入口 | ✅ **完成**（2026-12-08，待用户确认） | 交付：`import.html` + `page-import.js`（三种来源、预览、示例、CSV）；设置页「数据与备份」卡内数据导入段；`ACTIVE_OF.import='settings'`；`app.css` 32.3/32.4。验证：示例 4 行可导入、提交后 4 条落库、toast、来源切换、0 异常；无头导入测试通过。 |
 | 23 心愿清单 | ✅ **完成**（2026-12-08，待用户确认） | 交付：`index.html` 透明心愿区 + `wish-ui.js` + `app.css` 32.1/32.5；堆叠 / 展开 / 上移下移 / 增删改 / 进度 / 提醒 / `claimedAt` / 帮助弹窗。验证：UI 新增两条、下移、编辑、删除、帮助文案与 `wish-candy` 图；189/189 自测。 |
 | 24 照片、备份与收尾 | ✅ **完成**（2026-12-08，待用户确认） | 交付：记录页照片字段 + 当天页照片条 / 灯箱 + 设置备份照片 + 删记录删照片 + README/HANDOFF/spec 同步。验证：上传 / 刷新 / 灯箱、导出带照片、备份合并、删记录照片从 2→1；无头 0 异常。 |

@@ -345,7 +345,7 @@ fitness-log/
 }
 ```
 
-- 旧备份没有 `wishes` / `photos` 仍可导入；`photos` 只在导出时由设置页从侧库注入，`Store.exportDoc` 本身保持纯函数。
+- 旧备份没有 `wishes` / `photos` 仍可被 `parseImport` 解析；`photos` 只在导出时由设置页从侧库注入，`Store.exportDoc` 本身保持纯函数。
 - 照片会让备份变大；超过 10MB 导入上限时提示先减少照片或分两次导出。
 
 ### 6.4 导入
@@ -353,7 +353,7 @@ fitness-log/
 - 接受两种输入：带 `app/schema` 外壳的导出文件，或裸的 `data` 对象（便于手工编辑）。
 - 校验：`sessions` 必须是数组；每条至少有 `id / type / date`；`customTypes` / `wishes` 数组；`settings` 对象（缺字段用默认值补齐）；`photos` 对象逐条校验 data URL。
 - 大小上限 10MB；解析失败或校验失败 → 返回 `{ ok:false, errors:[...] }`，逐条列出原因，不是笼统的「导入失败」。
-- 注意：这是**整份备份**的导入；华为/表格训练记录走 `import.html` 的 `SL.Importer`，不是这个入口。
+- 注意：按用户要求，JSON 备份的导入按钮已移除，当前只保留导出留档；华为/表格训练记录走 `import.html` 的 `SL.Importer`，不是这个入口。`parseImport` / `merge` 仍保留在数据层与自测中。
 - 导入前展示预览：`N 条记录 / M 个自定义类型 / 日期范围`，再让用户选：
   - **替换**：整份覆盖（先自动导出一份当前数据）。
   - **合并**：调用 `merge(current, incoming)`。

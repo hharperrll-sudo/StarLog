@@ -102,7 +102,6 @@
 
   function emptyHtml() {
     return `<div class="wish-empty">
-      <div class="wish-empty-art">${SL.UI.art('gift', { size: 'sm' })}</div>
       <p><strong>还没有心愿。</strong>写一个，给自律一个看得见的奖励。</p>
       <button type="button" class="btn btn--primary" data-wish-action="add">写第一个心愿</button>
     </div>`;

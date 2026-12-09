@@ -370,8 +370,8 @@
   /* 运动页 / 当天页都是「从看板点进去的」，导航上仍高亮看板 */
   const ACTIVE_OF = { sport: 'home', day: 'home', import: 'settings' };
 
-  function navLinks(active) {
-    return NAV.map(
+  function navLinks(active, skipId) {
+    return NAV.filter(function (item) { return item.id !== skipId; }).map(
       (item) =>
         `<a class="navlink" href="${item.href}"${active === item.id ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${item.label}</span></a>`
     ).join('');
@@ -402,8 +402,8 @@
     if (topbar) {
       topbar.innerHTML =
         brand() +
-        `<nav class="topbar__nav" aria-label="主导航">${navLinks(active)}</nav>` +
-        `<a class="btn btn--primary btn--sm" href="log.html">${icon('plus')}记录</a>`;
+        `<nav class="topbar__nav" aria-label="主导航">${navLinks(active, 'log')}</nav>` +
+        `<a class="btn btn--primary btn--sm" href="log.html"${active === 'log' ? ' aria-current="page"' : ''}>${icon('plus')}记录</a>`;
     }
 
     if (tabbar) {

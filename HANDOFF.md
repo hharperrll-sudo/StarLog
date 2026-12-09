@@ -4,7 +4,7 @@
 
 ## 一句话状态
 
-Phase 21–24 完成：数据导入（华为 / CSV / 表格粘贴，预览后导入）、心愿清单（堆叠 / 排序 / 达成提醒 / 领取）、训练照片（上传 / 压缩 / 当天页灯箱 / 随备份走）、4 张新图接入（3 张新增文件 + gift 复用）。全站自测 **189 条用例 / 1845 条断言全绿**；另用无头 Chrome 跑通导入、心愿、照片、备份合并和当天页灯箱。
+Phase 21–24 完成：数据导入（华为 / CSV / 表格粘贴，预览后导入）、心愿清单（堆叠 / 排序 / 达成提醒 / 领取）、训练照片（上传 / 压缩 / 当天页灯箱 / 随备份走）、4 张新图接入（3 张新增文件 + gift 复用）。全站自测 **189 条用例 / 1845 条断言全绿**；另用无头 Chrome 跑通导入、心愿、照片、备份合并和当天页灯箱。用户 2026-12-08 的 5 条界面修改已落盘。
 Phase 2–24 均已落盘，等待用户验收 / 提交。
 
 ## 已完成
@@ -200,11 +200,20 @@ Phase 2–24 均已落盘，等待用户验收 / 提交。
 - **数据层**：`assets/store.js` 新增 `wishes`（最多 12 个）、`MAX_PHOTO_IDS=4`、`addSessions(list)`、`addWish/updateWish/removeWish/reorderWish`；`exportDoc(source, {photos})` 把照片放进 `data.photos`；`parseImport` 解析并校验 `photos`；`merge` 合并心愿。`SCHEMA` 仍为 1，新增字段全部由 normalize 补默认值。
 - **照片库**：`SL.Photos` 用 IndexedDB `starlog.photos.v1`，长边压到 1000px、JPEG 0.78、单张约 3.2MB 上限、最多 60 张；记录里只存 `photoIds`（最多 4 个）。备份 / 清空 / 合并已接 `page-settings`；当天页灯箱用 `#photo-lightbox`。
 - **心愿**：`SL.Wishes.progress(wish, sessions, settings, now)` 纯函数算本周 / 本月 / 累计 / 连续周；`SL.WishUI` 负责首页透明卡、堆叠、展开、排序、增删改、ready 动画、领取和帮助弹窗。达成提醒只做星星人呼吸 / 卡片高亮，不做粒子（mission 约束）。
-- **导入**：`SL.Importer.parse(text, {now})` 支持逗号 / Tab / 多空格 / 引号 CSV / BOM / 多种中文表头和时长写法；`apply` 只写有效行，按「类型 + 开始时间 + 时长」去重。`import.html` 提供华为 / 表格 / CSV 三种来源、预览和示例；设置页有独立「数据导入」卡。
+- **导入**：`SL.Importer.parse(text, {now})` 支持逗号 / Tab / 多空格 / 引号 CSV / BOM / 多种中文表头和时长写法；`apply` 只写有效行，按「类型 + 开始时间 + 时长」去重。`import.html` 提供华为 / 表格 / CSV 三种来源、预览和示例；设置页的「数据导入」并入「数据与备份」卡，共用「慢一点」插图，备份 JSON 导入按钮已移除。
 - **插图**：实际新增 3 个文件（`import-slow.png` 328×512、`photo-smile.png` 341×512、`wish-candy.png` 328×512）；「最棒的礼物」与已有 `assets/star/gift.png` 像素一致，直接复用，`SL.CATALOG.arts` / `SL.UI.ART` 仍是 65 个 key、65 张 PNG。
 - **测试**：E1 导入（3 条）、E2 心愿（3 条）、E3 照片字段与备份（2 条）；`node --check` 全部新脚本；无头 Chrome 验证了设置导出带照片、备份合并、记录页上传、当天页灯箱。
 - **已知边界**：华为运动健康没有网页公开接口，导入是手动导出 / 粘贴，不是自动同步；照片多时备份 JSON 会变大；全站 390 底栏仍沿用 `env(safe-area-inset-bottom)`，headless 里 env=0 会被设计台量出 19px 伸入，真实 iPhone 上由安全区让出。
 
+
+## 用户验收修改（2026-12-08）
+
+- **心愿空态**：`assets/wish-ui.js` 的 `emptyHtml()` 去掉第二张小 `gift` 插图，只保留大插画 + 文案 +「写第一个心愿」，不再出现两个一样的星星人。
+- **照片入口**：`log.html` / `assets/page-log.js` 的加照片方框改成「+ 加照片」，不再放「笑一个吧」；`assets/star/photo-smile.png` 移到照片区右下角 `.log-photos__mascot`，与提示文案同一行底部，照片满 4 张也保留。
+- **数据与备份合并**：`settings.html` 把「数据导入」移进 `#backup` 卡下半段（`settings-import--inline`），共用一张 `import-slow`；删除「导入备份」按钮与文件入口，只保留「导出备份」和「开始导入」；导入文案 / 步骤 / 按钮未改。
+- **导航去重**：`assets/ui.js` 顶栏 `navLinks(active, 'log')` 跳过中性「记录」，只保留深色主按钮「记录」；桌面左栏和手机底栏不变。
+- **数据在哪里**：`settings.html` 删除该独立卡；`README` / `HANDOFF` / feature spec 同步更新。
+- 验证：六页控制台 0 异常；自测 189/189；照片上传后 `1 / 4`、方框内无图、右下角有 mascot；平板 834 顶栏导航为「看板 / 设置 + 记录」。
 
 ## 下一步
 

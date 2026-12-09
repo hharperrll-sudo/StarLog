@@ -474,14 +474,17 @@
                 </div>
                 <div class="log-photos__grid" data-photo-grid>
                   <button class="log-photo-add" type="button" data-photo-add>
-                    <span class="log-photo-add__art" aria-hidden="true">
-                      <img src="assets/star/photo-smile.png" width="341" height="512" alt="" loading="lazy" decoding="async">
-                    </span>
+                    <span class="log-photo-add__plus" aria-hidden="true"></span>
                     <span class="log-photo-add__label">加照片</span>
                   </button>
                 </div>
                 <input data-photo-input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
-                <p class="hint" data-photo-hint>最多 4 张；添加时会压到长边 1000px，少占一点空间。</p>
+                <div class="log-photos__foot">
+                  <p class="hint" data-photo-hint>最多 4 张；添加时会压到长边 1000px，少占一点空间。</p>
+                  <div class="log-photos__mascot" aria-hidden="true">
+                    <img src="assets/star/photo-smile.png" width="341" height="512" alt="" loading="lazy" decoding="async">
+                  </div>
+                </div>
               </section>
 
               <p class="log-form__status" data-log-status role="alert" hidden></p>

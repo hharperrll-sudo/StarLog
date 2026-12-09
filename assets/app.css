@@ -6275,19 +6275,6 @@ a.cal__day:focus-visible {
   border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, .38);
 }
-
-.wish-empty-art {
-  display: flex;
-  flex: none;
-  align-items: flex-end;
-  height: 88px;
-}
-
-.wish-empty-art img {
-  width: auto;
-  height: 100%;
-}
-
 .wish-empty p {
   color: var(--muted);
   font-size: var(--text-sm);
@@ -6981,20 +6968,66 @@ a.cal__day:focus-visible {
   cursor: wait;
 }
 
-.log-photo-add__art {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  height: 62px;
+.log-photo-add__plus {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: currentColor;
 }
 
-.log-photo-add__art img {
-  width: auto;
-  height: 58px;
+.log-photo-add__plus::before,
+.log-photo-add__plus::after {
+  content: "";
+  position: absolute;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.log-photo-add__plus::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+}
+
+.log-photo-add__plus::after {
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 2px;
+  transform: translateY(-50%);
 }
 
 .log-photo-add__label {
   font-size: var(--text-xs);
+}
+
+.log-photos__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.log-photos__foot .hint {
+  min-width: 0;
+}
+
+.log-photos__mascot {
+  flex: none;
+  width: 92px;
+  margin: 0 2px -4px 0;
+  pointer-events: none;
+}
+
+.log-photos__mascot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 10px 14px rgba(96, 64, 32, .12));
 }
 
 [data-photo-hint][data-tone="warn"] {
@@ -7220,14 +7253,6 @@ a.cal__day:focus-visible {
     gap: 6px;
   }
 
-  .log-photo-add__art {
-    height: 46px;
-  }
-
-  .log-photo-add__art img {
-    height: 44px;
-  }
-
   .log-photo__remove {
     width: 22px;
     height: 22px;
@@ -7248,14 +7273,6 @@ a.cal__day:focus-visible {
   .log-photos__grid,
   .day-photos {
     gap: 5px;
-  }
-
-  .log-photo-add__art {
-    height: 38px;
-  }
-
-  .log-photo-add__art img {
-    height: 36px;
   }
 }
 
@@ -7292,5 +7309,36 @@ a.cal__day:focus-visible {
 @media (min-width: 900px) {
   .settings-import {
     grid-column: 1 / -1;
+  }
+}
+
+/* 设置页：导入并进备份卡，共用一张「慢一点」 */
+.settings-import--inline {
+  grid-template-columns: 96px minmax(0, 1fr);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px dashed var(--line);
+}
+
+.settings-import--inline .settings-import__art {
+  height: 112px;
+}
+
+.settings-import--inline .settings-import__art img {
+  width: 78px;
+}
+
+@media (max-width: 719.98px) {
+  .settings-import--inline {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .settings-import--inline .settings-import__art {
+    height: 92px;
+  }
+
+  .settings-import--inline .settings-import__art img {
+    width: 64px;
   }
 }
