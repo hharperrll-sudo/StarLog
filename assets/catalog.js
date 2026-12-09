@@ -87,6 +87,18 @@
     'wish-candy': { src: 'assets/star/wish-candy.png', kind: 'ui', label: '星星糖', sub: '心愿提示' },
     'photo-smile': { src: 'assets/star/photo-smile.png', kind: 'scene', label: '笑一个吧', sub: '照片' },
     'import-slow': { src: 'assets/star/import-slow.png', kind: 'scene', label: '慢一点', sub: '导入' },
+    thinker: { src: 'assets/star/thinker.png', kind: 'scene', label: '思想者', sub: '目标' },
+    'item-machine': { src: 'assets/star/item-machine.png', kind: 'item', label: '固定器械' },
+    'item-cable': { src: 'assets/star/item-cable.png', kind: 'item', label: '绳索' },
+
+    'weather-clear': { src: 'assets/star/weather-clear.png', kind: 'weather', label: '晴' },
+    'weather-partly': { src: 'assets/star/weather-partly.png', kind: 'weather', label: '多云' },
+    'weather-cloudy': { src: 'assets/star/weather-cloudy.png', kind: 'weather', label: '阴' },
+    'weather-overcast': { src: 'assets/star/weather-overcast.png', kind: 'weather', label: '闷 / 霾' },
+    'weather-rain': { src: 'assets/star/weather-rain.png', kind: 'weather', label: '雨' },
+    'weather-storm': { src: 'assets/star/weather-storm.png', kind: 'weather', label: '雷雨' },
+    'weather-snow': { src: 'assets/star/weather-snow.png', kind: 'weather', label: '雪' },
+    'weather-fog': { src: 'assets/star/weather-fog.png', kind: 'weather', label: '雾' },
   };
 
   /* ---------- 2. 力量部位 → 可选主图 ---------- */
@@ -316,8 +328,8 @@
     { id: 'barbell', label: '杠铃', art: 'item-barbell' },
     { id: 'dumbbell', label: '哑铃', art: 'item-dumbbell' },
     { id: 'kettlebell', label: '壶铃', art: 'item-kettlebell' },
-    { id: 'machine', label: '固定器械', art: '' },
-    { id: 'cable', label: '绳索', art: '' },
+    { id: 'machine', label: '固定器械', art: 'item-machine' },
+    { id: 'cable', label: '绳索', art: 'item-cable' },
     { id: 'band', label: '弹力带', art: 'item-band' },
     { id: 'bodyweight', label: '徒手', art: '' },
     { id: 'other', label: '其他', art: '' },

@@ -590,6 +590,11 @@
   }
 
   function recoverBroken(store, text, reason) {
+    /* 同一条坏原文只归档一次：读 → 写之间会再次 read，不能每次读都复制一份 */
+    if (state.recovered && state.recovered.text === text) {
+      state.doc = defaultDoc();
+      return clone(state.doc);
+    }
     const key = BROKEN_PREFIX + Date.now();
     let saved = false;
     try {
@@ -606,6 +611,7 @@
       at: Date.now(),
       chars: text.length,
       saved: saved,
+      text: text,
     };
     if (window.console) {
       window.console.warn('[starlog] 本地数据损坏（' + reason + '），已另存一份：' + (saved ? key : '另存也失败了'));

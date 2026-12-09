@@ -708,6 +708,7 @@
     opts.monthKey = month ? ymdOf(month.y, month.m, 1).slice(0, 7) : '';
     opts.today = DAY_RE.test(String(opts.today || '')) ? String(opts.today) : todayYmd();
     opts.maxDots = opts.maxDots > 0 ? Math.min(6, Math.round(opts.maxDots)) : 3;
+    opts.maxTags = opts.maxTags > 0 ? Math.min(4, Math.round(opts.maxTags)) : 2;
     opts.href = typeof opts.href === 'function' ? opts.href : null;
 
     const byDate = Object.create(null);
@@ -722,7 +723,10 @@
           return {
             type: type,
             label: item.label == null || item.label === '' ? TYPE_CN[type] || '训练' : String(item.label),
+            tag: item.tag == null || item.tag === '' ? (item.label == null ? '' : String(item.label)) : String(item.tag),
             color: item.color || TYPE_COLOR[type] || PALETTE[5],
+            durationMin: Math.max(0, Number(item.durationMin) || 0),
+            art: item.art == null ? '' : String(item.art),
           };
         })
         .filter(Boolean);
@@ -819,23 +823,18 @@
       if (date === opts.today) node.setAttribute('aria-current', 'date');
 
       node.appendChild(calEl('span', 'cal__num', String(dayNumber)));
-      const dots = calEl('span', 'cal__dots');
-      items.slice(0, opts.maxDots).forEach(function (item) {
-        const dot = calEl('i', 'cal__dot');
-        dot.style.background = item.color;
-        dots.appendChild(dot);
+      const tags = calEl('span', 'cal__tags');
+      items.slice(0, opts.maxTags).forEach(function (item) {
+        const tag = calEl('b', 'cal__tag', item.tag || item.label || '训练');
+        tag.style.setProperty('--tag-color', item.color);
+        tags.appendChild(tag);
       });
-      if (items.length > opts.maxDots) {
-        dots.appendChild(calEl('b', 'cal__more', '+' + (items.length - opts.maxDots)));
+      if (items.length > opts.maxTags) {
+        tags.appendChild(calEl('b', 'cal__more', '+' + (items.length - opts.maxTags)));
       }
-      node.appendChild(dots);
+      node.appendChild(tags);
 
-      if (items.length) {
-        active += 1;
-        bindHover(node, function () {
-          return m + ' 月 ' + dayNumber + ' 日 · ' + daySummary(items);
-        });
-      }
+      if (items.length) active += 1;
       grid.appendChild(node);
     }
 

@@ -2844,24 +2844,17 @@
         },
       ];
 
-      test('一天 4 种运动 → 3 个色点 + +1，aria 与 tooltip 列全部', function () {
+      test('一天 4 种运动 → 2 个类型标签 + +2，aria 列全部', function () {
         const host = chartHost(320);
-        const tip = document.getElementById('sl-tooltip');
         try {
           const handle = SL.Charts.calendar(host, { month: '2026-01', today: '2026-01-18', days: FOUR });
           const day = host.querySelector('a.cal__day[data-date="2026-01-09"]');
-          eq(day.querySelectorAll('.cal__dot').length, 3, '最多 3 个色点');
-          eq(day.querySelector('.cal__more').textContent, '+1', '第 4 种显示 +1');
+          eq(day.querySelectorAll('.cal__tag').length, 2, '最多 2 个类型标签');
+          eq(day.querySelector('.cal__more').textContent, '+2', '其余类型显示 +2');
           assert(day.className.indexOf('has-items') >= 0, '有记录的日子带 has-items');
           ['力量', '跑步', '游泳', '爬坡'].forEach(function (label) {
             assert(day.getAttribute('aria-label').indexOf(label) >= 0, 'aria-label 含「' + label + '」');
           });
-          day.dispatchEvent(new Event('pointermove', { bubbles: true }));
-          eq(tip.hidden, false, 'hover 出 tooltip');
-          assert(tip.textContent.indexOf('1 月 9 日') >= 0, 'tooltip 带日期，实际 ' + tip.textContent);
-          assert(tip.textContent.indexOf('爬坡') >= 0, 'tooltip 不受 3 个点限制，列出全部');
-          day.dispatchEvent(new Event('pointerleave', { bubbles: true }));
-          eq(tip.hidden, true, '移开收起 tooltip');
           handle.destroy();
         } finally {
           dropHost(host);

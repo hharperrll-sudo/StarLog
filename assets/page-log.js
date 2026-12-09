@@ -1372,6 +1372,45 @@
     return code || '';
   }
 
+  function weatherArt(code) {
+    if (!code || !SL.CATALOG || !SL.CATALOG.artSrc) return '';
+    return SL.CATALOG.artSrc['weather-' + code] || '';
+  }
+
+  function weatherPickerHtml(current) {
+    const codes = weatherCodes();
+    const entries = [{ code: '', label: '不填', art: '' }].concat(codes.map(function (code) {
+      return { code: code, label: weatherText(code), art: weatherArt(code) };
+    }));
+    return '<input type="hidden" data-weather-code value="' + escText(current || '') + '">' +
+      entries.map(function (entry) {
+        return '<button class="weather-chip' + (entry.code ? '' : ' weather-chip--none') + '" type="button"' +
+          ' data-weather-value="' + escText(entry.code) + '" aria-pressed="false"' +
+          ' aria-label="' + escText(entry.label || '不填') + '">' +
+          (entry.art ? '<img class="weather-chip__art" src="' + escText(entry.art) + '" width="32" height="32" alt="" loading="lazy" decoding="async">' : '') +
+          '<span class="weather-chip__label">' + escText(entry.label) + '</span>' +
+        '</button>';
+      }).join('');
+  }
+
+  function syncWeatherPicker(form) {
+    const input = q('[data-weather-code]', form);
+    const code = input ? String(input.value || '') : '';
+    qa('[data-weather-value]', form).forEach(function (button) {
+      button.setAttribute('aria-pressed', button.getAttribute('data-weather-value') === code ? 'true' : 'false');
+    });
+  }
+
+  function renderWeatherPicker(form) {
+    const host = q('[data-weather-picker]', form);
+    if (!host) return;
+    const current = form.__weather && form.__weather.code
+      ? form.__weather.code
+      : (q('[data-weather-code]', form) ? q('[data-weather-code]', form).value : '');
+    host.innerHTML = weatherPickerHtml(current);
+    syncWeatherPicker(form);
+  }
+
   function readWeather(form) {
     const select = q('[data-weather-code]', form);
     const tempInput = q('[data-weather-temp]', form);
@@ -1391,7 +1430,9 @@
     const tempInput = q('[data-weather-temp]', form);
     const data = weather || {};
     const code = weatherCodes().indexOf(data.code) >= 0 ? data.code : '';
+    form.__weather = data;
     if (select && select.value !== code) select.value = code;
+    syncWeatherPicker(form);
     if (tempInput) tempInput.value = isFinite(Number(data.tempC)) && data.tempC !== null && data.tempC !== '' ? String(data.tempC) : '';
     form.setAttribute('data-weather-source', data.auto === true ? 'true' : 'false');
   }
@@ -1430,6 +1471,7 @@
     if (!block) return;
     const button = q('[data-weather-auto]', form);
     const status = q('[data-weather-status]', form);
+    renderWeatherPicker(form);
     syncWeatherAuto(form);
 
     function markManual() {
@@ -1464,6 +1506,16 @@
         });
       });
     }
+
+    qa('[data-weather-value]', form).forEach(function (chip) {
+      chip.addEventListener('click', function (event) {
+        event.preventDefault();
+        const input = q('[data-weather-code]', form);
+        if (input) input.value = chip.getAttribute('data-weather-value') || '';
+        syncWeatherPicker(form);
+        markManual();
+      });
+    });
 
     form.addEventListener('change', function (event) {
       if (event.target.closest && event.target.closest('[data-weather-block]')) markManual();

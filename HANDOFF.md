@@ -1,10 +1,10 @@
 # HANDOFF · 当前进度与恢复点
 
-> 更新 2026-12-08。**Phase 1 已由用户验收通过（done）**；**Phase 2–24 已实现并自测通过，等用户确认**。
+> 更新 2026-12-09。**Phase 1 已由用户验收通过（done）**；**Phase 2–24 已实现并自测通过，等用户确认**；2026-12-09 的 7 条界面 / 交互修改已落盘。
 
 ## 一句话状态
 
-Phase 21–24 完成：数据导入（华为 / CSV / 表格粘贴，预览后导入）、心愿清单（堆叠 / 排序 / 达成提醒 / 领取）、训练照片（上传 / 压缩 / 当天页灯箱 / 随备份走）、4 张新图接入（3 张新增文件 + gift 复用）。全站自测 **189 条用例 / 1845 条断言全绿**；另用无头 Chrome 跑通导入、心愿、照片、备份合并和当天页灯箱。用户 2026-12-08 的 5 条界面修改已落盘。
+Phase 21–24 完成：数据导入（华为 / CSV / 表格粘贴，预览后导入）、心愿清单（堆叠 / 排序 / 达成提醒 / 领取）、训练照片（上传 / 压缩 / 当天页灯箱 / 随备份走）、4 张新图接入（3 张新增文件 + gift 复用）。全站自测 **189 条用例 / 1841 条断言全绿**；另用无头 Chrome 跑通导入、心愿、照片、备份合并和当天页灯箱。用户 2026-12-08 的 5 条界面修改、2026-12-09 的 7 条界面 / 交互修改均已落盘。
 Phase 2–24 均已落盘，等待用户验收 / 提交。
 
 ## 已完成
@@ -181,7 +181,7 @@ Phase 2–24 均已落盘，等待用户验收 / 提交。
 - 天气（Phase 18）：`SL.UI.WEATHER_LABELS` / `WEATHER_CODES` / `mapWmo(code)` / `weatherLabel(code)` / `fetchWeather()`；最近坐标存 `sessionStorage` 键 `starlog.weather.geo.v1`（只保留四舍五入到 2 位小数）；请求 `https://api.open-meteo.com/v1/forecast?latitude=…&longitude=…&current=temperature_2m,weather_code&timezone=auto`，定位 / 请求各 2.5s 超时。`settings.autoWeather` 默认 `false`；关闭时记录页不显示「自动获取」，手动天气照常；手动改动会让进行中的自动请求失效，失败静默，不阻断保存。
 - 跨标签（Phase 19）：`Store.onExternalChange` 已在首页 / 记录 / 运动 / 当天 / 设置页注册；当天页编辑中、设置页目标表单有焦点时只提示不重绘，避免吞掉未保存输入；记录页只提示「保存前请核对」。
 - 触控与动效（Phase 19）：`app.css` 末尾 `@media (max-width: 719.98px)` 把 `.btn--sm` / `.chip` / `.seg__btn` / `.perf-btn` / `.icon-btn` / `.cal-nav__btn` / `.ct-item__actions .btn` / `.link` / `.tip__cta` / `.text-btn` / `.demo-bar__clear` / `.log-type__manage .link` 抬到 44px；`@media (prefers-reduced-motion: reduce)` 统一 `transition-duration: 0.01ms` / `animation-duration: 0.01ms` / `scroll-behavior: auto`，`.art` 去掉滤镜与 transform。
-- 发布（Phase 20）：README 的“本地使用”是双击 `index.html`，不是 `npm run dev`；GitHub Pages 用 `main / root` + `.nojekyll`；文件树与 `specs/tech-stack.md` §3 对齐；`星星人/` 标注为可选素材归档（当前工作区已移除，站点只用 `assets/star/` 的 65 个 art key）。
+- 发布（Phase 20）：README 的“本地使用”是双击 `index.html`，不是 `npm run dev`；GitHub Pages 用 `main / root` + `.nojekyll`；文件树与 `specs/tech-stack.md` §3 对齐；`星星人/` 标注为可选素材归档（当前工作区已移除，站点只用 `assets/star/` 的 76 个 art key）。
 - 验证：自测 **175 / 175 通过（1794 条断言）**；功能脚本 `/tmp/check_500.py` 11/11、`/tmp/check_crosstab.py` 6/6、天气 16/16、既有 29/29；`check_design` 五页 × 390/834/1440 = 0；控制台 0 错误；键盘新建 → 保存成功；reduced-motion 生效。
 
 ## Phase 5 交付细节（Phase 8 / 17 会直接用）
@@ -201,7 +201,7 @@ Phase 2–24 均已落盘，等待用户验收 / 提交。
 - **照片库**：`SL.Photos` 用 IndexedDB `starlog.photos.v1`，长边压到 1000px、JPEG 0.78、单张约 3.2MB 上限、最多 60 张；记录里只存 `photoIds`（最多 4 个）。备份 / 清空 / 合并已接 `page-settings`；当天页灯箱用 `#photo-lightbox`。
 - **心愿**：`SL.Wishes.progress(wish, sessions, settings, now)` 纯函数算本周 / 本月 / 累计 / 连续周；`SL.WishUI` 负责首页透明卡、堆叠、展开、排序、增删改、ready 动画、领取和帮助弹窗。达成提醒只做星星人呼吸 / 卡片高亮，不做粒子（mission 约束）。
 - **导入**：`SL.Importer.parse(text, {now})` 支持逗号 / Tab / 多空格 / 引号 CSV / BOM / 多种中文表头和时长写法；`apply` 只写有效行，按「类型 + 开始时间 + 时长」去重。`import.html` 提供华为 / 表格 / CSV 三种来源、预览和示例；设置页的「数据导入」并入「数据与备份」卡，共用「慢一点」插图，备份 JSON 导入按钮已移除。
-- **插图**：实际新增 3 个文件（`import-slow.png` 328×512、`photo-smile.png` 341×512、`wish-candy.png` 328×512）；「最棒的礼物」与已有 `assets/star/gift.png` 像素一致，直接复用，`SL.CATALOG.arts` / `SL.UI.ART` 仍是 65 个 key、65 张 PNG。
+- **插图**：实际新增 3 个文件（`import-slow.png` 328×512、`photo-smile.png` 341×512、`wish-candy.png` 328×512）；「最棒的礼物」与已有 `assets/star/gift.png` 像素一致，直接复用，当时 `SL.CATALOG.arts` / `SL.UI.ART` 仍是 65 个 key、65 张 PNG（2026-12-09 已增至 76）。
 - **测试**：E1 导入（3 条）、E2 心愿（3 条）、E3 照片字段与备份（2 条）；`node --check` 全部新脚本；无头 Chrome 验证了设置导出带照片、备份合并、记录页上传、当天页灯箱。
 - **已知边界**：华为运动健康没有网页公开接口，导入是手动导出 / 粘贴，不是自动同步；照片多时备份 JSON 会变大；全站 390 底栏仍沿用 `env(safe-area-inset-bottom)`，headless 里 env=0 会被设计台量出 19px 伸入，真实 iPhone 上由安全区让出。
 
@@ -214,6 +214,22 @@ Phase 2–24 均已落盘，等待用户验收 / 提交。
 - **导航去重**：`assets/ui.js` 顶栏 `navLinks(active, 'log')` 跳过中性「记录」，只保留深色主按钮「记录」；桌面左栏和手机底栏不变。
 - **数据在哪里**：`settings.html` 删除该独立卡；`README` / `HANDOFF` / feature spec 同步更新。
 - 验证：六页控制台 0 异常；自测 189/189；照片上传后 `1 / 4`、方框内无图、右下角有 mascot；平板 834 顶栏导航为「看板 / 设置 + 记录」。
+
+## 界面修订（2026-12-09）
+
+- **设个目标弹窗**：`index.html` 的「设个目标」改为打开 `#goal-dialog`，表单与设置页共用 `SL.Store.settings`（`weeklyGoalCount` / `weeklyGoalMinutes` / `weekStartsOn` / `autoWeather`）；右上角用 `assets/star/thinker.png`。保存后看板周目标、设置页输入框同步，不再跳转设置页。弹窗短视口用 `max-height: calc(100vh - 32px)` + 内部滚动。
+- **训练日历标签**：去掉色点，改为 `.cal__tag`；`calendarDaysOf()` 按运动类型聚合，力量按部位合并成「胸部力量 / 背手力量 / 臀腹力量」等（最多 2 个标签 + `+N`）。移动端标签 10px、负字距、单元格去左右内边距，保证四个字不截断；标签文字色与背景改用 `color-mix` 加深，对比度达标。
+- **日历当天弹层**：桌面悬停、移动端点按；显示日期、当日总时长、各类型（同类型合并）时长、代表主图；力量显示「力量 · 部位」。移动端是底部 sheet，右上角「查看详情」跳 `day.html?date=...`；Esc / 滚动 / 外部点击关闭。
+- **天气图标**：记录页天气改 9 个 chip（不填 + 晴 / 多云 / 阴 / 闷霾 / 雨 / 雷雨 / 雪 / 雾），图片按 `天气` 文件名映射到 `assets/star/weather-*.png`；点选同步隐藏字段和 `aria-pressed`，编辑回显，仍支持自动天气。
+- **器械图标**：`固定器械` → `assets/star/item-machine.png`（髋外展机），`绳索` → `assets/star/item-cable.png`（龙门架）；`.equip-chip__art` 22px → 28px。
+- **照片区**：`.log-photos__body` 用 grid + `.log-photos__mascot`，「笑一个吧」在照片格右侧、与最后一格底对齐，提示文案在下方；4 张时加号隐藏、mascot 保留；移动端 4 格 55px 左右。
+- **数据导入卡**：`.settings-import--inline` 的 `align-items: start` + `.settings-import` `overflow: visible`，窗口变窄时不再把下边缘裁掉；文案 / 步骤 / 按钮未改。
+- **自定义运动空态**：删除卡片中间的大 `data-art="ui-custom"`，只保留卡头小图标。
+- **设置页信息架构**：`settings.html` 的自定义运动卡移入 `settings-layout` 网格；桌面 `goals / backup` 一行、`custom` 跨两列在下一行；≤900px 顺序为 `训练目标 → 自定义运动 → 数据与备份`，满足手机端「目标下面就是自定义」。
+- **设置页目标插图**：训练目标卡右上角加 `assets/star/thinker.png`，绝对定位 `top:8px / right:14px`（手机 40px 宽），卡头与 hint 预留右内边距，不压字；位置与看板目标弹窗一致。
+- **资源**：`assets/star` 从 65 增至 76（+11：thinker、8 weather、item-machine、item-cable）；`ARTS` / `artSrc` 同步。
+- **测试**：自测 189/189（1841 断言）；无头 Chrome 六页控制台 0 异常、资源失败 0；`check_design` 新功能 0 新增问题（剩余为项目原有 34px 按钮 / 390 底栏安全区）；手动验证目标弹窗保存同步、桌面 hover 弹层、移动端 sheet、天气保存回显、4 张照片、导入卡窄窗。
+- **已知边界**：日历标签最多 2 个 + `+N`，避免手机格子过高；触屏设备按 `hover: none` / `pointer: coarse` 走 sheet；底栏安全区仍是项目既有的 `env(safe-area-inset-bottom)`，headless 会量出 19px。
 
 ## 下一步
 
